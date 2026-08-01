@@ -1,0 +1,163 @@
+import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
+import 'common.dart';
+
+/// Small stat tile ("Sales this month · 1,248 · ▲12%") used on dashboards.
+class StatCard extends StatelessWidget {
+  const StatCard({super.key, required this.label, required this.value, this.delta, this.deltaColor = AppColors.green});
+  final String label;
+  final String value;
+  final String? delta;
+  final Color deltaColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: AppCard(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            EyebrowLabel(label),
+            const SizedBox(height: 6),
+            Text(value, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: AppColors.navy)),
+            const SizedBox(height: 2),
+            if (delta != null) Text(delta!, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: deltaColor)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 2x2 (or single) quick-action card with an icon badge, title and subtitle.
+class QuickActionCard extends StatelessWidget {
+  const QuickActionCard({
+    super.key,
+    required this.icon,
+    required this.iconColor,
+    required this.iconBg,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBg;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(AppRadii.md),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppRadii.md), boxShadow: AppShadows.cardSoft),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(AppRadii.sm)),
+                child: Icon(icon, size: 18, color: iconColor),
+              ),
+              const SizedBox(height: 10),
+              Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Colored square with initials — used for distributor/dealer avatars.
+class InitialsBadge extends StatelessWidget {
+  const InitialsBadge({super.key, required this.text, this.size = 42, this.background = const Color(0x1A0071D3), this.foreground = AppColors.navy});
+  final String text;
+  final double size;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(AppRadii.sm)),
+      alignment: Alignment.center,
+      child: Text(text, style: TextStyle(fontSize: size > 38 ? 13 : 11, fontWeight: FontWeight.w700, color: foreground)),
+    );
+  }
+}
+
+/// A tappable full-width row inside a white card list (distributor rows,
+/// transfer rows, dealer rows...). [trailing] defaults to a chevron.
+class CardListRow extends StatelessWidget {
+  const CardListRow({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.showDivider = true,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      decoration: showDivider ? const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.divider))) : null,
+      child: child,
+    );
+    if (onTap == null) return content;
+    return InkWell(onTap: onTap, child: content);
+  }
+}
+
+/// A single notification row (dot + title + body + timestamp).
+class NotifRow extends StatelessWidget {
+  const NotifRow({super.key, required this.title, required this.body, required this.when, required this.dot});
+  final String title;
+  final String body;
+  final String when;
+  final Color dot;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(margin: const EdgeInsets.only(top: 6), width: 8, height: 8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                const SizedBox(height: 4),
+                Text(body, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.5)),
+                const SizedBox(height: 6),
+                Text(when, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textFaint)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

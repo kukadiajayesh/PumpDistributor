@@ -1,0 +1,221 @@
+import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
+import 'common.dart';
+
+/// Text field with an uppercase eyebrow label above it — the standard
+/// form field used across the app. Pass [mono] for serial-number entry.
+class LabeledField extends StatelessWidget {
+  const LabeledField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.placeholder,
+    this.error = false,
+    this.mono = false,
+    this.fontSize = 15,
+    this.height = 50,
+    this.keyboardType,
+    this.obscure = false,
+    this.textCapitalization = TextCapitalization.none,
+    this.onChanged,
+    this.maxLines = 1,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final String? placeholder;
+  final bool error;
+  final bool mono;
+  final double fontSize;
+  final double height;
+  final TextInputType? keyboardType;
+  final bool obscure;
+  final TextCapitalization textCapitalization;
+  final ValueChanged<String>? onChanged;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        EyebrowLabel(label),
+        const SizedBox(height: 7),
+        SizedBox(
+          height: maxLines > 1 ? null : height,
+          child: TextField(
+            controller: controller,
+            obscureText: obscure,
+            keyboardType: keyboardType,
+            maxLines: maxLines,
+            textCapitalization: textCapitalization,
+            onChanged: onChanged,
+            style: mono
+                ? monoStyle(fontSize: fontSize, fontWeight: FontWeight.w600, letterSpacing: 0.5)
+                : TextStyle(fontSize: fontSize, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: placeholder,
+              hintStyle: const TextStyle(color: Color(0xFFB0B0B0)),
+              filled: true,
+              fillColor: AppColors.fieldFill,
+              contentPadding: maxLines > 1
+                  ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
+                  : const EdgeInsets.symmetric(horizontal: 14),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.cerulean),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A bare text field (no eyebrow label) — used when several fields share
+/// one label above them, e.g. the from/to serial range pairs.
+class PlainField extends StatelessWidget {
+  const PlainField({
+    super.key,
+    required this.controller,
+    this.placeholder,
+    this.error = false,
+    this.mono = false,
+    this.fontSize = 15,
+    this.height = 50,
+    this.keyboardType,
+    this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final String? placeholder;
+  final bool error;
+  final bool mono;
+  final double fontSize;
+  final double height;
+  final TextInputType? keyboardType;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: TextField(
+        controller: controller,
+        keyboardType: keyboardType,
+        onChanged: onChanged,
+        style: mono
+            ? monoStyle(fontSize: fontSize, fontWeight: FontWeight.w600, letterSpacing: 0.5)
+            : TextStyle(fontSize: fontSize, color: AppColors.textPrimary),
+        decoration: InputDecoration(
+          hintText: placeholder,
+          hintStyle: const TextStyle(color: Color(0xFFB0B0B0)),
+          filled: true,
+          fillColor: AppColors.fieldFill,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.sm), borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.border)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.sm), borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.border)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.sm), borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.cerulean)),
+        ),
+      ),
+    );
+  }
+}
+
+/// The dark, translucent field variant used on the navy Sign-in screen.
+class DarkLabeledField extends StatelessWidget {
+  const DarkLabeledField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.placeholder,
+    this.error = false,
+    this.obscure = false,
+    this.onChanged,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final String? placeholder;
+  final bool error;
+  final bool obscure;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label.toUpperCase(), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: Colors.white.withValues(alpha: 0.66))),
+        const SizedBox(height: 7),
+        SizedBox(
+          height: 50,
+          child: TextField(
+            controller: controller,
+            obscureText: obscure,
+            onChanged: onChanged,
+            style: const TextStyle(fontSize: 15, color: Colors.white),
+            decoration: InputDecoration(
+              hintText: placeholder,
+              hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.45)),
+              filled: true,
+              fillColor: Colors.white.withValues(alpha: 0.08),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.8) : Colors.white.withValues(alpha: 0.28)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.8) : Colors.white.withValues(alpha: 0.28)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.8) : Colors.white),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Search / plain input pill used at the top of list screens.
+class SearchField extends StatelessWidget {
+  const SearchField({super.key, required this.controller, required this.placeholder, this.onChanged});
+  final TextEditingController controller;
+  final String placeholder;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 44,
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+        decoration: InputDecoration(
+          hintText: placeholder,
+          hintStyle: const TextStyle(color: Color(0xFFB0B0B0)),
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.sm), borderSide: const BorderSide(color: AppColors.border)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.sm), borderSide: const BorderSide(color: AppColors.border)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.sm), borderSide: const BorderSide(color: AppColors.cerulean)),
+        ),
+      ),
+    );
+  }
+}
