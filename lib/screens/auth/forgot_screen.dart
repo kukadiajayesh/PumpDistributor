@@ -42,11 +42,23 @@ class _ForgotScreenState extends State<ForgotScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Forgot your password?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textPrimary, height: 1.3)),
+                  const Text(
+                    'Forgot your password?',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                      height: 1.3,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   const Text(
                     'Enter your registered email. We\'ll send a secure reset link — it expires in 60 minutes.',
-                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.55),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                      height: 1.55,
+                    ),
                   ),
                   const SizedBox(height: 24),
                   LabeledField(
@@ -58,12 +70,25 @@ class _ForgotScreenState extends State<ForgotScreen> {
                   ),
                   if (s.fpErr.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    Text(s.fpErr, style: const TextStyle(fontSize: 12, color: AppColors.red, fontWeight: FontWeight.w600)),
+                    Text(
+                      s.fpErr,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.red,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 24),
-                  PrimaryPillButton(label: 'Send reset link', onPressed: s.sendReset),
+                  PrimaryPillButton(
+                    label: 'Send reset link',
+                    onPressed: s.sendReset,
+                  ),
                   const SizedBox(height: 22),
-                  const InfoCard(body: 'No SMS or OTP is used. Reset is handled entirely over email.'),
+                  const InfoCard(
+                    body:
+                        'No SMS or OTP is used. Reset is handled entirely over email.',
+                  ),
                 ],
               ),
             ),

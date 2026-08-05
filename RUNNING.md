@@ -1,0 +1,378 @@
+# Running the Pump Warranty app
+
+Step-by-step instructions for running this Flutter app on **Web**, **Android** and **iOS**.
+
+The app is a self-contained UI prototype ported from the Claude Design project
+`Pump Warranty App.dc.html`. It has **no backend** — all data comes from
+`lib/data/mock_data.dart`, so nothing needs to be configured, seeded or signed in to.
+
+---
+
+## 0. Prerequisites
+
+| Tool | Needed for | Verified version on this machine |
+|---|---|---|
+| Flutter SDK | everything | 3.44.8 (stable) |
+| Dart | everything | 3.12.2 (bundled with Flutter) |
+| Chrome | web | 150.x |
+| Android Studio + SDK | Android | SDK 36.0.0 |
+| Xcode | iOS | 26.4 |
+| CocoaPods | iOS | 1.16.2 |
+
+Check your setup at any time:
+
+```bash
+flutter doctor
+```
+
+Every category that matters for the platform you want to run must show `[✓]`.
+
+---
+
+## 1. One-time setup (all platforms)
+
+From the project root (`/Users/harvi/Documents/Workspace/PumpDistributor`):
+
+```bash
+# 1. Fetch Dart package dependencies (google_fonts, cupertino_icons)
+flutter pub get
+
+# 2. Confirm the project analyses cleanly
+flutter analyze
+
+# 3. Run the test suite (41 tests: renders every screen at 412x892)
+flutter test
+```
+
+Expected: `No issues found!` and `All tests passed!`
+
+### See which devices Flutter can target
+
+```bash
+flutter devices
+```
+
+Example output:
+
+```
+sdk gphone64 arm64 (mobile) • emulator-5554 • android-arm64  • Android 16 (API 36) (emulator)
+macOS (desktop)             • macos         • darwin-arm64   • macOS 26.5.2
+Chrome (web)                • chrome        • web-javascript • Google Chrome 150.x
+```
+
+The middle column is the **device id** you pass to `-d`.
+
+---
+
+## 2. Web
+
+### Run in debug (hot reload)
+
+```bash
+flutter run -d chrome
+```
+
+Chrome opens automatically with the app. Press `r` in the terminal for hot reload,
+`R` for hot restart, `q` to quit.
+
+To pin the port (useful if you want a stable URL):
+
+```bash
+flutter run -d chrome --web-port=8080
+# then open http://localhost:8080
+```
+
+To run without Flutter launching a browser for you (open the URL yourself):
+
+```bash
+flutter run -d web-server --web-port=8080
+```
+
+### Build a production bundle
+
+```bash
+flutter build web --no-tree-shake-icons
+```
+
+Output lands in `build/web/`. Serve it over HTTP — opening `index.html` directly
+via `file://` will **not** work:
+
+```bash
+cd build/web
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+> **Why `--no-tree-shake-icons`?** The app draws its icons from the Material
+> icon font, and some are selected dynamically. Tree-shaking can strip those and
+> leave blank squares. Keep the flag for reliable icon rendering.
+
+### Note on window size
+
+`lib/main.dart` wraps the app in `_PhoneFrame`, which caps the layout at
+`maxWidth: 460`, so on a wide desktop browser you'll see the phone-shaped app
+centred on a grey background. That is intentional — the design reference is an
+Android phone at **412 × 892**.
+
+---
+
+## 3. Android
+
+### 3a. Android toolchain notes
+
+`flutter doctor` currently reports two Android warnings on this machine:
+
+```
+[!] Android toolchain - develop for Android devices (Android SDK version 36.0.0)
+    ✗ cmdline-tools component is missing.
+    ✗ Android license status unknown.
+```
+
+**These do not block building.** `flutter build apk --debug` was run against this
+project and succeeded — Gradle downloaded and auto-accepted the NDK licence on the
+way through. So you can skip straight to §3b if you just want to run the app.
+
+Clearing the warnings anyway (recommended, and needed for some CI setups):
+
+1. Open **Android Studio → Settings → Languages & Frameworks → Android SDK →
+   SDK Tools**, tick **Android SDK Command-line Tools (latest)**, click Apply.
+2. Accept the SDK licences — press `y` at each prompt:
+
+   ```bash
+   flutter doctor --android-licenses
+   ```
+
+3. Re-check with `flutter doctor`.
+
+> ⏱️ **The first Android build is slow.** It took **~7 minutes** here because
+> Gradle had to download the Android NDK (~28.2). Later builds are far quicker.
+
+### 3b. Start a device
+
+Either plug in a physical phone with **USB debugging** enabled, or start an emulator:
+
+```bash
+# list available emulators
+flutter emulators
+
+# start one by id
+flutter emulators --launch <emulator_id>
+```
+
+Confirm it is visible:
+
+```bash
+flutter devices
+```
+
+### 3c. Run
+
+```bash
+# if exactly one Android device is attached
+flutter run
+
+# or target it explicitly by id
+flutter run -d emulator-5554
+```
+
+Hot reload with `r`, hot restart with `R`, quit with `q`.
+
+### 3d. Build installable artifacts
+
+```bash
+# Debug APK — installable, no signing needed
+flutter build apk --debug
+# -> build/app/outputs/flutter-apk/app-debug.apk
+
+# Release APK — needs a signing config (see the warning below)
+flutter build apk --release
+
+# Android App Bundle, the Play Store format
+flutter build appbundle --release
+```
+
+Install a built APK onto a running device:
+
+```bash
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+### Android app identity
+
+- `applicationId`: `com.pumpwarranty.pump_warranty_app` (in `android/app/build.gradle.kts`)
+- `minSdk` / `targetSdk`: inherited from the Flutter defaults for 3.44.8
+- Display name: `pump_warranty_app` (`android:label` in `AndroidManifest.xml`)
+
+> ⚠️ **Release builds are signed with the debug key.** `android/app/build.gradle.kts`
+> still has the generated `signingConfig = signingConfigs.getByName("debug")` in the
+> release block. That is fine for local testing but **cannot be published to Play**.
+> Add a real keystore + `key.properties` before shipping.
+
+---
+
+## 4. iOS
+
+iOS builds require **macOS with Xcode** — they cannot be produced on Windows or Linux.
+
+### 4a. One-time Xcode setup
+
+```bash
+# point the command-line tools at the full Xcode install
+sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
+
+# accept the licence
+sudo xcodebuild -license accept
+
+# install the platform SDKs Xcode needs
+xcodebuild -runFirstLaunch
+```
+
+### 4b. Install CocoaPods dependencies
+
+This project has **no `ios/Podfile` yet** — Flutter generates one on the first iOS
+build. Run the build once (below) and the file appears, or create it up front:
+
+```bash
+cd ios
+pod install
+cd ..
+```
+
+If `pod` is not found, install it:
+
+```bash
+sudo gem install cocoapods
+# or, with Homebrew:  brew install cocoapods
+```
+
+### 4c. Start a simulator
+
+```bash
+# list available simulators
+xcrun simctl list devices available | grep iPhone
+
+# boot one, then open the Simulator app
+xcrun simctl boot "iPhone 15 Pro"
+open -a Simulator
+```
+
+Or simply `open -a Simulator` and pick a device from **File → Open Simulator**.
+
+### 4d. Run
+
+```bash
+# on the booted simulator
+flutter run -d "iPhone 15 Pro"
+
+# or let Flutter pick the only attached iOS device
+flutter run
+```
+
+### 4e. Build
+
+```bash
+# Simulator build (no signing required)
+flutter build ios --simulator
+
+# Device build, unsigned — useful for CI
+flutter build ios --release --no-codesign
+
+# Device build, signed (needs a configured Apple Developer team)
+flutter build ios --release
+
+# Distributable archive
+flutter build ipa --release
+```
+
+### 4f. Running on a physical iPhone
+
+Signing must be configured in Xcode first:
+
+1. `open ios/Runner.xcworkspace` &nbsp;— **open the `.xcworkspace`, not the `.xcodeproj`**
+2. Select the **Runner** target → **Signing & Capabilities**
+3. Tick **Automatically manage signing** and choose your **Team**
+4. Change the **Bundle Identifier** if `com.pumpwarranty.pumpWarrantyApp` is already
+   taken on your account
+5. Trust the developer certificate on the phone:
+   **Settings → General → VPN & Device Management**
+6. Back in the terminal: `flutter run -d <your-iphone>`
+
+### iOS app identity
+
+- Bundle identifier: `com.pumpwarranty.pumpWarrantyApp`
+- Deployment target: **iOS 13.0**
+
+---
+
+## 5. Useful during development
+
+```bash
+flutter run --debug        # default: hot reload, assertions on
+flutter run --profile      # performance profiling build
+flutter run --release      # production performance
+
+flutter test                        # all tests
+flutter test test/screen_render_test.dart   # render every screen, catch overflows
+
+flutter clean && flutter pub get    # nuke build artifacts and re-fetch
+```
+
+### Navigating the app
+
+There is no real authentication. On the sign-in screen, tap one of the
+**demo account** chips at the bottom to fill credentials, then **Sign in**:
+
+| Chip | Email | Lands on |
+|---|---|---|
+| Admin | `admin@pumpco.in` | Admin dashboard |
+| Distributor | `distributor@krishnaagri.in` | Distributor dashboard |
+| Dealer | `dealer@saipump.in` | Dealer dashboard |
+
+The password for all three is `pump1234`. The role is derived from the email
+prefix, and it drives the bottom tab bar and the profile screen.
+
+---
+
+## 6. Troubleshooting
+
+**Fonts look wrong / not like the design**
+The app uses `google_fonts`, which **downloads Noto Sans and Roboto Mono over the
+network at runtime**. With no connectivity the app silently falls back to the
+system font.
+
+This bites specifically on **Android release builds**: the `INTERNET` permission is
+declared only in `android/app/src/debug/AndroidManifest.xml` and
+`.../profile/AndroidManifest.xml`, **not** in `main/`. A release APK therefore has
+no network access and will always render fallback fonts. To fix, add to
+`android/app/src/main/AndroidManifest.xml` above `<application>`:
+
+```xml
+<uses-permission android:name="android.permission.INTERNET"/>
+```
+
+The more robust alternative is to bundle the `.ttf` files as assets and drop the
+`google_fonts` runtime fetch entirely.
+
+**`flutter run` says "No supported devices connected"**
+Run `flutter devices`. If empty, start an emulator/simulator or pass `-d chrome`.
+
+**Android build fails on licences**
+`flutter doctor --android-licenses`, accept everything, then rebuild.
+
+**iOS build fails in CocoaPods**
+```bash
+cd ios && pod repo update && pod install && cd ..
+```
+
+**Stale or bizarre build errors after switching branches/platforms**
+```bash
+flutter clean
+flutter pub get
+```
+
+**Web page is blank when opened from the filesystem**
+`build/web` must be served over HTTP, not opened via `file://`. See §2.
+
+**Gradle/Xcode caches are huge**
+`build/`, `.dart_tool/`, `ios/Pods/` are all regenerable and are gitignored.
+Deleting them is always safe.

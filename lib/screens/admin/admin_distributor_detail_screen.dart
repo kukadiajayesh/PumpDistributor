@@ -30,13 +30,35 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                     border: Colors.white.withValues(alpha: 0.25),
                   ),
                   const SizedBox(width: 14),
-                  Text('DST-014', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: Colors.white.withValues(alpha: 0.75))),
+                  Text(
+                    'DST-014',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.3,
+                      color: Colors.white.withValues(alpha: 0.75),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
-              const Text('Krishna Agri Distributors', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white)),
+              const Text(
+                'Krishna Agri Distributors',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
               const SizedBox(height: 5),
-              Text('Nashik, Maharashtra · 98220 41185\nGST 27AABCK1234M1Z5', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.78), height: 1.5)),
+              Text(
+                'Nashik, Maharashtra · 98220 41185\nGST 27AABCK1234M1Z5',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.white.withValues(alpha: 0.78),
+                  height: 1.5,
+                ),
+              ),
             ],
           ),
         ),
@@ -57,7 +79,14 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  const Text('Serial ranges held', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                  const Text(
+                    'Serial ranges held',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   AppCard(
                     padding: EdgeInsets.zero,
@@ -68,8 +97,19 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                             showDivider: i != kDistRanges.length - 1,
                             child: Row(
                               children: [
-                                Expanded(child: Text(kDistRanges[i].range, style: monoStyle(fontSize: 13))),
-                                Text(kDistRanges[i].note, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                                Expanded(
+                                  child: Text(
+                                    kDistRanges[i].range,
+                                    style: monoStyle(fontSize: 13),
+                                  ),
+                                ),
+                                Text(
+                                  kDistRanges[i].note,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -80,14 +120,21 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: PrimaryPillButton(label: 'Transfer stock', height: 48, onPressed: () => state.go('aTransferNew')),
+                        child: PrimaryPillButton(
+                          label: 'Transfer stock',
+                          height: 48,
+                          onPressed: () => state.go('aTransferNew'),
+                        ),
                       ),
                       const SizedBox(width: 12),
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(border: Border.all(color: AppColors.border), shape: BoxShape.circle),
-                        child: const Icon(Icons.close, color: AppColors.red, size: 20),
+                      // Deactivate distributor — inert in the prototype too.
+                      CircleIconButton(
+                        icon: Icons.block,
+                        onTap: () {},
+                        size: 48,
+                        background: Colors.white,
+                        foreground: AppColors.red,
+                        border: AppColors.border,
                       ),
                     ],
                   ),
@@ -113,9 +160,23 @@ class _StatBlock extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 13),
         child: Column(
           children: [
-            Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.navy)),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: AppColors.navy,
+              ),
+            ),
             const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
           ],
         ),
       ),

@@ -28,13 +28,34 @@ class DealerSaleDetailScreen extends StatelessWidget {
                     border: Colors.white.withValues(alpha: 0.25),
                   ),
                   const SizedBox(width: 14),
-                  Text('Sale · SL-4412', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: Colors.white.withValues(alpha: 0.75))),
+                  Text(
+                    'Sale · SL-4412',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.3,
+                      color: Colors.white.withValues(alpha: 0.75),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
-              Text('06260014', style: monoStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white)),
+              Text(
+                '06260014',
+                style: monoStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
               const SizedBox(height: 6),
-              Text('V4 · 1.5 HP · 12 stage', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.78))),
+              Text(
+                'V4 · 1.5 HP · 12 stage',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.white.withValues(alpha: 0.78),
+                ),
+              ),
             ],
           ),
         ),
@@ -47,18 +68,43 @@ class DealerSaleDetailScreen extends StatelessWidget {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: AppColors.green.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(AppRadii.md)),
+                    decoration: BoxDecoration(
+                      color: AppColors.green.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                    ),
                     child: Row(
                       children: [
-                        Container(width: 28, height: 28, decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle), child: const Icon(Icons.check, size: 16, color: Colors.white)),
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: const BoxDecoration(
+                            color: AppColors.green,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.check,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                        ),
                         const SizedBox(width: 12),
                         const Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              EyebrowLabel('Warranty active', color: AppColors.greenDark),
+                              EyebrowLabel(
+                                'Warranty active',
+                                color: AppColors.greenDark,
+                              ),
                               SizedBox(height: 3),
-                              Text('12 months · ends Jul 12, 2027', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.greenDark)),
+                              Text(
+                                '12 months · ends Jul 12, 2027',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.greenDark,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -90,8 +136,18 @@ class DealerSaleDetailScreen extends StatelessWidget {
                         Container(
                           height: 130,
                           alignment: Alignment.center,
-                          decoration: BoxDecoration(color: const Color(0xFFF2F0F4), borderRadius: BorderRadius.circular(AppRadii.sm)),
-                          child: Text('invoice-06260014.jpg', style: monoStyle(fontSize: 11, fontWeight: FontWeight.w400, color: const Color(0xFF8B8B8B))),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF2F0F4),
+                            borderRadius: BorderRadius.circular(AppRadii.sm),
+                          ),
+                          child: Text(
+                            'invoice-06260014.jpg',
+                            style: monoStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w400,
+                              color: const Color(0xFF8B8B8B),
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -99,9 +155,22 @@ class DealerSaleDetailScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      Expanded(child: OutlinePillButton(label: 'Replace unit', height: 50, onPressed: () => state.go('lRep1'))),
+                      Expanded(
+                        child: OutlinePillButton(
+                          label: 'Replace unit',
+                          height: 50,
+                          onPressed: () => state.go('lRep1'),
+                        ),
+                      ),
                       const SizedBox(width: 12),
-                      Expanded(child: OutlinePillButton(label: 'Escalate', foreground: AppColors.red, height: 50, onPressed: () => state.go('lReturnNew'))),
+                      Expanded(
+                        child: OutlinePillButton(
+                          label: 'Escalate',
+                          foreground: AppColors.red,
+                          height: 50,
+                          onPressed: () => state.go('lReturnNew'),
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -114,12 +183,6 @@ class DealerSaleDetailScreen extends StatelessWidget {
   }
 
   Widget _kv(String k, String v) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(k, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-        Text(v, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-      ],
-    );
+    return KeyValueRow(label: k, value: v, fontSize: 13);
   }
 }

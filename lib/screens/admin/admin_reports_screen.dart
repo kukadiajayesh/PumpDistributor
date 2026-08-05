@@ -38,19 +38,47 @@ class AdminReportsScreen extends StatelessWidget {
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.end,
                                     children: [
-                                      Text('${b.value}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                                      Text(
+                                        '${b.value}',
+                                        style: const TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
                                       const SizedBox(height: 6),
-                                      FractionallySizedBox(
-                                        heightFactor: b.heightPct / 100,
+                                      // The bar takes its share of whatever height is left once the
+                                      // value and month labels are laid out — a plain
+                                      // FractionallySizedBox would get an unbounded main-axis
+                                      // constraint here and assert.
+                                      if (b.heightPct < 100)
+                                        Spacer(flex: 100 - b.heightPct),
+                                      Expanded(
+                                        flex: b.heightPct,
                                         child: Container(
+                                          width: double.infinity,
                                           decoration: BoxDecoration(
-                                            color: b.highlighted ? AppColors.navy : AppColors.cerulean.withValues(alpha: 0.3),
-                                            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                                            color: b.highlighted
+                                                ? AppColors.navy
+                                                : AppColors.cerulean.withValues(
+                                                    alpha: 0.3,
+                                                  ),
+                                            borderRadius:
+                                                const BorderRadius.vertical(
+                                                  top: Radius.circular(6),
+                                                ),
                                           ),
                                         ),
                                       ),
                                       const SizedBox(height: 6),
-                                      Text(b.month, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: AppColors.textFaint)),
+                                      Text(
+                                        b.month,
+                                        style: const TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textFaint,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -63,7 +91,14 @@ class AdminReportsScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const Text('Export', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                  const Text(
+                    'Export',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   AppCard(
                     padding: EdgeInsets.zero,
@@ -72,28 +107,61 @@ class AdminReportsScreen extends StatelessWidget {
                         for (var i = 0; i < kExportRows.length; i++)
                           CardListRow(
                             showDivider: i != kExportRows.length - 1,
-                            onTap: () => state.flash('${kExportRows[i].name}.csv exported to Downloads'),
+                            onTap: () => state.flash(
+                              '${kExportRows[i].name}.csv exported to Downloads',
+                            ),
                             child: Row(
                               children: [
                                 Container(
                                   width: 34,
                                   height: 34,
                                   alignment: Alignment.center,
-                                  decoration: BoxDecoration(color: AppColors.cerulean.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadii.sm)),
-                                  child: const Text('CSV', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.cerulean)),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.cerulean.withValues(
+                                      alpha: 0.10,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadii.sm,
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'CSV',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.cerulean,
+                                    ),
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Text(kExportRows[i].name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+                                      Text(
+                                        kExportRows[i].name,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
                                       const SizedBox(height: 2),
-                                      Text(kExportRows[i].rows, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                                      Text(
+                                        kExportRows[i].rows,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
-                                const Icon(Icons.file_download_outlined, color: AppColors.iconMuted),
+                                const Icon(
+                                  Icons.file_download_outlined,
+                                  color: AppColors.iconMuted,
+                                ),
                               ],
                             ),
                           ),

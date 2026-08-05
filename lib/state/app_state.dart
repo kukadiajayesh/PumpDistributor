@@ -12,10 +12,33 @@ class AppState extends ChangeNotifier {
   String screen = 'login';
   final List<String> history = [];
 
+  /// Which role's shell the app is in — drives the profile record and the
+  /// bottom tab bar shown on role-neutral screens (`sysProfile`). Ported from
+  /// the prototype's `role` state + `SECTION_ROLE(screen)`.
+  String role = 'dealer';
+
+  /// Role implied by a screen id: `a*` admin, `d*` distributor, `l*` dealer.
+  /// Auth and `sys*` screens are role-neutral and keep the current role.
+  static String? sectionRole(String screen) {
+    if (screen.startsWith('sys')) return null;
+    if (const ['login', 'forgot', 'sent'].contains(screen)) return null;
+    switch (screen[0]) {
+      case 'a':
+        return 'admin';
+      case 'd':
+        return 'dist';
+      case 'l':
+        return 'dealer';
+      default:
+        return null;
+    }
+  }
+
   void go(String next) {
     history.add(screen);
     if (history.length > 12) history.removeAt(0);
     screen = next;
+    role = sectionRole(next) ?? role;
     toast = '';
     notifyListeners();
   }
@@ -51,7 +74,8 @@ class AppState extends ChangeNotifier {
       return;
     }
     if (pw != 'pump1234') {
-      authErr = 'That email and password don’t match. Check your password or reset it below.';
+      authErr =
+          'That email and password don’t match. Check your password or reset it below.';
       notifyListeners();
       return;
     }
@@ -59,7 +83,11 @@ class AppState extends ChangeNotifier {
     authErr = '';
     notifyListeners();
     Timer(const Duration(milliseconds: 1100), () {
-      final home = email.startsWith('admin') ? 'aDash' : email.startsWith('dist') ? 'dDash' : 'lDash';
+      final home = email.startsWith('admin')
+          ? 'aDash'
+          : email.startsWith('dist')
+          ? 'dDash'
+          : 'lDash';
       busy = false;
       if (bioOn) bioEmail = email;
       go(home);
@@ -79,11 +107,26 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     Timer(const Duration(milliseconds: 900), () {
       final e = bioEmail.isNotEmpty ? bioEmail : 'dealer@saipump.in';
-      final home = e.startsWith('admin') ? 'aDash' : e.startsWith('dist') ? 'dDash' : 'lDash';
+      final home = e.startsWith('admin')
+          ? 'aDash'
+          : e.startsWith('dist')
+          ? 'dDash'
+          : 'lDash';
       bioBusy = false;
       go(home);
     });
   }
+
+  /// Clears the session and returns to sign-in (prototype's `signOut`).
+  void signOut() {
+    email = '';
+    pw = '';
+    authErr = '';
+    go('login');
+  }
+
+  /// Account record for the role currently being viewed.
+  Profile get profile => kProfiles[role] ?? kProfiles['dealer']!;
 
   void fillDemo(String demoEmail) {
     email = demoEmail;
@@ -139,10 +182,25 @@ class AppState extends ChangeNotifier {
   // ---- admin: new distributor ----------------------------------------------
   String ndName = '', ndMobile = '', ndPlace = '', ndGst = '', ndErr = '';
 
-  void setNdName(String v) { ndName = v; notifyListeners(); }
-  void setNdMobile(String v) { ndMobile = v; notifyListeners(); }
-  void setNdPlace(String v) { ndPlace = v; notifyListeners(); }
-  void setNdGst(String v) { ndGst = v; notifyListeners(); }
+  void setNdName(String v) {
+    ndName = v;
+    notifyListeners();
+  }
+
+  void setNdMobile(String v) {
+    ndMobile = v;
+    notifyListeners();
+  }
+
+  void setNdPlace(String v) {
+    ndPlace = v;
+    notifyListeners();
+  }
+
+  void setNdGst(String v) {
+    ndGst = v;
+    notifyListeners();
+  }
 
   static final _mobileRe = RegExp(r'^[0-9 ]{10,12}$');
 
@@ -153,7 +211,8 @@ class AppState extends ChangeNotifier {
       return;
     }
     if (!_mobileRe.hasMatch(ndMobile)) {
-      ndErr = 'Enter a valid 10-digit mobile number — it becomes their login contact.';
+      ndErr =
+          'Enter a valid 10-digit mobile number — it becomes their login contact.';
       notifyListeners();
       return;
     }
@@ -172,10 +231,25 @@ class AppState extends ChangeNotifier {
   String tTo = 'DST-014', tStart = '', tEnd = '', tErr = '';
   String tFilter = 'all';
 
-  void setTStart(String v) { tStart = v; notifyListeners(); }
-  void setTEnd(String v) { tEnd = v; notifyListeners(); }
-  void setTTo(String id) { tTo = id; notifyListeners(); }
-  void setTFilter(String f) { tFilter = f; notifyListeners(); }
+  void setTStart(String v) {
+    tStart = v;
+    notifyListeners();
+  }
+
+  void setTEnd(String v) {
+    tEnd = v;
+    notifyListeners();
+  }
+
+  void setTTo(String id) {
+    tTo = id;
+    notifyListeners();
+  }
+
+  void setTFilter(String f) {
+    tFilter = f;
+    notifyListeners();
+  }
 
   String get tCount {
     if (tStart.length == 8 && tEnd.length == 8) {
@@ -185,8 +259,9 @@ class AppState extends ChangeNotifier {
     return '—';
   }
 
-  List<Transfer> get transfersFiltered =>
-      tFilter == 'all' ? kTransfers : kTransfers.where((t) => t.status == tFilter).toList();
+  List<Transfer> get transfersFiltered => tFilter == 'all'
+      ? kTransfers
+      : kTransfers.where((t) => t.status == tFilter).toList();
 
   void createTransfer() {
     if (tStart.length != 8 || tEnd.length != 8) {
@@ -201,7 +276,8 @@ class AppState extends ChangeNotifier {
       return;
     }
     if (s < 6260101) {
-      tErr = 'Serials 06260001–06260100 are already transferred to Krishna Agri (TRF-2261).';
+      tErr =
+          'Serials 06260001–06260100 are already transferred to Krishna Agri (TRF-2261).';
       notifyListeners();
       return;
     }
@@ -222,7 +298,10 @@ class AppState extends ChangeNotifier {
   String lookup = '';
   String? lookupRes;
 
-  void setLookup(String v) { lookup = v; notifyListeners(); }
+  void setLookup(String v) {
+    lookup = v;
+    notifyListeners();
+  }
 
   void doLookup() {
     final v = lookup.trim();
@@ -236,10 +315,25 @@ class AppState extends ChangeNotifier {
   // ---- distributor: new dealer ----------------------------------------------
   String ddName = '', ddMobile = '', ddPlace = '', ddGst = '', ddErr = '';
 
-  void setDdName(String v) { ddName = v; notifyListeners(); }
-  void setDdMobile(String v) { ddMobile = v; notifyListeners(); }
-  void setDdPlace(String v) { ddPlace = v; notifyListeners(); }
-  void setDdGst(String v) { ddGst = v; notifyListeners(); }
+  void setDdName(String v) {
+    ddName = v;
+    notifyListeners();
+  }
+
+  void setDdMobile(String v) {
+    ddMobile = v;
+    notifyListeners();
+  }
+
+  void setDdPlace(String v) {
+    ddPlace = v;
+    notifyListeners();
+  }
+
+  void setDdGst(String v) {
+    ddGst = v;
+    notifyListeners();
+  }
 
   void saveDealer() {
     if (ddName.isEmpty || ddPlace.isEmpty) {
@@ -259,9 +353,20 @@ class AppState extends ChangeNotifier {
   // ---- distributor: send stock to dealer -------------------------------------
   String dtTo = 'DLR-108', dtStart = '', dtEnd = '', dtErr = '';
 
-  void setDtStart(String v) { dtStart = v; notifyListeners(); }
-  void setDtEnd(String v) { dtEnd = v; notifyListeners(); }
-  void setDtTo(String id) { dtTo = id; notifyListeners(); }
+  void setDtStart(String v) {
+    dtStart = v;
+    notifyListeners();
+  }
+
+  void setDtEnd(String v) {
+    dtEnd = v;
+    notifyListeners();
+  }
+
+  void setDtTo(String id) {
+    dtTo = id;
+    notifyListeners();
+  }
 
   String get dtCount {
     if (dtStart.length == 8 && dtEnd.length == 8) {
@@ -284,7 +389,8 @@ class AppState extends ChangeNotifier {
       return;
     }
     if (e > 6260340) {
-      dtErr = 'You only hold 06260001–06260340. Confirm the incoming transfer first to widen your range.';
+      dtErr =
+          'You only hold 06260001–06260340. Confirm the incoming transfer first to widen your range.';
       notifyListeners();
       return;
     }
@@ -302,15 +408,40 @@ class AppState extends ChangeNotifier {
   }
 
   // ---- dealer: sell flow ------------------------------------------------------
-  String sSerial = '', sName = '', sMobile = '', sInvoice = '', sInvoiceMeta = '', sErr = '', sInvErr = '';
+  String sSerial = '',
+      sName = '',
+      sMobile = '',
+      sInvoice = '',
+      sInvoiceMeta = '',
+      sErr = '',
+      sInvErr = '';
   int sWarranty = 12;
   bool saving = false;
 
-  void setSSerial(String v) { sSerial = v; notifyListeners(); }
-  void setSName(String v) { sName = v; notifyListeners(); }
-  void setSMobile(String v) { sMobile = v; notifyListeners(); }
-  void setSWarranty(int months) { sWarranty = months; notifyListeners(); }
-  void pickStockSerial(String s) { sSerial = s; notifyListeners(); }
+  void setSSerial(String v) {
+    sSerial = v;
+    notifyListeners();
+  }
+
+  void setSName(String v) {
+    sName = v;
+    notifyListeners();
+  }
+
+  void setSMobile(String v) {
+    sMobile = v;
+    notifyListeners();
+  }
+
+  void setSWarranty(int months) {
+    sWarranty = months;
+    notifyListeners();
+  }
+
+  void pickStockSerial(String s) {
+    sSerial = s;
+    notifyListeners();
+  }
 
   int get _sn => int.tryParse(sSerial) ?? -1;
   bool get sLen => sSerial.length == 8;
@@ -323,6 +454,11 @@ class AppState extends ChangeNotifier {
   String get sNameShown => sName.isNotEmpty ? sName : 'Ramesh Patil';
   String get sMobileShown => sMobile.isNotEmpty ? sMobile : '98604 22317';
   String get sEnd => kWarrantyEnd[sWarranty] ?? '';
+
+  /// Mirrors `sNameBorder` / `sMobileBorder`: each field turns red only when a
+  /// submit failed *and* that specific field is the invalid one.
+  bool get sNameError => sErr.isNotEmpty && sName.trim().isEmpty;
+  bool get sMobileError => sErr.isNotEmpty && !_mobileRe.hasMatch(sMobile);
 
   void toSell2() {
     if (sSerial.length != 8) {
@@ -370,7 +506,8 @@ class AppState extends ChangeNotifier {
 
   void completeSale() {
     if (sInvoice.isEmpty) {
-      sInvErr = 'An invoice photo or PDF is required before the sale can be saved.';
+      sInvErr =
+          'An invoice photo or PDF is required before the sale can be saved.';
       notifyListeners();
       return;
     }
@@ -386,9 +523,21 @@ class AppState extends ChangeNotifier {
   // ---- dealer: replace flow ---------------------------------------------------
   String rSerial = '', rReason = '', rNew = '', rErr = '';
 
-  void setRSerial(String v) { rSerial = v; notifyListeners(); }
-  void setRReason(String v) { rReason = v; notifyListeners(); }
-  void pickReplacement(String s) { rNew = s; rErr = ''; notifyListeners(); }
+  void setRSerial(String v) {
+    rSerial = v;
+    notifyListeners();
+  }
+
+  void setRReason(String v) {
+    rReason = v;
+    notifyListeners();
+  }
+
+  void pickReplacement(String s) {
+    rNew = s;
+    rErr = '';
+    notifyListeners();
+  }
 
   bool get rFound => rSerial == '06251884';
   bool get rMissing => rSerial.length == 8 && rSerial != '06251884';
@@ -414,8 +563,15 @@ class AppState extends ChangeNotifier {
   String eSerial = '06251884', eReason = '', eErr = '';
   bool eEvidence = false;
 
-  void setEReason(String v) { eReason = v; notifyListeners(); }
-  void pickDamagedHeld(String s) { eSerial = s; notifyListeners(); }
+  void setEReason(String v) {
+    eReason = v;
+    notifyListeners();
+  }
+
+  void pickDamagedHeld(String s) {
+    eSerial = s;
+    notifyListeners();
+  }
 
   void attachEvidence() {
     eEvidence = true;

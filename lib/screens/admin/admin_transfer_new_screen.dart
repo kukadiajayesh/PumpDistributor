@@ -39,7 +39,10 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
       color: Colors.white,
       child: Column(
         children: [
-          BackTitleBar(title: 'New stock transfer', onBack: () => s.go('aTransfers')),
+          BackTitleBar(
+            title: 'New stock transfer',
+            onBack: () => s.go('aTransfers'),
+          ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -60,18 +63,56 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                   const SizedBox(height: 10),
                   const EyebrowLabel('Serial number range'),
                   const SizedBox(height: 9),
-                  PlainField(controller: _start, placeholder: 'From 06260001', mono: true, height: 52, fontSize: 17, error: s.tErr.isNotEmpty, keyboardType: TextInputType.number, onChanged: s.setTStart),
+                  PlainField(
+                    controller: _start,
+                    placeholder: 'From 06260001',
+                    mono: true,
+                    height: 52,
+                    fontSize: 17,
+                    error: s.tErr.isNotEmpty,
+                    keyboardType: TextInputType.number,
+                    onChanged: s.setTStart,
+                  ),
                   const SizedBox(height: 8),
-                  PlainField(controller: _end, placeholder: 'To 06260100', mono: true, height: 52, fontSize: 17, error: s.tErr.isNotEmpty, keyboardType: TextInputType.number, onChanged: s.setTEnd),
+                  PlainField(
+                    controller: _end,
+                    placeholder: 'To 06260100',
+                    mono: true,
+                    height: 52,
+                    fontSize: 17,
+                    error: s.tErr.isNotEmpty,
+                    keyboardType: TextInputType.number,
+                    onChanged: s.setTEnd,
+                  ),
                   const SizedBox(height: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    decoration: BoxDecoration(color: AppColors.pageBackground, borderRadius: BorderRadius.circular(AppRadii.sm)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.pageBackground,
+                      borderRadius: BorderRadius.circular(AppRadii.sm),
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Units in this range', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
-                        Text(s.tCount, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.navy)),
+                        const Text(
+                          'Units in this range',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        Text(
+                          s.tCount,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.navy,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -82,10 +123,14 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                   const SizedBox(height: 16),
                   const InfoCard(
                     title: 'How ranges work',
-                    body: 'Every serial in the range is checked against warehouse stock. Already-transferred serials are rejected before the transfer is created.',
+                    body:
+                        'Every serial in the range is checked against warehouse stock. Already-transferred serials are rejected before the transfer is created.',
                   ),
                   const SizedBox(height: 20),
-                  PrimaryPillButton(label: 'Create transfer', onPressed: s.createTransfer),
+                  PrimaryPillButton(
+                    label: 'Create transfer',
+                    onPressed: s.createTransfer,
+                  ),
                 ],
               ),
             ),

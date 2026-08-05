@@ -38,7 +38,11 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
         const NavyHeader(eyebrow: 'Admin', title: 'All network sales'),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-          child: SearchField(controller: _q, placeholder: 'Search serial, farmer or dealer', onChanged: s.setQ),
+          child: SearchField(
+            controller: _q,
+            placeholder: 'Search serial, farmer or dealer',
+            onChanged: s.setQ,
+          ),
         ),
         Expanded(
           child: ListView(
@@ -71,20 +75,49 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(sale.serial, style: monoStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.navy)),
+              Text(
+                sale.serial,
+                style: monoStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy,
+                ),
+              ),
               const SizedBox(height: 3),
-              Text(sale.farmer, style: const TextStyle(fontSize: 12, color: AppColors.textPrimary)),
+              Text(
+                sale.farmer,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textPrimary,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text('${sale.dealer} · ${sale.date}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              Text(
+                '${sale.dealer} · ${sale.date}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
             ],
           ),
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            StatusPill(label: '${sale.months} MONTHS', tint: sale.tint.tint, color: sale.tint.color),
+            StatusPill(
+              label: '${sale.months} MONTHS',
+              tint: sale.tint.tint,
+              color: sale.tint.color,
+            ),
             const SizedBox(height: 5),
-            Text('to ${sale.end}', style: const TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+            Text(
+              'to ${sale.end}',
+              style: const TextStyle(
+                fontSize: 10,
+                color: AppColors.textSecondary,
+              ),
+            ),
           ],
         ),
       ],

@@ -23,7 +23,9 @@ class RadioOptionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final ringColor = selected ? AppColors.cerulean : const Color(0xFFCFCFCF);
     return Material(
-      color: selected ? AppColors.cerulean.withValues(alpha: 0.08) : Colors.white,
+      color: selected
+          ? AppColors.cerulean.withValues(alpha: 0.08)
+          : Colors.white,
       borderRadius: BorderRadius.circular(AppRadii.sm),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadii.sm),
@@ -31,7 +33,9 @@ class RadioOptionTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
-            border: Border.all(color: selected ? AppColors.cerulean : AppColors.border),
+            border: Border.all(
+              color: selected ? AppColors.cerulean : AppColors.border,
+            ),
             borderRadius: BorderRadius.circular(AppRadii.sm),
           ),
           child: Row(
@@ -39,12 +43,18 @@ class RadioOptionTile extends StatelessWidget {
               Container(
                 width: 18,
                 height: 18,
-                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ringColor, width: 2)),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: ringColor, width: 2),
+                ),
                 child: Center(
                   child: Container(
                     width: 8,
                     height: 8,
-                    decoration: BoxDecoration(color: selected ? AppColors.cerulean : Colors.transparent, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.cerulean : Colors.transparent,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
               ),
@@ -57,10 +67,20 @@ class RadioOptionTile extends StatelessWidget {
                       title,
                       style: mono
                           ? monoStyle(fontSize: 14, fontWeight: FontWeight.w700)
-                          : const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                          : const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
                     ),
                     const SizedBox(height: 2),
-                    Text(subtitle, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
                   ],
                 ),
               ),

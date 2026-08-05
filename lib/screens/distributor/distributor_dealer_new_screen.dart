@@ -10,10 +10,12 @@ class DistributorDealerNewScreen extends StatefulWidget {
   final AppState state;
 
   @override
-  State<DistributorDealerNewScreen> createState() => _DistributorDealerNewScreenState();
+  State<DistributorDealerNewScreen> createState() =>
+      _DistributorDealerNewScreenState();
 }
 
-class _DistributorDealerNewScreenState extends State<DistributorDealerNewScreen> {
+class _DistributorDealerNewScreenState
+    extends State<DistributorDealerNewScreen> {
   late final TextEditingController _name, _mobile, _place, _gst;
 
   @override
@@ -49,30 +51,75 @@ class _DistributorDealerNewScreenState extends State<DistributorDealerNewScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  LabeledField(label: 'Shop name', controller: _name, placeholder: 'Sai Pump Center', onChanged: s.setDdName),
+                  LabeledField(
+                    label: 'Shop name',
+                    controller: _name,
+                    placeholder: 'Sai Pump Center',
+                    onChanged: s.setDdName,
+                  ),
                   const SizedBox(height: 16),
-                  LabeledField(label: 'Mobile number', controller: _mobile, placeholder: '99700 12238', error: s.ddErr.isNotEmpty, onChanged: s.setDdMobile),
+                  LabeledField(
+                    label: 'Mobile number',
+                    controller: _mobile,
+                    placeholder: '99700 12238',
+                    error: s.ddErr.isNotEmpty,
+                    onChanged: s.setDdMobile,
+                  ),
                   const SizedBox(height: 16),
-                  LabeledField(label: 'Place', controller: _place, placeholder: 'Sinnar, Nashik', onChanged: s.setDdPlace),
+                  LabeledField(
+                    label: 'Place',
+                    controller: _place,
+                    placeholder: 'Sinnar, Nashik',
+                    onChanged: s.setDdPlace,
+                  ),
                   const SizedBox(height: 16),
-                  LabeledField(label: 'GST number · optional', controller: _gst, placeholder: 'Leave blank if unregistered', onChanged: s.setDdGst),
+                  LabeledField(
+                    label: 'GST number · optional',
+                    controller: _gst,
+                    placeholder: 'Leave blank if unregistered',
+                    onChanged: s.setDdGst,
+                  ),
                   const SizedBox(height: 16),
                   RichText(
                     text: const TextSpan(
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.55),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        height: 1.55,
+                      ),
                       children: [
                         TextSpan(text: 'This dealer is created under '),
-                        TextSpan(text: 'DST-014', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700)),
-                        TextSpan(text: '. They will only see stock and sales from your network.'),
+                        TextSpan(
+                          text: 'DST-014',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        TextSpan(
+                          text:
+                              '. They will only see stock and sales from your network.',
+                        ),
                       ],
                     ),
                   ),
                   if (s.ddErr.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    Text(s.ddErr, style: const TextStyle(fontSize: 12, color: AppColors.red, fontWeight: FontWeight.w600, height: 1.45)),
+                    Text(
+                      s.ddErr,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.red,
+                        fontWeight: FontWeight.w600,
+                        height: 1.45,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 20),
-                  PrimaryPillButton(label: 'Create dealer', onPressed: s.saveDealer),
+                  PrimaryPillButton(
+                    label: 'Create dealer',
+                    onPressed: s.saveDealer,
+                  ),
                 ],
               ),
             ),

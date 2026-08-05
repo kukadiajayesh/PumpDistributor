@@ -20,16 +20,34 @@ class OfflineScreen extends StatelessWidget {
             Container(
               width: 76,
               height: 76,
-              decoration: BoxDecoration(color: AppColors.red.withValues(alpha: 0.12), shape: BoxShape.circle),
-              child: Icon(Icons.wifi_off, color: AppColors.red.withValues(alpha: 0.7), size: 34),
+              decoration: BoxDecoration(
+                color: AppColors.red.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.wifi_off,
+                color: AppColors.red.withValues(alpha: 0.7),
+                size: 34,
+              ),
             ),
             const SizedBox(height: 22),
-            const Text('No internet connection', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+            const Text(
+              'No internet connection',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
             const SizedBox(height: 10),
             const Text(
               "This app works online only. Sales, transfers and replacements can't be recorded until you're back on a network.",
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.6),
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+                height: 1.6,
+              ),
             ),
             const SizedBox(height: 26),
             PrimaryPillButton(label: 'Retry', onPressed: onRetry ?? () {}),
@@ -37,7 +55,11 @@ class OfflineScreen extends StatelessWidget {
             const Text(
               "Nothing you typed is lost — the form stays on screen when the connection returns.",
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: AppColors.textFaint, height: 1.6),
+              style: TextStyle(
+                fontSize: 11,
+                color: AppColors.textFaint,
+                height: 1.6,
+              ),
             ),
           ],
         ),

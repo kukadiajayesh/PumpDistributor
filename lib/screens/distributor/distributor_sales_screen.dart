@@ -14,10 +14,20 @@ class DistributorSalesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const NavyHeader(eyebrow: 'Distributor · read only', title: 'Sales in my network'),
+        const NavyHeader(
+          eyebrow: 'Distributor · read only',
+          title: 'Sales in my network',
+        ),
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 14, 20, 0),
-          child: Text("Sales recorded by your 12 dealers. You cannot edit a dealer's sale.", style: TextStyle(fontSize: 11, color: AppColors.textSecondary, height: 1.5)),
+          child: Text(
+            "Sales recorded by your 12 dealers. You cannot edit a dealer's sale.",
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
+          ),
         ),
         Expanded(
           child: ListView(
@@ -49,20 +59,49 @@ class DistributorSalesScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(sale.serial, style: monoStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.navy)),
+              Text(
+                sale.serial,
+                style: monoStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy,
+                ),
+              ),
               const SizedBox(height: 3),
-              Text(sale.farmer, style: const TextStyle(fontSize: 12, color: AppColors.textPrimary)),
+              Text(
+                sale.farmer,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textPrimary,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text('${sale.dealer} · ${sale.date}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              Text(
+                '${sale.dealer} · ${sale.date}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
             ],
           ),
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            StatusPill(label: '${sale.months} MONTHS', tint: sale.tint.tint, color: sale.tint.color),
+            StatusPill(
+              label: '${sale.months} MONTHS',
+              tint: sale.tint.tint,
+              color: sale.tint.color,
+            ),
             const SizedBox(height: 5),
-            Text('to ${sale.end}', style: const TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+            Text(
+              'to ${sale.end}',
+              style: const TextStyle(
+                fontSize: 10,
+                color: AppColors.textSecondary,
+              ),
+            ),
           ],
         ),
       ],

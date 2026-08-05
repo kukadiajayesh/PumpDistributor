@@ -45,36 +45,57 @@ import 'screens/dealer/dealer_lookup_screen.dart';
 
 import 'screens/notifications_screen.dart';
 import 'screens/system/profile_screen.dart';
+import 'screens/system/loading_screen.dart';
+import 'screens/system/offline_screen.dart';
 
 /// Screens that show the Admin bottom tab bar, and the tab list itself —
 /// ported 1:1 from the prototype's `tabsAdmin`/`tabC` sets.
 const _adminTabScreens = ['aDash', 'aTransfers', 'aDist', 'aReturns', 'aSales'];
 const _distTabScreens = ['dDash', 'dIncoming', 'dStock', 'dDealers', 'dSales'];
-const _dealerTabScreens = ['lDash', 'lSales', 'lStock', 'lLookup', 'sysProfile'];
+const _dealerTabScreens = ['lDash', 'lSales', 'lStock', 'lLookup'];
 
 List<NavTabItem> _adminTabs() => [
-      NavTabItem(icon: Icons.home_outlined, label: 'HOME', screen: 'aDash'),
-      NavTabItem(icon: Icons.send_outlined, label: 'TRANSFERS', screen: 'aTransfers'),
-      NavTabItem(icon: Icons.inventory_2_outlined, label: 'NETWORK', screen: 'aDist'),
-      NavTabItem(icon: Icons.replay, label: 'RETURNS', screen: 'aReturns'),
-      NavTabItem(icon: Icons.bar_chart, label: 'SALES', screen: 'aSales'),
-    ];
+  NavTabItem(icon: Icons.home_outlined, label: 'HOME', screen: 'aDash'),
+  NavTabItem(
+    icon: Icons.send_outlined,
+    label: 'TRANSFERS',
+    screen: 'aTransfers',
+  ),
+  NavTabItem(
+    icon: Icons.inventory_2_outlined,
+    label: 'NETWORK',
+    screen: 'aDist',
+  ),
+  NavTabItem(icon: Icons.replay, label: 'RETURNS', screen: 'aReturns'),
+  NavTabItem(icon: Icons.bar_chart, label: 'SALES', screen: 'aSales'),
+];
 
 List<NavTabItem> _distTabs() => [
-      NavTabItem(icon: Icons.home_outlined, label: 'HOME', screen: 'dDash'),
-      NavTabItem(icon: Icons.move_to_inbox_outlined, label: 'INCOMING', screen: 'dIncoming'),
-      NavTabItem(icon: Icons.inventory_2_outlined, label: 'STOCK', screen: 'dStock'),
-      NavTabItem(icon: Icons.people_outline, label: 'DEALERS', screen: 'dDealers'),
-      NavTabItem(icon: Icons.bar_chart, label: 'SALES', screen: 'dSales'),
-    ];
+  NavTabItem(icon: Icons.home_outlined, label: 'HOME', screen: 'dDash'),
+  NavTabItem(
+    icon: Icons.move_to_inbox_outlined,
+    label: 'INCOMING',
+    screen: 'dIncoming',
+  ),
+  NavTabItem(
+    icon: Icons.inventory_2_outlined,
+    label: 'STOCK',
+    screen: 'dStock',
+  ),
+  NavTabItem(icon: Icons.people_outline, label: 'DEALERS', screen: 'dDealers'),
+  NavTabItem(icon: Icons.bar_chart, label: 'SALES', screen: 'dSales'),
+];
 
 List<NavTabItem> _dealerTabs() => [
-      NavTabItem(icon: Icons.home_outlined, label: 'HOME', screen: 'lDash'),
-      NavTabItem(icon: Icons.bar_chart, label: 'SALES', screen: 'lSales'),
-      NavTabItem(icon: Icons.inventory_2_outlined, label: 'STOCK', screen: 'lStock'),
-      NavTabItem(icon: Icons.search, label: 'CHECK', screen: 'lLookup'),
-      NavTabItem(icon: Icons.person_outline, label: 'PROFILE', screen: 'sysProfile'),
-    ];
+  NavTabItem(icon: Icons.home_outlined, label: 'HOME', screen: 'lDash'),
+  NavTabItem(icon: Icons.bar_chart, label: 'SALES', screen: 'lSales'),
+  NavTabItem(
+    icon: Icons.inventory_2_outlined,
+    label: 'STOCK',
+    screen: 'lStock',
+  ),
+  NavTabItem(icon: Icons.search, label: 'CHECK', screen: 'lLookup'),
+];
 
 /// Builds the widget for the current `state.screen`, plus the bottom nav
 /// (if any) for the current screen — this is the whole "router": a flat
@@ -87,14 +108,37 @@ class AppRouter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screen = state.screen;
-    Widget? bottomNav;
-    if (_adminTabScreens.contains(screen)) {
-      bottomNav = RoleBottomNav(items: _adminTabs(), current: screen, onSelect: state.go);
-    } else if (_distTabScreens.contains(screen)) {
-      bottomNav = RoleBottomNav(items: _distTabs(), current: screen, onSelect: state.go);
-    } else if (_dealerTabScreens.contains(screen)) {
-      bottomNav = RoleBottomNav(items: _dealerTabs(), current: screen, onSelect: state.go);
-    }
+    // `sysProfile` is role-neutral: it keeps whichever role's tab bar the user
+    // arrived with, matching the prototype's `tabsAdmin/tabsDist/tabsDealer`
+    // which each also fire on `sysProfile && role === <theirs>`.
+    final tabRole = screen == 'sysProfile'
+        ? state.role
+        : _adminTabScreens.contains(screen)
+        ? 'admin'
+        : _distTabScreens.contains(screen)
+        ? 'dist'
+        : _dealerTabScreens.contains(screen)
+        ? 'dealer'
+        : null;
+
+    final bottomNav = switch (tabRole) {
+      'admin' => RoleBottomNav(
+        items: _adminTabs(),
+        current: screen,
+        onSelect: state.go,
+      ),
+      'dist' => RoleBottomNav(
+        items: _distTabs(),
+        current: screen,
+        onSelect: state.go,
+      ),
+      'dealer' => RoleBottomNav(
+        items: _dealerTabs(),
+        current: screen,
+        onSelect: state.go,
+      ),
+      _ => null,
+    };
 
     return Scaffold(
       backgroundColor: AppColors.pageBackground,
@@ -185,6 +229,10 @@ class AppRouter extends StatelessWidget {
 
       case 'sysProfile':
         return ProfileScreen(state: state);
+      case 'sysLoading':
+        return const LoadingScreen();
+      case 'sysOffline':
+        return OfflineScreen(onRetry: state.back);
 
       default:
         return LoginScreen(state: state);

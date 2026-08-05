@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 class TimelineStepData {
-  const TimelineStepData({required this.title, required this.when, required this.done});
+  const TimelineStepData({
+    required this.title,
+    required this.when,
+    required this.done,
+  });
   final String title;
   final String when;
   final bool done;
@@ -18,7 +22,8 @@ class TimelineList extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        for (var i = 0; i < steps.length; i++) _buildStep(steps[i], isLast: i == steps.length - 1),
+        for (var i = 0; i < steps.length; i++)
+          _buildStep(steps[i], isLast: i == steps.length - 1),
       ],
     );
   }
@@ -34,7 +39,11 @@ class TimelineList extends StatelessWidget {
               Container(
                 width: 22,
                 height: 22,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle, border: Border.all(color: color, width: 2)),
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: color, width: 2),
+                ),
                 child: const Icon(Icons.check, size: 12, color: Colors.white),
               ),
               if (!isLast) Expanded(child: Container(width: 2, color: color)),
@@ -47,9 +56,22 @@ class TimelineList extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(step.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                  Text(
+                    step.title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                   const SizedBox(height: 3),
-                  Text(step.when, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                  Text(
+                    step.when,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -61,7 +83,11 @@ class TimelineList extends StatelessWidget {
 }
 
 class ChainStepData {
-  const ChainStepData({required this.stage, required this.who, required this.when});
+  const ChainStepData({
+    required this.stage,
+    required this.who,
+    required this.when,
+  });
   final String stage;
   final String who;
   final String when;
@@ -76,7 +102,8 @@ class ChainTimeline extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        for (var i = 0; i < steps.length; i++) _buildStep(steps[i], isLast: i == steps.length - 1),
+        for (var i = 0; i < steps.length; i++)
+          _buildStep(steps[i], isLast: i == steps.length - 1),
       ],
     );
   }
@@ -88,8 +115,19 @@ class ChainTimeline extends StatelessWidget {
         children: [
           Column(
             children: [
-              Container(margin: const EdgeInsets.only(top: 5), width: 10, height: 10, decoration: const BoxDecoration(color: AppColors.navy, shape: BoxShape.circle)),
-              if (!isLast) Expanded(child: Container(width: 2, color: const Color(0xFFD6D3DA))),
+              Container(
+                margin: const EdgeInsets.only(top: 5),
+                width: 10,
+                height: 10,
+                decoration: const BoxDecoration(
+                  color: AppColors.navy,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              if (!isLast)
+                Expanded(
+                  child: Container(width: 2, color: const Color(0xFFD6D3DA)),
+                ),
             ],
           ),
           const SizedBox(width: 14),
@@ -99,11 +137,32 @@ class ChainTimeline extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(step.stage.toUpperCase(), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: AppColors.cerulean)),
+                  Text(
+                    step.stage.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.1,
+                      color: AppColors.cerulean,
+                    ),
+                  ),
                   const SizedBox(height: 3),
-                  Text(step.who, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                  Text(
+                    step.who,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(step.when, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                  Text(
+                    step.when,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ],
               ),
             ),

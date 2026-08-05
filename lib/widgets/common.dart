@@ -3,7 +3,11 @@ import '../theme/app_theme.dart';
 
 /// Small uppercase, wide-tracked label used as a section eyebrow.
 class EyebrowLabel extends StatelessWidget {
-  const EyebrowLabel(this.text, {super.key, this.color = AppColors.textSecondary});
+  const EyebrowLabel(
+    this.text, {
+    super.key,
+    this.color = AppColors.textSecondary,
+  });
   final String text;
   final Color color;
 
@@ -75,7 +79,9 @@ class CircleIconButton extends StatelessWidget {
           Material(
             color: background,
             shape: CircleBorder(
-              side: border != null ? BorderSide(color: border!) : BorderSide.none,
+              side: border != null
+                  ? BorderSide(color: border!)
+                  : BorderSide.none,
             ),
             child: InkWell(
               customBorder: const CircleBorder(),
@@ -98,6 +104,49 @@ class CircleIconButton extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Circular initials avatar in a navy header — opens profile & settings.
+class HeaderAvatarButton extends StatelessWidget {
+  const HeaderAvatarButton({
+    super.key,
+    required this.initials,
+    required this.onTap,
+    this.size = 40,
+  });
+
+  final String initials;
+  final VoidCallback onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.14),
+        shape: CircleBorder(
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Center(
+            child: Text(
+              initials,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -130,7 +179,9 @@ class PrimaryPillButton extends StatelessWidget {
       height: height,
       width: double.infinity,
       child: Material(
-        color: onPressed == null ? background.withValues(alpha: 0.55) : background,
+        color: onPressed == null
+            ? background.withValues(alpha: 0.55)
+            : background,
         borderRadius: BorderRadius.circular(AppRadii.pill),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -151,7 +202,15 @@ class PrimaryPillButton extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                 ],
-                Text(label, style: actionLabelStyle(color: foreground, size: fontSize)),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: actionLabelStyle(color: foreground, size: fontSize),
+                  ),
+                ),
               ],
             ),
           ),
@@ -189,9 +248,14 @@ class OutlinePillButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           side: BorderSide(color: borderColor),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.pill)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+          ),
         ),
-        child: Text(label, style: actionLabelStyle(color: foreground, size: fontSize)),
+        child: Text(
+          label,
+          style: actionLabelStyle(color: foreground, size: fontSize),
+        ),
       ),
     );
   }
@@ -199,7 +263,12 @@ class OutlinePillButton extends StatelessWidget {
 
 /// Small rounded status badge (created / shipped / delivered / warranty months...).
 class StatusPill extends StatelessWidget {
-  const StatusPill({super.key, required this.label, required this.tint, required this.color});
+  const StatusPill({
+    super.key,
+    required this.label,
+    required this.tint,
+    required this.color,
+  });
   final String label;
   final Color tint;
   final Color color;
@@ -208,10 +277,18 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(AppRadii.pill)),
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+      ),
       child: Text(
         label.toUpperCase(),
-        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1, color: color),
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1,
+          color: color,
+        ),
       ),
     );
   }
@@ -221,6 +298,7 @@ class StatusPill extends StatelessWidget {
 class ErrorBanner extends StatelessWidget {
   const ErrorBanner({super.key, required this.message, this.solid = false});
   final String message;
+
   /// solid=true mirrors the auth-screen variant on a dark background.
   final bool solid;
 
@@ -229,8 +307,12 @@ class ErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
-        color: solid ? AppColors.red.withValues(alpha: 0.2) : AppColors.red.withValues(alpha: 0.08),
-        border: Border.all(color: AppColors.red.withValues(alpha: solid ? 0.5 : 0.35)),
+        color: solid
+            ? AppColors.red.withValues(alpha: 0.2)
+            : AppColors.red.withValues(alpha: 0.08),
+        border: Border.all(
+          color: AppColors.red.withValues(alpha: solid ? 0.5 : 0.35),
+        ),
         borderRadius: BorderRadius.circular(AppRadii.sm),
       ),
       child: Row(
@@ -240,9 +322,19 @@ class ErrorBanner extends StatelessWidget {
             margin: const EdgeInsets.only(top: 1),
             width: 16,
             height: 16,
-            decoration: const BoxDecoration(color: AppColors.red, shape: BoxShape.circle),
+            decoration: const BoxDecoration(
+              color: AppColors.red,
+              shape: BoxShape.circle,
+            ),
             child: const Center(
-              child: Text('!', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+              child: Text(
+                '!',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 10),
@@ -263,9 +355,70 @@ class ErrorBanner extends StatelessWidget {
   }
 }
 
+/// Label-left / value-right detail row, the design's
+/// `display:flex;justify-content:space-between` pair. The value is flexible so
+/// long values wrap instead of overflowing the row, matching flex behaviour.
+class KeyValueRow extends StatelessWidget {
+  const KeyValueRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.fontSize = 12,
+    this.mono = false,
+    this.valueColor = AppColors.textPrimary,
+    this.labelColor = AppColors.textSecondary,
+    this.valueWeight = FontWeight.w700,
+  });
+
+  final String label;
+  final String value;
+  final double fontSize;
+  final bool mono;
+  final Color valueColor;
+  final Color labelColor;
+  final FontWeight valueWeight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: fontSize, color: labelColor),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: mono
+                ? monoStyle(
+                    fontSize: fontSize,
+                    fontWeight: valueWeight,
+                    color: valueColor,
+                  )
+                : TextStyle(
+                    fontSize: fontSize,
+                    fontWeight: valueWeight,
+                    color: valueColor,
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Neutral grey info card used for helper copy ("How ranges work", etc.)
 class InfoCard extends StatelessWidget {
-  const InfoCard({super.key, this.title, required this.body, this.background = AppColors.pageBackground, this.textColor = AppColors.textSecondary});
+  const InfoCard({
+    super.key,
+    this.title,
+    required this.body,
+    this.background = AppColors.pageBackground,
+    this.textColor = AppColors.textSecondary,
+  });
   final String? title;
   final String body;
   final Color background;
@@ -275,7 +428,10 @@ class InfoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(AppRadii.md)),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -283,7 +439,10 @@ class InfoCard extends StatelessWidget {
             EyebrowLabel(title!),
             const SizedBox(height: 6),
           ],
-          Text(body, style: TextStyle(fontSize: 12, color: textColor, height: 1.55)),
+          Text(
+            body,
+            style: TextStyle(fontSize: 12, color: textColor, height: 1.55),
+          ),
         ],
       ),
     );
@@ -300,15 +459,31 @@ class ToastBanner extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(AppRadii.sm)),
-      child: Text(message, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+      decoration: BoxDecoration(
+        color: AppColors.navy,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+      ),
+      child: Text(
+        message,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
 
 /// Centered empty-state block (grey circle + title + subtitle + optional CTA).
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.title, required this.body, this.ctaLabel, this.onCta});
+  const EmptyState({
+    super.key,
+    required this.title,
+    required this.body,
+    this.ctaLabel,
+    this.onCta,
+  });
   final String title;
   final String body;
   final String? ctaLabel;
@@ -320,11 +495,33 @@ class EmptyState extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 56),
       child: Column(
         children: [
-          Container(width: 64, height: 64, decoration: const BoxDecoration(color: AppColors.emptyDot, shape: BoxShape.circle)),
+          Container(
+            width: 64,
+            height: 64,
+            decoration: const BoxDecoration(
+              color: AppColors.emptyDot,
+              shape: BoxShape.circle,
+            ),
+          ),
           const SizedBox(height: 18),
-          Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
           const SizedBox(height: 6),
-          Text(body, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.55)),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+              height: 1.55,
+            ),
+          ),
           if (ctaLabel != null) ...[
             const SizedBox(height: 20),
             OutlinedButton(
@@ -333,9 +530,14 @@ class EmptyState extends StatelessWidget {
                 minimumSize: const Size(0, 46),
                 padding: const EdgeInsets.symmetric(horizontal: 22),
                 side: const BorderSide(color: AppColors.border),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.pill)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
               ),
-              child: Text(ctaLabel!, style: actionLabelStyle(color: AppColors.navy, size: 11)),
+              child: Text(
+                ctaLabel!,
+                style: actionLabelStyle(color: AppColors.navy, size: 11),
+              ),
             ),
           ],
         ],
@@ -370,10 +572,21 @@ class SerialChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.pill),
         border: Border.all(color: borderColor),
       ),
-      child: Text(text, style: monoStyle(fontSize: 12, fontWeight: FontWeight.w500, color: foreground)),
+      child: Text(
+        text,
+        style: monoStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: foreground,
+        ),
+      ),
     );
     if (onTap == null) return chip;
-    return InkWell(borderRadius: BorderRadius.circular(AppRadii.pill), onTap: onTap, child: chip);
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadii.pill),
+      onTap: onTap,
+      child: chip,
+    );
   }
 }
 

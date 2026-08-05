@@ -19,29 +19,61 @@ class SentScreen extends StatelessWidget {
             Container(
               width: 72,
               height: 72,
-              decoration: BoxDecoration(color: AppColors.green.withValues(alpha: 0.2), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: AppColors.green.withValues(alpha: 0.2),
+                shape: BoxShape.circle,
+              ),
               child: const Icon(Icons.check, color: AppColors.green, size: 34),
             ),
             const SizedBox(height: 22),
-            const Text('Check your email', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+            const Text(
+              'Check your email',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
             const SizedBox(height: 10),
             RichText(
               textAlign: TextAlign.center,
               text: TextSpan(
-                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.6),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                  height: 1.6,
+                ),
                 children: [
                   const TextSpan(text: 'We sent a reset link to '),
-                  TextSpan(text: state.fpEmailShown, style: const TextStyle(color: AppColors.navy, fontWeight: FontWeight.w600)),
-                  const TextSpan(text: '. Open it on this device to set a new password.'),
+                  TextSpan(
+                    text: state.fpEmailShown,
+                    style: const TextStyle(
+                      color: AppColors.navy,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const TextSpan(
+                    text: '. Open it on this device to set a new password.',
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 30),
-            PrimaryPillButton(label: 'Back to sign in', onPressed: () => state.go('login')),
+            PrimaryPillButton(
+              label: 'Back to sign in',
+              onPressed: () => state.go('login'),
+            ),
             const SizedBox(height: 12),
             TextButton(
               onPressed: state.sendReset,
-              child: const Text('Resend link', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.cerulean)),
+              child: const Text(
+                'Resend link',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.cerulean,
+                ),
+              ),
             ),
           ],
         ),

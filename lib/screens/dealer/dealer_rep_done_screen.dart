@@ -19,16 +19,42 @@ class DealerRepDoneScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(width: 64, height: 64, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), shape: BoxShape.circle), child: const Icon(Icons.check, color: Colors.white, size: 30)),
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.check, color: Colors.white, size: 30),
+              ),
               const SizedBox(height: 22),
-              const Text('Replacement done', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white, height: 1.25)),
+              const Text(
+                'Replacement done',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  height: 1.25,
+                ),
+              ),
               const SizedBox(height: 8),
-              Text('Stock updated instantly. The damaged unit is now flagged for escalation to Admin.', style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.78), height: 1.55)),
+              Text(
+                'Stock updated instantly. The damaged unit is now flagged for escalation to Admin.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Colors.white.withValues(alpha: 0.78),
+                  height: 1.55,
+                ),
+              ),
               const SizedBox(height: 24),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadii.md)),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                ),
                 child: Column(
                   children: [
                     Row(
@@ -39,41 +65,74 @@ class DealerRepDoneScreen extends StatelessWidget {
                             children: [
                               const EyebrowLabel('Returned'),
                               const SizedBox(height: 3),
-                              Text(s.rSerialShown, style: monoStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.red).copyWith(decoration: TextDecoration.lineThrough)),
+                              Text(
+                                s.rSerialShown,
+                                style:
+                                    monoStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.red,
+                                    ).copyWith(
+                                      decoration: TextDecoration.lineThrough,
+                                    ),
+                              ),
                             ],
                           ),
                         ),
-                        const Icon(Icons.arrow_forward, color: AppColors.iconMuted),
+                        const Icon(
+                          Icons.arrow_forward,
+                          color: AppColors.iconMuted,
+                        ),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               const EyebrowLabel('Issued'),
                               const SizedBox(height: 3),
-                              Text(s.rNewShown, style: monoStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.green)),
+                              Text(
+                                s.rNewShown,
+                                style: monoStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.green,
+                                ),
+                              ),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider(height: 1)),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: const [
-                        Text('Warranty end date', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                        Text('Mar 14, 2027 · unchanged', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.navy)),
-                      ],
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: Divider(height: 1),
+                    ),
+                    const KeyValueRow(
+                      label: 'Warranty end date',
+                      value: 'Mar 14, 2027 · unchanged',
+                      valueColor: AppColors.navy,
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 22),
-              PrimaryPillButton(label: 'Escalate damaged unit', background: Colors.white, foreground: AppColors.navy, onPressed: () => s.go('lReturnNew')),
+              PrimaryPillButton(
+                label: 'Escalate damaged unit',
+                background: Colors.white,
+                foreground: AppColors.navy,
+                onPressed: () => s.go('lReturnNew'),
+              ),
               const SizedBox(height: 12),
               Center(
                 child: TextButton(
                   onPressed: () => s.go('lDash'),
-                  child: Text('Back to home', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.85))),
+                  child: Text(
+                    'Back to home',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white.withValues(alpha: 0.85),
+                    ),
+                  ),
                 ),
               ),
             ],

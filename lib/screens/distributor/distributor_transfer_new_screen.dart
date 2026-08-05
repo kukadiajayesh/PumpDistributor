@@ -12,10 +12,12 @@ class DistributorTransferNewScreen extends StatefulWidget {
   final AppState state;
 
   @override
-  State<DistributorTransferNewScreen> createState() => _DistributorTransferNewScreenState();
+  State<DistributorTransferNewScreen> createState() =>
+      _DistributorTransferNewScreenState();
 }
 
-class _DistributorTransferNewScreenState extends State<DistributorTransferNewScreen> {
+class _DistributorTransferNewScreenState
+    extends State<DistributorTransferNewScreen> {
   late final TextEditingController _start, _end;
 
   @override
@@ -39,7 +41,10 @@ class _DistributorTransferNewScreenState extends State<DistributorTransferNewScr
       color: Colors.white,
       child: Column(
         children: [
-          BackTitleBar(title: 'Send stock to dealer', onBack: () => s.go('dDash')),
+          BackTitleBar(
+            title: 'Send stock to dealer',
+            onBack: () => s.go('dDash'),
+          ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -49,30 +54,84 @@ class _DistributorTransferNewScreenState extends State<DistributorTransferNewScr
                   const EyebrowLabel('Dealer'),
                   const SizedBox(height: 9),
                   for (final d in kDealers.take(3)) ...[
-                    RadioOptionTile(title: d.name, subtitle: d.place, selected: s.dtTo == d.id, onTap: () => s.setDtTo(d.id)),
+                    RadioOptionTile(
+                      title: d.name,
+                      subtitle: d.place,
+                      selected: s.dtTo == d.id,
+                      onTap: () => s.setDtTo(d.id),
+                    ),
                     const SizedBox(height: 8),
                   ],
                   const SizedBox(height: 10),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: const [
                       EyebrowLabel('Serial range'),
-                      Text('Available 06260001 – 06260340', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.cerulean)),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Available 06260001 – 06260340',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.cerulean,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 9),
-                  PlainField(controller: _start, placeholder: 'From 06260001', mono: true, height: 52, fontSize: 17, error: s.dtErr.isNotEmpty, keyboardType: TextInputType.number, onChanged: s.setDtStart),
+                  PlainField(
+                    controller: _start,
+                    placeholder: 'From 06260001',
+                    mono: true,
+                    height: 52,
+                    fontSize: 17,
+                    error: s.dtErr.isNotEmpty,
+                    keyboardType: TextInputType.number,
+                    onChanged: s.setDtStart,
+                  ),
                   const SizedBox(height: 8),
-                  PlainField(controller: _end, placeholder: 'To 06260050', mono: true, height: 52, fontSize: 17, error: s.dtErr.isNotEmpty, keyboardType: TextInputType.number, onChanged: s.setDtEnd),
+                  PlainField(
+                    controller: _end,
+                    placeholder: 'To 06260050',
+                    mono: true,
+                    height: 52,
+                    fontSize: 17,
+                    error: s.dtErr.isNotEmpty,
+                    keyboardType: TextInputType.number,
+                    onChanged: s.setDtEnd,
+                  ),
                   const SizedBox(height: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    decoration: BoxDecoration(color: AppColors.pageBackground, borderRadius: BorderRadius.circular(AppRadii.sm)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.pageBackground,
+                      borderRadius: BorderRadius.circular(AppRadii.sm),
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Units to send', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
-                        Text(s.dtCount, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.navy)),
+                        const Text(
+                          'Units to send',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        Text(
+                          s.dtCount,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.navy,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -81,7 +140,10 @@ class _DistributorTransferNewScreenState extends State<DistributorTransferNewScr
                     ErrorBanner(message: s.dtErr),
                   ],
                   const SizedBox(height: 20),
-                  PrimaryPillButton(label: 'Send stock', onPressed: s.createDealerTransfer),
+                  PrimaryPillButton(
+                    label: 'Send stock',
+                    onPressed: s.createDealerTransfer,
+                  ),
                 ],
               ),
             ),

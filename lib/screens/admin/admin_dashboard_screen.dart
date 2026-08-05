@@ -18,13 +18,24 @@ class AdminDashboardScreen extends StatelessWidget {
         NavyHeader(
           eyebrow: 'Admin',
           title: 'Network overview',
-          trailing: CircleIconButton(
-            icon: Icons.notifications_outlined,
-            onTap: () => state.go('aNotif'),
-            background: Colors.white.withValues(alpha: 0.08),
-            foreground: Colors.white,
-            border: Colors.white.withValues(alpha: 0.25),
-            badge: true,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleIconButton(
+                icon: Icons.notifications_outlined,
+                onTap: () => state.go('aNotif'),
+                background: Colors.white.withValues(alpha: 0.08),
+                foreground: Colors.white,
+                border: Colors.white.withValues(alpha: 0.25),
+                size: 40,
+                badge: true,
+              ),
+              const SizedBox(width: 10),
+              HeaderAvatarButton(
+                initials: state.profile.initials,
+                onTap: () => state.go('sysProfile'),
+              ),
+            ],
           ),
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -36,21 +47,52 @@ class AdminDashboardScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('DAMAGED UNITS AWAITING YOUR ACTION', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: Colors.white.withValues(alpha: 0.72))),
+                Text(
+                  'DAMAGED UNITS AWAITING YOUR ACTION',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.3,
+                    color: Colors.white.withValues(alpha: 0.72),
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text('7', style: TextStyle(fontSize: 40, fontWeight: FontWeight.w700, color: Colors.white, height: 1)),
+                    const Text(
+                      '7',
+                      style: TextStyle(
+                        fontSize: 40,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        height: 1,
+                      ),
+                    ),
                     const SizedBox(width: 10),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 7),
-                      child: Text('from 4 dealers · oldest 6 days', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75))),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 7),
+                        child: Text(
+                          'from 4 dealers · oldest 6 days',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.white.withValues(alpha: 0.75),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                PrimaryPillButton(label: 'Review returns queue', background: Colors.white, foreground: AppColors.navy, height: 44, fontSize: 11, onPressed: () => state.go('aReturns')),
+                PrimaryPillButton(
+                  label: 'Review returns queue',
+                  background: Colors.white,
+                  foreground: AppColors.navy,
+                  height: 44,
+                  fontSize: 11,
+                  onPressed: () => state.go('aReturns'),
+                ),
               ],
             ),
           ),
@@ -64,22 +106,32 @@ class AdminDashboardScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const StatCard(label: 'Sales this month', value: '1,248', delta: '▲ 12% vs June'),
+                      const StatCard(
+                        label: 'Sales this month',
+                        value: '1,248',
+                        delta: '▲ 12% vs June',
+                      ),
                       const SizedBox(width: 12),
-                      const StatCard(label: 'Stock in network', value: '3,410', delta: 'across 18 distributors', deltaColor: AppColors.textSecondary),
+                      const StatCard(
+                        label: 'Stock in network',
+                        value: '3,410',
+                        delta: 'across 18 distributors',
+                        deltaColor: AppColors.textSecondary,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 22),
-                  const Text('Quick actions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                  const Text(
+                    'Quick actions',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                   const SizedBox(height: 10),
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 1.5,
-                    children: [
+                  QuickActionGrid(
+                    cards: [
                       QuickActionCard(
                         icon: Icons.send_outlined,
                         iconColor: AppColors.cerulean,
@@ -119,10 +171,25 @@ class AdminDashboardScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      const Text('Recent transfers', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                      const Text(
+                        'Recent transfers',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
                       TextButton(
                         onPressed: () => state.go('aTransfers'),
-                        child: const Text('SEE ALL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.cerulean)),
+                        child: const Text(
+                          'SEE ALL',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1,
+                            color: AppColors.cerulean,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -158,13 +225,35 @@ class AdminDashboardScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(t.to, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+              Text(
+                t.to,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text('${t.range} · ${t.date}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              Text(
+                '${t.range} · ${t.date}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
             ],
           ),
         ),
-        Text('${t.qty}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.navy)),
+        Text(
+          '${t.qty}',
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: AppColors.navy,
+          ),
+        ),
       ],
     );
   }

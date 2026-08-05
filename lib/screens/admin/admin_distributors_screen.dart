@@ -11,7 +11,8 @@ class AdminDistributorsScreen extends StatefulWidget {
   final AppState state;
 
   @override
-  State<AdminDistributorsScreen> createState() => _AdminDistributorsScreenState();
+  State<AdminDistributorsScreen> createState() =>
+      _AdminDistributorsScreenState();
 }
 
 class _AdminDistributorsScreenState extends State<AdminDistributorsScreen> {
@@ -37,18 +38,28 @@ class _AdminDistributorsScreenState extends State<AdminDistributorsScreen> {
         NavyHeader(
           eyebrow: 'Admin',
           title: 'Distributors',
-          trailing: HeaderPillButton(label: '+ Add', onTap: () => s.go('aDistNew')),
+          trailing: HeaderPillButton(
+            label: '+ Add',
+            onTap: () => s.go('aDistNew'),
+          ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-          child: SearchField(controller: _q, placeholder: 'Search by name, place or GST', onChanged: s.setQ),
+          child: SearchField(
+            controller: _q,
+            placeholder: 'Search by name, place or GST',
+            onChanged: s.setQ,
+          ),
         ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
             children: [
               for (final d in kDistributors) ...[
-                _DistributorRow(distributor: d, onTap: () => s.go('aDistDetail')),
+                _DistributorRow(
+                  distributor: d,
+                  onTap: () => s.go('aDistDetail'),
+                ),
                 const SizedBox(height: 12),
               ],
             ],
@@ -66,33 +77,59 @@ class _DistributorRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(AppRadii.md),
-      child: InkWell(
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppRadii.md), boxShadow: AppShadows.card),
-          child: Row(
-            children: [
-              InitialsBadge(text: distributor.initials),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(distributor.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-                    const SizedBox(height: 3),
-                    Text('${distributor.id} · ${distributor.place}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                    const SizedBox(height: 4),
-                    Text('${distributor.dealers} dealers · ${distributor.stock} in stock', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.cerulean)),
-                  ],
+        boxShadow: AppShadows.card,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                InitialsBadge(text: distributor.initials),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        distributor.name,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${distributor.id} · ${distributor.place}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${distributor.dealers} dealers · ${distributor.stock} in stock',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.cerulean,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const Icon(Icons.chevron_right, color: AppColors.iconMuted),
-            ],
+                const Icon(Icons.chevron_right, color: AppColors.iconMuted),
+              ],
+            ),
           ),
         ),
       ),

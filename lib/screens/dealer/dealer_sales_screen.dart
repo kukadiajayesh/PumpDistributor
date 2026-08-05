@@ -38,7 +38,11 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
         const NavyHeader(eyebrow: 'Dealer', title: 'My sales'),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-          child: SearchField(controller: _q, placeholder: 'Search serial, farmer or mobile', onChanged: s.setQ),
+          child: SearchField(
+            controller: _q,
+            placeholder: 'Search serial, farmer or mobile',
+            onChanged: s.setQ,
+          ),
         ),
         Expanded(
           child: ListView(
@@ -58,20 +62,49 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(kSales[i].serial, style: monoStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.navy)),
+                                  Text(
+                                    kSales[i].serial,
+                                    style: monoStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.navy,
+                                    ),
+                                  ),
                                   const SizedBox(height: 3),
-                                  Text(kSales[i].farmer, style: const TextStyle(fontSize: 12, color: AppColors.textPrimary)),
+                                  Text(
+                                    kSales[i].farmer,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
                                   const SizedBox(height: 2),
-                                  const Text('invoice attached', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                                  const Text(
+                                    'invoice attached',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                StatusPill(label: '${kSales[i].months} MONTHS', tint: kSales[i].tint.tint, color: kSales[i].tint.color),
+                                StatusPill(
+                                  label: '${kSales[i].months} MONTHS',
+                                  tint: kSales[i].tint.tint,
+                                  color: kSales[i].tint.color,
+                                ),
                                 const SizedBox(height: 5),
-                                Text('to ${kSales[i].end}', style: const TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+                                Text(
+                                  'to ${kSales[i].end}',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
                               ],
                             ),
                           ],

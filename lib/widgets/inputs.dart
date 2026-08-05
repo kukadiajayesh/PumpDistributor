@@ -51,7 +51,11 @@ class LabeledField extends StatelessWidget {
             textCapitalization: textCapitalization,
             onChanged: onChanged,
             style: mono
-                ? monoStyle(fontSize: fontSize, fontWeight: FontWeight.w600, letterSpacing: 0.5)
+                ? monoStyle(
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
+                  )
                 : TextStyle(fontSize: fontSize, color: AppColors.textPrimary),
             decoration: InputDecoration(
               hintText: placeholder,
@@ -63,15 +67,27 @@ class LabeledField extends StatelessWidget {
                   : const EdgeInsets.symmetric(horizontal: 14),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.sm),
-                borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.border),
+                borderSide: BorderSide(
+                  color: error
+                      ? AppColors.red.withValues(alpha: 0.7)
+                      : AppColors.border,
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.sm),
-                borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.border),
+                borderSide: BorderSide(
+                  color: error
+                      ? AppColors.red.withValues(alpha: 0.7)
+                      : AppColors.border,
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.sm),
-                borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.cerulean),
+                borderSide: BorderSide(
+                  color: error
+                      ? AppColors.red.withValues(alpha: 0.7)
+                      : AppColors.cerulean,
+                ),
               ),
             ),
           ),
@@ -114,7 +130,11 @@ class PlainField extends StatelessWidget {
         keyboardType: keyboardType,
         onChanged: onChanged,
         style: mono
-            ? monoStyle(fontSize: fontSize, fontWeight: FontWeight.w600, letterSpacing: 0.5)
+            ? monoStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
+              )
             : TextStyle(fontSize: fontSize, color: AppColors.textPrimary),
         decoration: InputDecoration(
           hintText: placeholder,
@@ -122,9 +142,30 @@ class PlainField extends StatelessWidget {
           filled: true,
           fillColor: AppColors.fieldFill,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.sm), borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.border)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.sm), borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.border)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.sm), borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.cerulean)),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            borderSide: BorderSide(
+              color: error
+                  ? AppColors.red.withValues(alpha: 0.7)
+                  : AppColors.border,
+            ),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            borderSide: BorderSide(
+              color: error
+                  ? AppColors.red.withValues(alpha: 0.7)
+                  : AppColors.border,
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            borderSide: BorderSide(
+              color: error
+                  ? AppColors.red.withValues(alpha: 0.7)
+                  : AppColors.cerulean,
+            ),
+          ),
         ),
       ),
     );
@@ -155,7 +196,15 @@ class DarkLabeledField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label.toUpperCase(), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: Colors.white.withValues(alpha: 0.66))),
+        Text(
+          label.toUpperCase(),
+          style: TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.3,
+            color: Colors.white.withValues(alpha: 0.66),
+          ),
+        ),
         const SizedBox(height: 7),
         SizedBox(
           height: 50,
@@ -172,15 +221,27 @@ class DarkLabeledField extends StatelessWidget {
               contentPadding: const EdgeInsets.symmetric(horizontal: 14),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.sm),
-                borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.8) : Colors.white.withValues(alpha: 0.28)),
+                borderSide: BorderSide(
+                  color: error
+                      ? AppColors.red.withValues(alpha: 0.8)
+                      : Colors.white.withValues(alpha: 0.28),
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.sm),
-                borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.8) : Colors.white.withValues(alpha: 0.28)),
+                borderSide: BorderSide(
+                  color: error
+                      ? AppColors.red.withValues(alpha: 0.8)
+                      : Colors.white.withValues(alpha: 0.28),
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.sm),
-                borderSide: BorderSide(color: error ? AppColors.red.withValues(alpha: 0.8) : Colors.white),
+                borderSide: BorderSide(
+                  color: error
+                      ? AppColors.red.withValues(alpha: 0.8)
+                      : Colors.white,
+                ),
               ),
             ),
           ),
@@ -192,7 +253,12 @@ class DarkLabeledField extends StatelessWidget {
 
 /// Search / plain input pill used at the top of list screens.
 class SearchField extends StatelessWidget {
-  const SearchField({super.key, required this.controller, required this.placeholder, this.onChanged});
+  const SearchField({
+    super.key,
+    required this.controller,
+    required this.placeholder,
+    this.onChanged,
+  });
   final TextEditingController controller;
   final String placeholder;
   final ValueChanged<String>? onChanged;
@@ -211,9 +277,18 @@ class SearchField extends StatelessWidget {
           filled: true,
           fillColor: Colors.white,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.sm), borderSide: const BorderSide(color: AppColors.border)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.sm), borderSide: const BorderSide(color: AppColors.border)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadii.sm), borderSide: const BorderSide(color: AppColors.cerulean)),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            borderSide: const BorderSide(color: AppColors.cerulean),
+          ),
         ),
       ),
     );

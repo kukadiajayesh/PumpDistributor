@@ -45,26 +45,57 @@ class _DealerReturnNewScreenState extends State<DealerReturnNewScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const InfoCard(body: 'Escalation sends the damaged unit up to Admin for credit. Your distributor can see the status but cannot approve it.'),
+                  const InfoCard(
+                    body:
+                        'Escalation sends the damaged unit up to Admin for credit. Your distributor can see the status but cannot approve it.',
+                  ),
                   const SizedBox(height: 18),
                   const EyebrowLabel('Damaged units held by you'),
                   const SizedBox(height: 9),
                   for (final d in kDamagedHeld) ...[
-                    RadioOptionTile(title: d.serial, subtitle: d.note, selected: s.eSerial == d.serial, onTap: () => s.pickDamagedHeld(d.serial), mono: true),
+                    RadioOptionTile(
+                      title: d.serial,
+                      subtitle: d.note,
+                      selected: s.eSerial == d.serial,
+                      onTap: () => s.pickDamagedHeld(d.serial),
+                      mono: true,
+                    ),
                     const SizedBox(height: 8),
                   ],
                   const SizedBox(height: 10),
-                  LabeledField(label: 'Fault description', controller: _reason, placeholder: 'Motor winding burnt within 3 weeks of install', maxLines: 3, onChanged: s.setEReason),
+                  LabeledField(
+                    label: 'Fault description',
+                    controller: _reason,
+                    placeholder:
+                        'Motor winding burnt within 3 weeks of install',
+                    maxLines: 3,
+                    onChanged: s.setEReason,
+                  ),
                   const SizedBox(height: 16),
                   const EyebrowLabel('Photo evidence · required'),
                   const SizedBox(height: 9),
-                  UploadTile(icon: Icons.camera_alt_outlined, label: s.eEvidence ? 'PHOTO ATTACHED' : 'TAKE PHOTO', onTap: s.attachEvidence),
+                  UploadTile(
+                    icon: Icons.camera_alt_outlined,
+                    label: s.eEvidence ? 'PHOTO ATTACHED' : 'TAKE PHOTO',
+                    onTap: s.attachEvidence,
+                  ),
                   if (s.eErr.isNotEmpty) ...[
                     const SizedBox(height: 14),
-                    Text(s.eErr, style: const TextStyle(fontSize: 12, color: AppColors.red, fontWeight: FontWeight.w600, height: 1.45)),
+                    Text(
+                      s.eErr,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.red,
+                        fontWeight: FontWeight.w600,
+                        height: 1.45,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 20),
-                  PrimaryPillButton(label: 'Send to Admin', onPressed: s.submitEscalation),
+                  PrimaryPillButton(
+                    label: 'Send to Admin',
+                    onPressed: s.submitEscalation,
+                  ),
                   if (s.toast.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     ToastBanner(message: s.toast),

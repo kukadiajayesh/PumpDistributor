@@ -23,13 +23,31 @@ class AdminReturnsScreen extends StatelessWidget {
               Container(
                 width: 20,
                 height: 20,
-                decoration: const BoxDecoration(color: AppColors.orange, shape: BoxShape.circle),
+                decoration: const BoxDecoration(
+                  color: AppColors.orange,
+                  shape: BoxShape.circle,
+                ),
                 alignment: Alignment.center,
-                child: const Text('7', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                child: const Text(
+                  '7',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
               const SizedBox(width: 10),
               const Expanded(
-                child: Text('7 units escalated from dealers are waiting on you.', style: TextStyle(fontSize: 12, color: AppColors.orangeDark, fontWeight: FontWeight.w600, height: 1.45)),
+                child: Text(
+                  '7 units escalated from dealers are waiting on you.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.orangeDark,
+                    fontWeight: FontWeight.w600,
+                    height: 1.45,
+                  ),
+                ),
               ),
             ],
           ),
@@ -58,30 +76,59 @@ class _ReturnCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = kStatusStyle[item.status]!;
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(AppRadii.md),
-      child: InkWell(
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppRadii.md), boxShadow: AppShadows.card),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(item.serial, style: monoStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.navy)),
-                  StatusPill(label: item.status, tint: style.tint, color: style.color),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(item.reason, style: const TextStyle(fontSize: 13, color: AppColors.textPrimary)),
-              const SizedBox(height: 6),
-              Text('${item.dealer} · ${item.age}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-            ],
+        boxShadow: AppShadows.card,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      item.serial,
+                      style: monoStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    StatusPill(
+                      label: item.status,
+                      tint: style.tint,
+                      color: style.color,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  item.reason,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${item.dealer} · ${item.age}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

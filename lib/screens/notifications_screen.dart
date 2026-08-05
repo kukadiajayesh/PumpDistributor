@@ -9,7 +9,11 @@ import '../data/mock_data.dart';
 /// (`lNotif`) — same layout, different data set, both using `state.back()`
 /// exactly as the source does for these two screens.
 class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({super.key, required this.state, required this.notifs});
+  const NotificationsScreen({
+    super.key,
+    required this.state,
+    required this.notifs,
+  });
   final AppState state;
   final List<NotifItem> notifs;
 
@@ -31,7 +35,14 @@ class NotificationsScreen extends StatelessWidget {
                 border: Colors.white.withValues(alpha: 0.25),
               ),
               const SizedBox(width: 14),
-              const Text('Notifications', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white)),
+              const Text(
+                'Notifications',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
             ],
           ),
         ),
@@ -40,7 +51,12 @@ class NotificationsScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
             children: [
               for (final n in notifs) ...[
-                NotifRow(title: n.title, body: n.body, when: n.when, dot: n.dot),
+                NotifRow(
+                  title: n.title,
+                  body: n.body,
+                  when: n.when,
+                  dot: n.dot,
+                ),
                 const SizedBox(height: 10),
               ],
             ],

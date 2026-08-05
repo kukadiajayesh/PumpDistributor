@@ -18,12 +18,24 @@ class DistributorDashboardScreen extends StatelessWidget {
         NavyHeader(
           eyebrow: 'Distributor · DST-014',
           title: 'Krishna Agri',
-          trailing: CircleIconButton(
-            icon: Icons.notifications_outlined,
-            onTap: () => state.go('lNotif'),
-            background: Colors.white.withValues(alpha: 0.08),
-            foreground: Colors.white,
-            border: Colors.white.withValues(alpha: 0.25),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleIconButton(
+                icon: Icons.notifications_outlined,
+                onTap: () => state.go('lNotif'),
+                background: Colors.white.withValues(alpha: 0.08),
+                foreground: Colors.white,
+                border: Colors.white.withValues(alpha: 0.25),
+                size: 40,
+                badge: true,
+              ),
+              const SizedBox(width: 10),
+              HeaderAvatarButton(
+                initials: state.profile.initials,
+                onTap: () => state.go('sysProfile'),
+              ),
+            ],
           ),
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -35,18 +47,52 @@ class DistributorDashboardScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('INCOMING TRANSFERS TO CONFIRM', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: Colors.white.withValues(alpha: 0.72))),
+                Text(
+                  'INCOMING TRANSFERS TO CONFIRM',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.3,
+                    color: Colors.white.withValues(alpha: 0.72),
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text('2', style: TextStyle(fontSize: 40, fontWeight: FontWeight.w700, color: Colors.white, height: 1)),
+                    const Text(
+                      '2',
+                      style: TextStyle(
+                        fontSize: 40,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        height: 1,
+                      ),
+                    ),
                     const SizedBox(width: 10),
-                    Padding(padding: const EdgeInsets.only(bottom: 7), child: Text('250 units in transit from Admin', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)))),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 7),
+                        child: Text(
+                          '250 units in transit from Admin',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.white.withValues(alpha: 0.75),
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                PrimaryPillButton(label: 'Confirm deliveries', background: Colors.white, foreground: AppColors.navy, height: 44, fontSize: 11, onPressed: () => state.go('dIncoming')),
+                PrimaryPillButton(
+                  label: 'Confirm deliveries',
+                  background: Colors.white,
+                  foreground: AppColors.navy,
+                  height: 44,
+                  fontSize: 11,
+                  onPressed: () => state.go('dIncoming'),
+                ),
               ],
             ),
           ),
@@ -60,44 +106,118 @@ class DistributorDashboardScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: const [
-                      StatCard(label: 'Sales this month', value: '186', delta: '▲ 8% vs June'),
+                      StatCard(
+                        label: 'Sales this month',
+                        value: '186',
+                        delta: '▲ 8% vs June',
+                      ),
                       SizedBox(width: 12),
-                      StatCard(label: 'My stock', value: '340', delta: 'unallocated units', deltaColor: AppColors.textSecondary),
+                      StatCard(
+                        label: 'My stock',
+                        value: '340',
+                        delta: 'unallocated units',
+                        deltaColor: AppColors.textSecondary,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    decoration: BoxDecoration(color: AppColors.orange.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadii.md)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.orange.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                    ),
                     child: Row(
                       children: [
-                        Container(width: 26, height: 26, decoration: const BoxDecoration(color: AppColors.orange, shape: BoxShape.circle), alignment: Alignment.center, child: const Text('3', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
+                        Container(
+                          width: 26,
+                          height: 26,
+                          decoration: const BoxDecoration(
+                            color: AppColors.orange,
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: const Text(
+                            '3',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                         const SizedBox(width: 12),
-                        const Expanded(child: Text('3 damaged units from your dealers are with Admin for approval.', style: TextStyle(fontSize: 12, color: AppColors.orangeDark, fontWeight: FontWeight.w600, height: 1.45))),
+                        const Expanded(
+                          child: Text(
+                            '3 damaged units from your dealers are with Admin for approval.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.orangeDark,
+                              fontWeight: FontWeight.w600,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 22),
-                  const Text('Quick actions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                  const Text(
+                    'Quick actions',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                   const SizedBox(height: 10),
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 1.5,
-                    children: [
-                      QuickActionCard(icon: Icons.send_outlined, iconColor: AppColors.cerulean, iconBg: AppColors.cerulean.withValues(alpha: 0.12), title: 'Send to dealer', subtitle: 'Serial range from my stock', onTap: () => state.go('dTransferNew')),
-                      QuickActionCard(icon: Icons.add, iconColor: AppColors.green, iconBg: AppColors.green.withValues(alpha: 0.16), title: 'Add dealer', subtitle: 'GST optional', onTap: () => state.go('dDealerNew')),
+                  QuickActionGrid(
+                    cards: [
+                      QuickActionCard(
+                        icon: Icons.send_outlined,
+                        iconColor: AppColors.cerulean,
+                        iconBg: AppColors.cerulean.withValues(alpha: 0.12),
+                        title: 'Send to dealer',
+                        subtitle: 'Serial range from my stock',
+                        onTap: () => state.go('dTransferNew'),
+                      ),
+                      QuickActionCard(
+                        icon: Icons.add,
+                        iconColor: AppColors.green,
+                        iconBg: AppColors.green.withValues(alpha: 0.16),
+                        title: 'Add dealer',
+                        subtitle: 'GST optional',
+                        onTap: () => state.go('dDealerNew'),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 22),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('My dealers', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-                      TextButton(onPressed: () => state.go('dDealers'), child: const Text('SEE ALL 12', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.cerulean))),
+                      const Text(
+                        'My dealers',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => state.go('dDealers'),
+                        child: const Text(
+                          'SEE ALL 12',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1,
+                            color: AppColors.cerulean,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                   AppCard(
@@ -109,19 +229,43 @@ class DistributorDashboardScreen extends StatelessWidget {
                             showDivider: i != topDealers.length - 1,
                             child: Row(
                               children: [
-                                InitialsBadge(text: topDealers[i].initials, size: 34),
+                                InitialsBadge(
+                                  text: topDealers[i].initials,
+                                  size: 34,
+                                ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Text(topDealers[i].name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+                                      Text(
+                                        topDealers[i].name,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
                                       const SizedBox(height: 2),
-                                      Text('${topDealers[i].place} · ${topDealers[i].stock} in stock', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                                      Text(
+                                        '${topDealers[i].place} · ${topDealers[i].stock} in stock',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
-                                Text('${topDealers[i].sales} sold', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.navy)),
+                                Text(
+                                  '${topDealers[i].sales} sold',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
                               ],
                             ),
                           ),

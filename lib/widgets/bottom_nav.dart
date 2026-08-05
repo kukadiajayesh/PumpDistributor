@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 class NavTabItem {
-  const NavTabItem({required this.icon, required this.label, required this.screen});
+  const NavTabItem({
+    required this.icon,
+    required this.label,
+    required this.screen,
+  });
   final IconData icon;
   final String label;
   final String screen;
@@ -11,7 +15,12 @@ class NavTabItem {
 /// Shared bottom tab bar shape for all three roles — 5 tabs, highlighted by
 /// the currently active screen id (matches `tabsAdmin/tabsDist/tabsDealer`).
 class RoleBottomNav extends StatelessWidget {
-  const RoleBottomNav({super.key, required this.items, required this.current, required this.onSelect});
+  const RoleBottomNav({
+    super.key,
+    required this.items,
+    required this.current,
+    required this.onSelect,
+  });
 
   final List<NavTabItem> items;
   final String current;
@@ -19,8 +28,9 @@ class RoleBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
     return Container(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
+      padding: EdgeInsets.fromLTRB(4, 8, 4, 6 + bottomInset),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: AppColors.borderLight)),
@@ -43,7 +53,12 @@ class RoleBottomNav extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       item.label,
-                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: color),
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                        color: color,
+                      ),
                     ),
                   ],
                 ),

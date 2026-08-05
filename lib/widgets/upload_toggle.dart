@@ -3,7 +3,14 @@ import '../theme/app_theme.dart';
 
 /// Dashed-border upload tile (TAKE PHOTO / UPLOAD FILE / photo evidence).
 class UploadTile extends StatelessWidget {
-  const UploadTile({super.key, required this.icon, required this.label, required this.onTap, this.iconColor = AppColors.cerulean, this.iconBg});
+  const UploadTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.iconColor = AppColors.cerulean,
+    this.iconBg,
+  });
 
   final IconData icon;
   final String label;
@@ -23,7 +30,10 @@ class UploadTile extends StatelessWidget {
           height: 104,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: const Color(0xFFC7C7C7), style: BorderStyle.solid),
+            border: Border.all(
+              color: const Color(0xFFC7C7C7),
+              style: BorderStyle.solid,
+            ),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -31,11 +41,22 @@ class UploadTile extends StatelessWidget {
               Container(
                 width: 30,
                 height: 30,
-                decoration: BoxDecoration(color: iconBg ?? iconColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadii.sm)),
+                decoration: BoxDecoration(
+                  color: iconBg ?? iconColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                ),
                 child: Icon(icon, size: 16, color: iconColor),
               ),
               const SizedBox(height: 8),
-              Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textPrimary, letterSpacing: 0.5)),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                  letterSpacing: 0.5,
+                ),
+              ),
             ],
           ),
         ),
@@ -46,7 +67,12 @@ class UploadTile extends StatelessWidget {
 
 /// Attached-file preview row with a clear (X) button.
 class AttachedFileTile extends StatelessWidget {
-  const AttachedFileTile({super.key, required this.name, required this.meta, required this.onClear});
+  const AttachedFileTile({
+    super.key,
+    required this.name,
+    required this.meta,
+    required this.onClear,
+  });
   final String name;
   final String meta;
   final VoidCallback onClear;
@@ -55,18 +81,43 @@ class AttachedFileTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(AppRadii.md)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
       child: Row(
         children: [
-          Container(width: 48, height: 56, decoration: BoxDecoration(color: AppColors.pageBackground, borderRadius: BorderRadius.circular(6))),
+          Container(
+            width: 48,
+            height: 56,
+            decoration: BoxDecoration(
+              color: AppColors.pageBackground,
+              borderRadius: BorderRadius.circular(6),
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                Text(
+                  name,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
                 const SizedBox(height: 3),
-                Text(meta, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                Text(
+                  meta,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -76,7 +127,10 @@ class AttachedFileTile extends StatelessWidget {
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onClear,
-              child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.close, size: 16, color: AppColors.red)),
+              child: const Padding(
+                padding: EdgeInsets.all(8),
+                child: Icon(Icons.close, size: 16, color: AppColors.red),
+              ),
             ),
           ),
         ],
@@ -100,14 +154,27 @@ class TogglePill extends StatelessWidget {
         width: 44,
         height: 26,
         padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(color: value ? AppColors.cerulean : const Color(0xFFD8D8DC), borderRadius: BorderRadius.circular(30)),
+        decoration: BoxDecoration(
+          color: value ? AppColors.cerulean : const Color(0xFFD8D8DC),
+          borderRadius: BorderRadius.circular(30),
+        ),
         child: AnimatedAlign(
           duration: const Duration(milliseconds: 180),
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
             width: 22,
             height: 22,
-            decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 3, offset: const Offset(0, 1))]),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 3,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
           ),
         ),
       ),

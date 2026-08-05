@@ -16,7 +16,11 @@ class DealerSell3Screen extends StatelessWidget {
       color: Colors.white,
       child: Column(
         children: [
-          BackTitleBar(title: 'Attach invoice', subtitle: 'STEP 3 OF 3 · REQUIRED', onBack: () => s.go('lSell2')),
+          BackTitleBar(
+            title: 'Attach invoice',
+            subtitle: 'STEP 3 OF 3 · REQUIRED',
+            onBack: () => s.go('lSell2'),
+          ),
           const StepProgressBar(fraction: 1),
           Expanded(
             child: SingleChildScrollView(
@@ -26,19 +30,39 @@ class DealerSell3Screen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: UploadTile(icon: Icons.camera_alt_outlined, label: 'TAKE PHOTO', onTap: s.attachPhoto)),
+                      Expanded(
+                        child: UploadTile(
+                          icon: Icons.camera_alt_outlined,
+                          label: 'TAKE PHOTO',
+                          onTap: s.attachPhoto,
+                        ),
+                      ),
                       const SizedBox(width: 12),
-                      Expanded(child: UploadTile(icon: Icons.picture_as_pdf_outlined, label: 'UPLOAD FILE', iconColor: AppColors.orange, onTap: s.attachPdf)),
+                      Expanded(
+                        child: UploadTile(
+                          icon: Icons.picture_as_pdf_outlined,
+                          label: 'UPLOAD FILE',
+                          iconColor: AppColors.orange,
+                          onTap: s.attachPdf,
+                        ),
+                      ),
                     ],
                   ),
                   if (s.sInvoice.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    AttachedFileTile(name: s.sInvoice, meta: s.sInvoiceMeta, onClear: s.clearInvoice),
+                    AttachedFileTile(
+                      name: s.sInvoice,
+                      meta: s.sInvoiceMeta,
+                      onClear: s.clearInvoice,
+                    ),
                   ],
                   const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: AppColors.pageBackground, borderRadius: BorderRadius.circular(AppRadii.md)),
+                    decoration: BoxDecoration(
+                      color: AppColors.pageBackground,
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -56,10 +80,22 @@ class DealerSell3Screen extends StatelessWidget {
                   ),
                   if (s.sInvErr.isNotEmpty) ...[
                     const SizedBox(height: 14),
-                    Text(s.sInvErr, style: const TextStyle(fontSize: 12, color: AppColors.red, fontWeight: FontWeight.w600, height: 1.45)),
+                    Text(
+                      s.sInvErr,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.red,
+                        fontWeight: FontWeight.w600,
+                        height: 1.45,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 20),
-                  PrimaryPillButton(label: s.saving ? 'Saving…' : 'Complete sale', loading: s.saving, onPressed: s.saving ? null : s.completeSale),
+                  PrimaryPillButton(
+                    label: s.saving ? 'Saving…' : 'Complete sale',
+                    loading: s.saving,
+                    onPressed: s.saving ? null : s.completeSale,
+                  ),
                 ],
               ),
             ),
@@ -70,12 +106,6 @@ class DealerSell3Screen extends StatelessWidget {
   }
 
   Widget _kv(String k, String v, {bool mono = false}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(k, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-        Text(v, style: mono ? monoStyle(fontSize: 12, fontWeight: FontWeight.w700) : const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-      ],
-    );
+    return KeyValueRow(label: k, value: v, mono: mono);
   }
 }

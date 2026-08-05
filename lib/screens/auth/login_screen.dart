@@ -47,7 +47,9 @@ class _LoginScreenState extends State<LoginScreen> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 28),
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: MediaQuery.of(context).size.height),
+          constraints: BoxConstraints(
+            minHeight: MediaQuery.of(context).size.height,
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -58,15 +60,40 @@ class _LoginScreenState extends State<LoginScreen> {
                 margin: const EdgeInsets.only(bottom: 28),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.10),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.22),
+                  ),
                   borderRadius: BorderRadius.circular(24),
                 ),
                 alignment: Alignment.center,
-                child: const Text('PW', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 1.2)),
+                child: const Text(
+                  'PW',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    letterSpacing: 1.2,
+                  ),
+                ),
               ),
-              const Text('Sign in', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white, height: 1.25)),
+              const Text(
+                'Sign in',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  height: 1.25,
+                ),
+              ),
               const SizedBox(height: 6),
-              Text('Use the email and password issued to your account.', style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.72), height: 1.5)),
+              Text(
+                'Use the email and password issued to your account.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Colors.white.withValues(alpha: 0.72),
+                  height: 1.5,
+                ),
+              ),
               const SizedBox(height: 28),
               DarkLabeledField(
                 label: 'Email address',
@@ -100,12 +127,30 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 20),
                 Row(
                   children: [
-                    Expanded(child: Container(height: 1, color: Colors.white.withValues(alpha: 0.18))),
+                    Expanded(
+                      child: Container(
+                        height: 1,
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('OR', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: Colors.white.withValues(alpha: 0.5))),
+                      child: Text(
+                        'OR',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.3,
+                          color: Colors.white.withValues(alpha: 0.5),
+                        ),
+                      ),
                     ),
-                    Expanded(child: Container(height: 1, color: Colors.white.withValues(alpha: 0.18))),
+                    Expanded(
+                      child: Container(
+                        height: 1,
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -117,25 +162,56 @@ class _LoginScreenState extends State<LoginScreen> {
                     onTap: s.bioLogin,
                     child: Container(
                       height: 52,
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppRadii.pill), border: Border.all(color: Colors.white.withValues(alpha: 0.4))),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.4),
+                        ),
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           if (s.bioBusy) ...[
-                            const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation(Colors.white))),
+                            const SizedBox(
+                              width: 15,
+                              height: 15,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation(
+                                  Colors.white,
+                                ),
+                              ),
+                            ),
                             const SizedBox(width: 10),
                           ] else ...[
-                            const Icon(Icons.fingerprint, color: Colors.white, size: 22),
+                            const Icon(
+                              Icons.fingerprint,
+                              color: Colors.white,
+                              size: 22,
+                            ),
                             const SizedBox(width: 10),
                           ],
-                          Text(s.bioBusy ? 'Verifying fingerprint…' : 'Sign in with fingerprint', style: actionLabelStyle(size: 12)),
+                          Text(
+                            s.bioBusy
+                                ? 'Verifying fingerprint…'
+                                : 'Sign in with fingerprint',
+                            style: actionLabelStyle(size: 12),
+                          ),
                         ],
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                Center(child: Text(s.bioEmail, style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.6)))),
+                Center(
+                  child: Text(
+                    s.bioEmail,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.white.withValues(alpha: 0.6),
+                    ),
+                  ),
+                ),
               ],
               const SizedBox(height: 16),
               Center(
@@ -143,26 +219,62 @@ class _LoginScreenState extends State<LoginScreen> {
                   onPressed: () => s.go('forgot'),
                   child: Text(
                     'Forgot password?',
-                    style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.8), decoration: TextDecoration.underline),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.white.withValues(alpha: 0.8),
+                      decoration: TextDecoration.underline,
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 18),
               Container(
-                decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.16)))),
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.16),
+                    ),
+                  ),
+                ),
                 padding: const EdgeInsets.only(top: 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('DEMO ACCOUNTS · TAP TO FILL', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: Colors.white.withValues(alpha: 0.5))),
+                    Text(
+                      'DEMO ACCOUNTS · TAP TO FILL',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.3,
+                        color: Colors.white.withValues(alpha: 0.5),
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        Expanded(child: _demoButton('Admin', () { s.fillDemo('admin@pumpco.in'); _email.text = s.email; _pw.text = s.pw; })),
+                        Expanded(
+                          child: _demoButton('Admin', () {
+                            s.fillDemo('admin@pumpco.in');
+                            _email.text = s.email;
+                            _pw.text = s.pw;
+                          }),
+                        ),
                         const SizedBox(width: 8),
-                        Expanded(child: _demoButton('Distributor', () { s.fillDemo('distributor@krishnaagri.in'); _email.text = s.email; _pw.text = s.pw; })),
+                        Expanded(
+                          child: _demoButton('Distributor', () {
+                            s.fillDemo('distributor@krishnaagri.in');
+                            _email.text = s.email;
+                            _pw.text = s.pw;
+                          }),
+                        ),
                         const SizedBox(width: 8),
-                        Expanded(child: _demoButton('Dealer', () { s.fillDemo('dealer@saipump.in'); _email.text = s.email; _pw.text = s.pw; })),
+                        Expanded(
+                          child: _demoButton('Dealer', () {
+                            s.fillDemo('dealer@saipump.in');
+                            _email.text = s.email;
+                            _pw.text = s.pw;
+                          }),
+                        ),
                       ],
                     ),
                   ],
@@ -183,9 +295,18 @@ class _LoginScreenState extends State<LoginScreen> {
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
           side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.sm)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+          ),
         ),
-        child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
       ),
     );
   }

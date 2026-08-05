@@ -10,7 +10,8 @@ class AdminDistributorNewScreen extends StatefulWidget {
   final AppState state;
 
   @override
-  State<AdminDistributorNewScreen> createState() => _AdminDistributorNewScreenState();
+  State<AdminDistributorNewScreen> createState() =>
+      _AdminDistributorNewScreenState();
 }
 
 class _AdminDistributorNewScreenState extends State<AdminDistributorNewScreen> {
@@ -49,7 +50,12 @@ class _AdminDistributorNewScreenState extends State<AdminDistributorNewScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  LabeledField(label: 'Business name', controller: _name, placeholder: 'Krishna Agri Distributors', onChanged: s.setNdName),
+                  LabeledField(
+                    label: 'Business name',
+                    controller: _name,
+                    placeholder: 'Krishna Agri Distributors',
+                    onChanged: s.setNdName,
+                  ),
                   const SizedBox(height: 16),
                   LabeledField(
                     label: 'Mobile number',
@@ -59,7 +65,12 @@ class _AdminDistributorNewScreenState extends State<AdminDistributorNewScreen> {
                     onChanged: s.setNdMobile,
                   ),
                   const SizedBox(height: 16),
-                  LabeledField(label: 'Place', controller: _place, placeholder: 'Nashik, Maharashtra', onChanged: s.setNdPlace),
+                  LabeledField(
+                    label: 'Place',
+                    controller: _place,
+                    placeholder: 'Nashik, Maharashtra',
+                    onChanged: s.setNdPlace,
+                  ),
                   const SizedBox(height: 16),
                   LabeledField(
                     label: 'GST number',
@@ -70,8 +81,14 @@ class _AdminDistributorNewScreenState extends State<AdminDistributorNewScreen> {
                   ),
                   const SizedBox(height: 16),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    decoration: BoxDecoration(color: AppColors.pageBackground, borderRadius: BorderRadius.circular(AppRadii.md)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.pageBackground,
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: const [
@@ -79,10 +96,21 @@ class _AdminDistributorNewScreenState extends State<AdminDistributorNewScreen> {
                         SizedBox(height: 6),
                         Text(
                           'A distributor ID is generated automatically and an invite email is sent so they can set their own password.',
-                          style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.55),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                            height: 1.55,
+                          ),
                         ),
                         SizedBox(height: 8),
-                        Text('Next ID · DST-019', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.navy)),
+                        Text(
+                          'Next ID · DST-019',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.navy,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -91,7 +119,10 @@ class _AdminDistributorNewScreenState extends State<AdminDistributorNewScreen> {
                     ErrorBanner(message: s.ndErr),
                   ],
                   const SizedBox(height: 20),
-                  PrimaryPillButton(label: 'Create distributor', onPressed: s.saveDist),
+                  PrimaryPillButton(
+                    label: 'Create distributor',
+                    onPressed: s.saveDist,
+                  ),
                 ],
               ),
             ),

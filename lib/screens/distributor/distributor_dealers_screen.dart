@@ -14,10 +14,24 @@ class DistributorDealersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        NavyHeader(eyebrow: 'Distributor', title: 'My dealers', trailing: HeaderPillButton(label: '+ Add', onTap: () => state.go('dDealerNew'))),
+        NavyHeader(
+          eyebrow: 'Distributor',
+          title: 'My dealers',
+          trailing: HeaderPillButton(
+            label: '+ Add',
+            onTap: () => state.go('dDealerNew'),
+          ),
+        ),
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 14, 20, 4),
-          child: Text('You only see dealers you created. Admin sees all.', style: TextStyle(fontSize: 11, color: AppColors.textSecondary, height: 1.5)),
+          child: Text(
+            'You only see dealers you created. Admin sees all.',
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
+          ),
         ),
         Expanded(
           child: ListView(
@@ -33,11 +47,31 @@ class DistributorDealersScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(d.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                            Text(
+                              d.name,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
                             const SizedBox(height: 3),
-                            Text('${d.id} · ${d.place} · ${d.mobile}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                            Text(
+                              '${d.id} · ${d.place} · ${d.mobile}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
                             const SizedBox(height: 4),
-                            Text('${d.stock} in stock · ${d.sales} sold', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.cerulean)),
+                            Text(
+                              '${d.stock} in stock · ${d.sales} sold',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.cerulean,
+                              ),
+                            ),
                           ],
                         ),
                       ),

@@ -26,7 +26,8 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
   @override
   void didUpdateWidget(covariant DealerSell1Screen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_serial.text != widget.state.sSerial) _serial.text = widget.state.sSerial;
+    if (_serial.text != widget.state.sSerial)
+      _serial.text = widget.state.sSerial;
   }
 
   @override
@@ -42,7 +43,11 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
       color: Colors.white,
       child: Column(
         children: [
-          BackTitleBar(title: 'Record a sale', subtitle: 'STEP 1 OF 3 · PUMP', onBack: () => s.go('lDash')),
+          BackTitleBar(
+            title: 'Record a sale',
+            subtitle: 'STEP 1 OF 3 · PUMP',
+            onBack: () => s.go('lDash'),
+          ),
           const StepProgressBar(fraction: 0.33),
           Expanded(
             child: SingleChildScrollView(
@@ -52,25 +57,74 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                 children: [
                   const EyebrowLabel('Serial number'),
                   const SizedBox(height: 9),
-                  PlainField(controller: _serial, placeholder: '06260101', mono: true, height: 60, fontSize: 24, error: s.sBad, keyboardType: TextInputType.number, onChanged: s.setSSerial),
+                  PlainField(
+                    controller: _serial,
+                    placeholder: '06260101',
+                    mono: true,
+                    height: 60,
+                    fontSize: 24,
+                    error: s.sBad,
+                    keyboardType: TextInputType.number,
+                    onChanged: s.setSSerial,
+                  ),
                   const SizedBox(height: 8),
-                  const Text('Type the 8 digits stamped on the pump nameplate.', style: TextStyle(fontSize: 11, color: AppColors.textSecondary, height: 1.5)),
+                  const Text(
+                    'Type the 8 digits stamped on the pump nameplate.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                      height: 1.5,
+                    ),
+                  ),
                   if (s.sIn) ...[
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(color: AppColors.green.withValues(alpha: 0.10), border: Border.all(color: AppColors.green.withValues(alpha: 0.35)), borderRadius: BorderRadius.circular(AppRadii.md)),
+                      decoration: BoxDecoration(
+                        color: AppColors.green.withValues(alpha: 0.10),
+                        border: Border.all(
+                          color: AppColors.green.withValues(alpha: 0.35),
+                        ),
+                        borderRadius: BorderRadius.circular(AppRadii.md),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              Container(width: 20, height: 20, decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle), child: const Icon(Icons.check, size: 12, color: Colors.white)),
+                              Container(
+                                width: 20,
+                                height: 20,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.green,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.check,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                              ),
                               const SizedBox(width: 10),
-                              const Text('In your stock · not yet sold', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.greenDark)),
+                              const Expanded(
+                                child: Text(
+                                  'In your stock · not yet sold',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.greenDark,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
-                          Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: AppColors.green.withValues(alpha: 0.25))),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Divider(
+                              height: 1,
+                              color: AppColors.green.withValues(alpha: 0.25),
+                            ),
+                          ),
                           _kv('Model', 'V4 · 1.5 HP · 12 stage'),
                           const SizedBox(height: 7),
                           _kv('Batch', '0626 · week 26'),
@@ -95,14 +149,26 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                         SerialChip(
                           text: serial,
                           onTap: () => s.pickStockSerial(serial),
-                          background: s.sSerial == serial ? AppColors.navy : AppColors.pageBackground,
-                          foreground: s.sSerial == serial ? Colors.white : AppColors.textPrimary,
-                          borderColor: s.sSerial == serial ? AppColors.navy : const Color(0xFFE7E5EB),
+                          background: s.sSerial == serial
+                              ? AppColors.navy
+                              : AppColors.pageBackground,
+                          foreground: s.sSerial == serial
+                              ? Colors.white
+                              : AppColors.textPrimary,
+                          borderColor: s.sSerial == serial
+                              ? AppColors.navy
+                              : const Color(0xFFE7E5EB),
                         ),
                     ],
                   ),
                   const SizedBox(height: 20),
-                  PrimaryPillButton(label: 'Continue', background: s.sIn ? AppColors.navy : const Color(0xFFC4C4C4), onPressed: s.toSell2),
+                  PrimaryPillButton(
+                    label: 'Continue',
+                    background: s.sIn
+                        ? AppColors.navy
+                        : const Color(0xFFC4C4C4),
+                    onPressed: s.toSell2,
+                  ),
                 ],
               ),
             ),
@@ -113,12 +179,6 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
   }
 
   Widget _kv(String k, String v) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(k, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-        Text(v, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-      ],
-    );
+    return KeyValueRow(label: k, value: v, valueWeight: FontWeight.w600);
   }
 }
