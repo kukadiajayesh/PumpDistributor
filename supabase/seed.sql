@@ -1,0 +1,221 @@
+-- =============================================================================
+-- Pump Warranty App — seed data
+-- =============================================================================
+-- Apply after schema.sql and policies.sql. Safe to re-run: every statement is
+-- idempotent and the script starts by clearing the app tables.
+--
+-- Mirrors lib/data/mock_data.dart so the app looks identical against a real
+-- database. Where the prototype's tables contradicted each other (sold serials
+-- that fell outside any transfer range), the seed adds the missing historic
+-- transfer paperwork so chain-of-custody lookups actually resolve.
+--
+-- Demo accounts — all with password `pump1234`, matching the three demo
+-- buttons on the sign-in screen:
+--   admin@pumpco.in             ADM-001  admin
+--   distributor@krishnaagri.in  DST-014  distributor
+--   dealer@saipump.in           DLR-108  dealer
+-- =============================================================================
+
+begin;
+
+truncate notifications, returns, sales, transfers, pumps, pump_models restart identity cascade;
+delete from profiles;
+delete from organizations;
+
+-- -------------------------------------------------------- organizations ---
+insert into organizations (id, type, name, place, mobile, gst, initials, parent_id) values
+  ('ADM-001', 'admin',       'Sai Pumps Manufacturing', 'Kolhapur, MH',   '90000 00001', '27AAAPS0000A1Z1', 'SP', null),
+
+  ('DST-014', 'distributor', 'Krishna Agri Distributors', 'Nashik, MH',      '99000 14014', '27AABCK1111B1Z2', 'KA', 'ADM-001'),
+  ('DST-011', 'distributor', 'Godavari Pumps & Motors',   'Aurangabad, MH',  '99000 11011', '27AABCG2222C1Z3', 'GP', 'ADM-001'),
+  ('DST-009', 'distributor', 'Sahyadri Irrigation Co.',   'Satara, MH',      '99000 09009', '27AABCS3333D1Z4', 'SI', 'ADM-001'),
+  ('DST-006', 'distributor', 'Bhima Borewell Supply',     'Solapur, MH',     '99000 06006', '27AABCB4444E1Z5', 'BB', 'ADM-001'),
+
+  ('DLR-108', 'dealer', 'Sai Pump Center',    'Sinnar',  '99700 12238', null, 'SP', 'DST-014'),
+  ('DLR-102', 'dealer', 'Jai Kisan Traders',  'Niphad',  '98815 40092', null, 'JK', 'DST-014'),
+  ('DLR-096', 'dealer', 'Annapurna Agro',     'Dindori', '97640 71155', null, 'AA', 'DST-014'),
+  ('DLR-091', 'dealer', 'Balaji Borewell',    'Yeola',   '90280 33471', null, 'BB', 'DST-014');
+
+-- ------------------------------------------------------- demo auth users ---
+-- Creates the auth.users + auth.identities pair Supabase's email provider
+-- expects, then the profile that binds each user to an organization.
+do $$
+declare
+  v_accounts constant text[][] := array[
+    ['admin@pumpco.in',            'ADM-001', 'admin',       'Anil Kulkarni'],
+    ['distributor@krishnaagri.in', 'DST-014', 'distributor', 'Krishna Agri Distributors'],
+    ['dealer@saipump.in',          'DLR-108', 'dealer',      'Sai Pump Center']
+  ];
+  v_row   text[];
+  v_uid   uuid;
+begin
+  foreach v_row slice 1 in array v_accounts loop
+    -- Reuse the existing user when the seed is re-run, so ids stay stable.
+    select id into v_uid from auth.users where email = v_row[1];
+
+    if v_uid is null then
+      v_uid := gen_random_uuid();
+
+      insert into auth.users (
+        instance_id, id, aud, role, email, encrypted_password,
+        email_confirmed_at, created_at, updated_at,
+        raw_app_meta_data, raw_user_meta_data
+      ) values (
+        '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
+        v_row[1], crypt('pump1234', gen_salt('bf')),
+        now(), now(), now(),
+        '{"provider":"email","providers":["email"]}'::jsonb,
+        jsonb_build_object('full_name', v_row[4])
+      );
+
+      insert into auth.identities (
+        id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at
+      ) values (
+        gen_random_uuid(), v_uid, v_uid::text,
+        jsonb_build_object('sub', v_uid::text, 'email', v_row[1], 'email_verified', true),
+        'email', now(), now(), now()
+      );
+    else
+      -- Keep the demo password in sync if the account already existed.
+      update auth.users
+         set encrypted_password = crypt('pump1234', gen_salt('bf')),
+             email_confirmed_at = coalesce(email_confirmed_at, now())
+       where id = v_uid;
+    end if;
+
+    insert into profiles (id, org_id, role, full_name)
+    values (v_uid, v_row[2], v_row[3]::org_type, v_row[4])
+    on conflict (id) do update
+      set org_id = excluded.org_id,
+          role   = excluded.role,
+          full_name = excluded.full_name;
+  end loop;
+end $$;
+
+-- ----------------------------------------------------------- pump models ---
+insert into pump_models (code, label, hp, stages) values
+  ('V4-1.5-12', 'V4 · 1.5 HP · 12 stage', 1.5, 12),
+  ('V4-2.0-14', 'V4 · 2 HP · 14 stage',   2.0, 14);
+
+-- ----------------------------------------------------------------- pumps ---
+-- Everything manufactured starts owned by the factory; transfers below move it.
+-- Batch 0626 = week 26 of 2026, matching the serial prefix the UI shows.
+insert into pumps (serial, model_code, batch, manufactured_on, owner_org_id, status)
+select
+  lpad(n::text, 8, '0'),
+  case when n % 9 = 0 then 'V4-2.0-14' else 'V4-1.5-12' end,
+  '0626',
+  date '2026-06-25',
+  'ADM-001',
+  'in_stock'
+from generate_series(6259451, 6260540) as n;
+
+-- ------------------------------------------------------------- transfers ---
+insert into transfers (id, from_org_id, to_org_id, serial_start, serial_end, qty, status, created_at, shipped_at, delivered_at) values
+  -- historic factory -> distributor movements
+  ('TRF-2240', 'ADM-001', 'DST-014', '06259851', '06259950', 100, 'delivered', '2026-06-28', '2026-06-29', '2026-07-01'),
+  ('TRF-2258', 'ADM-001', 'DST-014', '06259451', '06259650', 200, 'delivered', '2026-07-15', '2026-07-16', '2026-07-18'),
+  ('TRF-2261', 'ADM-001', 'DST-014', '06260001', '06260100', 100, 'delivered', '2026-07-24', '2026-07-25', '2026-07-26'),
+  ('TRF-2262', 'ADM-001', 'DST-014', '06260101', '06260340', 240, 'delivered', '2026-07-26', '2026-07-26', '2026-07-27'),
+
+  -- in flight: shipped but not yet confirmed by the distributor
+  ('TRF-2260', 'ADM-001', 'DST-011', '06259801', '06259900', 100, 'shipped',   '2026-07-22', '2026-07-23', null),
+  ('TRF-2264', 'ADM-001', 'DST-014', '06260341', '06260490', 150, 'shipped',   '2026-07-29', '2026-07-29', null),
+
+  -- created only: nothing has left the factory
+  ('TRF-2259', 'ADM-001', 'DST-009', '06259651', '06259800', 150, 'created',   '2026-07-21', null, null),
+  ('TRF-2266', 'ADM-001', 'DST-014', '06260491', '06260540',  50, 'created',   '2026-07-30', null, null),
+
+  -- distributor -> dealer, matching the on-hand counts assigned below
+  ('TRF-D-0883', 'DST-014', 'DLR-096', '06260175', '06260186', 12, 'delivered', '2026-07-23', '2026-07-23', '2026-07-24'),
+  ('TRF-D-0882', 'DST-014', 'DLR-102', '06260147', '06260174', 28, 'delivered', '2026-07-25', '2026-07-25', '2026-07-26'),
+  ('TRF-D-0881', 'DST-014', 'DLR-108', '06260101', '06260146', 46, 'delivered', '2026-07-27', '2026-07-27', '2026-07-28');
+
+-- ------------------------------------------------------- current holdings ---
+-- Ownership is assigned as an explicit end state rather than by replaying the
+-- transfer log. The prototype's tables are self-contradictory on that point —
+-- 06260008 is shown sold on Jul 8 from TRF-2261, which is dated Jul 24 — so
+-- replaying chronologically would leave those serials at the factory and the
+-- dealer screens empty. A real deployment has history predating the seeded
+-- transfer window anyway; only `pumps.owner_org_id` is treated as the truth.
+-- Distributor ranges are applied first, then the dealer ranges carved out of
+-- them, so the narrower assignment wins.
+
+-- Everything the distributor has taken delivery of.
+update pumps set owner_org_id = 'DST-014', received_on = date '2026-07-18', received_via = 'TRF-2258'
+ where serial between '06259451' and '06259650';
+update pumps set owner_org_id = 'DST-014', received_on = date '2026-07-01', received_via = 'TRF-2240'
+ where serial between '06259851' and '06259950';
+update pumps set owner_org_id = 'DST-014', received_on = date '2026-07-26', received_via = 'TRF-2261'
+ where serial between '06260001' and '06260100';
+update pumps set owner_org_id = 'DST-014', received_on = date '2026-07-27', received_via = 'TRF-2262'
+ where serial between '06260101' and '06260340';
+
+-- Dealer holdings carved out of it. Counts are chosen to land exactly on the
+-- on-hand figures the designs show: 46 / 28 / 12 / 0.
+update pumps set owner_org_id = 'DLR-108', received_on = date '2026-07-28', received_via = 'TRF-D-0881'
+ where serial between '06260101' and '06260146';   -- 46
+update pumps set owner_org_id = 'DLR-102', received_on = date '2026-07-26', received_via = 'TRF-D-0882'
+ where serial between '06260147' and '06260174';   -- 28
+update pumps set owner_org_id = 'DLR-096', received_on = date '2026-07-24', received_via = 'TRF-D-0883'
+ where serial between '06260175' and '06260186';   -- 12
+-- DLR-091 intentionally holds nothing: it backs the empty-stock state.
+
+-- Historic sales sit with the dealer that sold them, as status 'sold', so they
+-- never count towards on-hand stock but still resolve for warranty lookups.
+update pumps set owner_org_id = 'DLR-108' where serial in ('06260014', '06260011', '06259904');
+update pumps set owner_org_id = 'DLR-102' where serial in ('06260008', '06259877');
+update pumps set owner_org_id = 'DLR-096' where serial in ('06259912');
+
+-- ----------------------------------------------------------------- sales ---
+insert into sales (serial, dealer_org_id, farmer_name, farmer_mobile, sold_on, warranty_months, warranty_end) values
+  ('06260014', 'DLR-108', 'Ramesh Patil',   '98604 22317', '2026-07-12', 12, '2027-07-12'),
+  ('06260011', 'DLR-108', 'Sunita Jadhav',  '97655 10298', '2026-07-10',  6, '2027-01-10'),
+  ('06260008', 'DLR-102', 'Vikas Shinde',   '99224 77410', '2026-07-08', 12, '2027-07-08'),
+  ('06259912', 'DLR-096', 'Anil Deshmukh',  '90495 66123', '2026-07-03',  3, '2026-10-03'),
+  ('06259904', 'DLR-108', 'Mangal Kale',    '98811 30945', '2026-06-28', 12, '2027-06-28'),
+  ('06259877', 'DLR-102', 'Dattatray More', '97300 55218', '2026-06-24',  6, '2026-12-24');
+
+update pumps p
+   set status = 'sold', updated_at = now()
+  from sales s
+ where p.serial = s.serial;
+
+-- --------------------------------------------------------------- returns ---
+-- The escalations queue on the admin returns screen. RTN-0042 is the one the
+-- dealer replace-flow starts from (serial 06251884 in the prototype); it is
+-- seeded here against a real in-stock serial so the flow has something to act
+-- on end to end.
+insert into returns (id, serial, dealer_org_id, reason, status, created_at, resolved_at) values
+  ('RTN-0042', '06260102', 'DLR-108', 'Motor winding burnt',        'pending',  now() - interval '6 days', null),
+  ('RTN-0041', '06260148', 'DLR-102', 'Impeller cracked on install','pending',  now() - interval '4 days', null),
+  ('RTN-0040', '06260103', 'DLR-108', 'Cable joint leaking',        'pending',  now() - interval '3 days', null),
+  ('RTN-0039', '06260176', 'DLR-096', 'No suction after 2 weeks',   'accepted', now() - interval '2 days', now() - interval '1 day');
+
+-- --------------------------------------------------------- notifications ---
+insert into notifications (org_id, audience, title, body, kind, created_at) values
+  (null, 'admin',  'Damaged unit escalated',       'Sai Pump Center escalated 06260102 — motor winding burnt.',        'red',     now() - interval '2 hours'),
+  (null, 'admin',  'Delivery confirmed',           'Krishna Agri confirmed TRF-2261 · 100 units received.',            'green',   now() - interval '1 day'),
+  (null, 'admin',  'Transfer awaiting shipment',   'TRF-2259 to Sahyadri Irrigation has been created for 2 days.',     'orange',  now() - interval '2 days'),
+  (null, 'admin',  '18 warranties expiring',       'Units sold in Aug 2025 with 12-month cover expire this month.',    'cerulean',now() - interval '3 days'),
+  (null, 'admin',  'New dealer added',             'Godavari Pumps added Balaji Agro Agency · DLR-097.',               'muted',   now() - interval '10 days'),
+
+  ('DLR-108', null, 'Stock received',              '46 units · 06260101 – 06260146 from Krishna Agri.',                'green',   now() - interval '8 days'),
+  ('DLR-108', null, 'Escalation accepted',         'Admin accepted RTN-0039 · credit note issued.',                    'green',   now() - interval '2 days'),
+  ('DLR-108', null, '4 warranties expire this month', 'Units sold Aug 2025 with 12-month cover.',                      'orange',  now() - interval '3 days'),
+  ('DLR-108', null, 'Escalation rejected',         'RTN-0036 rejected — damage outside warranty terms.',               'red',     now() - interval '14 days');
+
+commit;
+
+-- ----------------------------------------------------------------- checks ---
+-- Expected distribution of the 1,090 seeded serials:
+--   ADM-001  in_stock 450   (not yet delivered, incl. created/shipped ranges)
+--   DST-014  in_stock 548   (delivered ranges less the dealer allocations)
+--   DLR-108  in_stock  46   sold 3   (06260014, 06260011, 06259904)
+--   DLR-102  in_stock  28   sold 2   (06260008, 06259877)
+--   DLR-096  in_stock  12   sold 1   (06259912)
+--   DLR-091  in_stock   0            (backs the empty-stock screen)
+select owner_org_id, status, count(*)
+  from pumps
+ group by 1, 2
+ order by 1, 2;

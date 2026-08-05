@@ -2,9 +2,18 @@
 
 Step-by-step instructions for running this Flutter app on **Web**, **Android** and **iOS**.
 
-The app is a self-contained UI prototype ported from the Claude Design project
-`Pump Warranty App.dc.html`. It has **no backend** — all data comes from
-`lib/data/mock_data.dart`, so nothing needs to be configured, seeded or signed in to.
+The app is a UI ported from the Claude Design project
+`Pump Warranty App.dc.html`.
+
+**It still runs with no configuration.** With no Supabase project set up it uses
+`InMemoryPumpRepository` — real repository code over seeded data — so nothing
+needs to be configured or signed in to. The dealer sell flow (stock → serial
+check → sale) is wired to that repository and enforces the same rules the
+database does, including refusing to sell a pump twice.
+
+To point it at a real Postgres instead, see [`supabase/README.md`](supabase/README.md)
+and pass the two `--dart-define`s described there. Screens that are not yet
+wired continue to read `lib/data/mock_data.dart`.
 
 ---
 

@@ -1,0 +1,145 @@
+-- =============================================================================
+-- Pump Warranty App — row level security
+-- =============================================================================
+-- Apply after schema.sql.
+--
+-- The rule everywhere is the same, via app_can_see_org():
+--   admin        -> the whole network
+--   distributor  -> itself and the dealers whose parent_id is it
+--   dealer       -> only itself
+--
+-- Writes are deliberately narrower than reads: dealers never UPDATE pumps or
+-- INSERT sales directly, they go through sell_pump(), which is SECURITY
+-- DEFINER and does the checks in one transaction. Keeping the table grants
+-- read-only means a compromised client cannot mint a sale for stock it does
+-- not hold.
+-- =============================================================================
+
+alter table organizations  enable row level security;
+alter table profiles       enable row level security;
+alter table pump_models    enable row level security;
+alter table pumps          enable row level security;
+alter table transfers      enable row level security;
+alter table sales          enable row level security;
+alter table returns        enable row level security;
+alter table notifications  enable row level security;
+
+-- ------------------------------------------------------------- profiles ---
+drop policy if exists profiles_self_read on profiles;
+create policy profiles_self_read on profiles
+  for select using (id = auth.uid());
+
+-- Admin can see the user list (Users & roles on the profile screen).
+drop policy if exists profiles_admin_read on profiles;
+create policy profiles_admin_read on profiles
+  for select using (app_org_role() = 'admin');
+
+-- -------------------------------------------------------- organizations ---
+drop policy if exists organizations_read on organizations;
+create policy organizations_read on organizations
+  for select using (app_can_see_org(id));
+
+-- A distributor onboards its own dealers; admin onboards distributors.
+drop policy if exists organizations_insert on organizations;
+create policy organizations_insert on organizations
+  for insert with check (
+    (app_org_role() = 'admin'       and type = 'distributor')
+    or
+    (app_org_role() = 'distributor' and type = 'dealer' and parent_id = app_org_id())
+  );
+
+drop policy if exists organizations_update on organizations;
+create policy organizations_update on organizations
+  for update using (
+    app_org_role() = 'admin'
+    or id = app_org_id()
+    or (app_org_role() = 'distributor' and parent_id = app_org_id())
+  );
+
+-- ---------------------------------------------------------- pump_models ---
+-- Catalogue is reference data: readable by every signed-in user.
+drop policy if exists pump_models_read on pump_models;
+create policy pump_models_read on pump_models
+  for select using (auth.uid() is not null);
+
+-- ----------------------------------------------------------------- pumps ---
+drop policy if exists pumps_read on pumps;
+create policy pumps_read on pumps
+  for select using (app_can_see_org(owner_org_id));
+
+-- Only admin registers newly manufactured serials.
+drop policy if exists pumps_insert on pumps;
+create policy pumps_insert on pumps
+  for insert with check (app_org_role() = 'admin');
+
+-- No general UPDATE policy: ownership changes happen through
+-- confirm_transfer() and status changes through sell_pump().
+
+-- ------------------------------------------------------------- transfers ---
+-- Visible to either side of the movement.
+drop policy if exists transfers_read on transfers;
+create policy transfers_read on transfers
+  for select using (app_can_see_org(from_org_id) or app_can_see_org(to_org_id));
+
+-- You may only create a transfer that leaves your own organization.
+drop policy if exists transfers_insert on transfers;
+create policy transfers_insert on transfers
+  for insert with check (
+    from_org_id = app_org_id()
+    and app_org_role() in ('admin', 'distributor')
+  );
+
+-- The sender can mark it shipped; delivery is done by confirm_transfer().
+drop policy if exists transfers_update on transfers;
+create policy transfers_update on transfers
+  for update using (from_org_id = app_org_id());
+
+-- ----------------------------------------------------------------- sales ---
+drop policy if exists sales_read on sales;
+create policy sales_read on sales
+  for select using (app_can_see_org(dealer_org_id));
+
+-- Intentionally no INSERT/UPDATE policy — sell_pump() is the only writer.
+
+-- --------------------------------------------------------------- returns ---
+drop policy if exists returns_read on returns;
+create policy returns_read on returns
+  for select using (app_can_see_org(dealer_org_id) or app_org_role() = 'admin');
+
+-- A dealer raises an escalation for its own stock.
+drop policy if exists returns_insert on returns;
+create policy returns_insert on returns
+  for insert with check (dealer_org_id = app_org_id());
+
+-- Only admin accepts or rejects.
+drop policy if exists returns_update on returns;
+create policy returns_update on returns
+  for update using (app_org_role() = 'admin');
+
+-- --------------------------------------------------------- notifications ---
+drop policy if exists notifications_read on notifications;
+create policy notifications_read on notifications
+  for select using (
+    (org_id is not null and app_can_see_org(org_id))
+    or (audience is not null and audience = app_org_role())
+  );
+
+-- Marking your own notification read.
+drop policy if exists notifications_update on notifications;
+create policy notifications_update on notifications
+  for update using (org_id = app_org_id() or audience = app_org_role());
+
+-- =============================================================================
+-- Function grants
+-- =============================================================================
+grant execute on function app_org_id()               to authenticated;
+grant execute on function app_org_role()             to authenticated;
+grant execute on function app_can_see_org(text)      to authenticated;
+grant execute on function sell_pump(text, text, text, int, text, text)
+                                                     to authenticated;
+grant execute on function confirm_transfer(text)     to authenticated;
+grant execute on function serial_history(text)       to authenticated;
+grant execute on function stock_ranges(text)         to authenticated;
+
+-- Anonymous users get nothing; every screen behind login requires a session.
+revoke all on all tables in schema public from anon;

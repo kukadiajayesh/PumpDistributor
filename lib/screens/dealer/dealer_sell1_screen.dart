@@ -5,7 +5,6 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
-import '../../data/mock_data.dart';
 
 class DealerSell1Screen extends StatefulWidget {
   const DealerSell1Screen({super.key, required this.state});
@@ -27,8 +26,9 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
   @override
   void didUpdateWidget(covariant DealerSell1Screen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_serial.text != widget.state.sSerial)
+    if (_serial.text != widget.state.sSerial) {
       _serial.text = widget.state.sSerial;
+    }
   }
 
   @override
@@ -127,11 +127,11 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                               color: AppColors.green.withValues(alpha: 0.25),
                             ),
                           ),
-                          _kv('Model', 'V4 · 1.5 HP · 12 stage'),
+                          _kv('Model', s.sModelLabel),
                           const SizedBox(height: 7),
-                          _kv('Batch', '0626 · week 26'),
+                          _kv('Batch', s.sBatchLabel),
                           const SizedBox(height: 7),
-                          _kv('Received', 'Jul 28, 2026'),
+                          _kv('Received', s.sReceivedLabel),
                         ],
                       ),
                     ),
@@ -143,11 +143,22 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                   const SizedBox(height: 16),
                   const EyebrowLabel('Or pick from your stock'),
                   const SizedBox(height: 9),
+                  if (s.stockSerials.isEmpty)
+                    Text(
+                      s.loadingStock
+                          ? 'Loading your stock…'
+                          : 'You have no serials in stock to sell.',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                        height: 1.5,
+                      ),
+                    ),
                   Wrap(
                     spacing: 7,
                     runSpacing: 7,
                     children: [
-                      for (final serial in kDealerStock)
+                      for (final serial in s.stockSerials)
                         SerialChip(
                           text: serial,
                           onTap: () => s.pickStockSerial(serial),
@@ -165,11 +176,13 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                   ),
                   const SizedBox(height: 20),
                   PrimaryPillButton(
-                    label: 'Continue',
+                    label: s.checkingSerial ? 'Checking…' : 'Continue',
                     background: s.sIn
                         ? AppColors.navy
                         : const Color(0xFFC4C4C4),
-                    onPressed: s.toSell2,
+                    // Enabled only once the backend confirms the serial is in
+                    // this dealer's stock.
+                    onPressed: s.sIn ? s.toSell2 : null,
                   ),
                 ],
               ),

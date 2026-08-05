@@ -36,6 +36,12 @@ dependencies:
   cupertino_icons: ^1.0.8
   google_fonts: ^6.2.1
 
+  # Backend. The app still runs with no Supabase project configured — see
+  # lib/services/supabase_bootstrap.dart, which falls back to the in-memory
+  # repository when SUPABASE_URL / SUPABASE_ANON_KEY are not passed via
+  # --dart-define.
+  supabase_flutter: ^2.8.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

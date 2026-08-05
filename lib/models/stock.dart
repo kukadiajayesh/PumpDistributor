@@ -1,0 +1,98 @@
+import '../util/dates.dart';
+
+/// A contiguous block of serials an organization holds, as the humans think of
+/// it ("Received Jul 28 · TRF-D-0881 · 06260101 – 06260146").
+class StockRange {
+  const StockRange({
+    required this.start,
+    required this.end,
+    required this.count,
+    this.transferId,
+    this.receivedOn,
+  });
+
+  final String start;
+  final String end;
+  final int count;
+  final String? transferId;
+  final DateTime? receivedOn;
+
+  String get rangeLabel => '$start – $end';
+
+  /// `Received Jul 28 · TRF-D-0881`, falling back gracefully when either half
+  /// is missing.
+  String get sourceLabel {
+    final received = receivedOn == null
+        ? null
+        : 'Received ${formatShortDate(receivedOn!)}';
+    return [received, transferId].whereType<String>().join(' · ');
+  }
+}
+
+/// What an organization currently holds — the backing data for the stock
+/// screens and the serial chips on sell step 1.
+class StockSnapshot {
+  const StockSnapshot({
+    required this.total,
+    required this.ranges,
+    required this.serials,
+  });
+
+  const StockSnapshot.empty() : total = 0, ranges = const [], serials = const [];
+
+  /// Number of sellable serials on hand.
+  final int total;
+
+  /// Contiguous blocks, newest first.
+  final List<StockRange> ranges;
+
+  /// The first page of individual serials, for the pick-from-stock chips.
+  final List<String> serials;
+
+  bool get isEmpty => total == 0;
+
+  /// How many serials exist beyond the ones in [serials] — drives the
+  /// "+ 38 more serials" line.
+  int get remaining => total - serials.length < 0 ? 0 : total - serials.length;
+
+  /// Groups a sorted list of serials into contiguous runs.
+  static List<StockRange> groupIntoRanges(
+    List<String> sorted, {
+    String? transferId,
+    DateTime? receivedOn,
+  }) {
+    if (sorted.isEmpty) return const [];
+    final ranges = <StockRange>[];
+    var start = sorted.first;
+    var previous = sorted.first;
+
+    for (final serial in sorted.skip(1)) {
+      final isConsecutive =
+          (int.tryParse(serial) ?? -1) == (int.tryParse(previous) ?? -2) + 1;
+      if (!isConsecutive) {
+        ranges.add(
+          _range(start, previous, transferId: transferId, receivedOn: receivedOn),
+        );
+        start = serial;
+      }
+      previous = serial;
+    }
+    ranges.add(
+      _range(start, previous, transferId: transferId, receivedOn: receivedOn),
+    );
+    return ranges;
+  }
+
+  static StockRange _range(
+    String start,
+    String end, {
+    String? transferId,
+    DateTime? receivedOn,
+  }) => StockRange(
+    start: start,
+    end: end,
+    count: (int.parse(end) - int.parse(start)) + 1,
+    transferId: transferId,
+    receivedOn: receivedOn,
+  );
+}

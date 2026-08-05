@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../models/stock.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
-import '../../data/mock_data.dart';
 
 class DealerStockScreen extends StatelessWidget {
   const DealerStockScreen({super.key, required this.state});
@@ -43,7 +43,7 @@ class DealerStockScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    s.stockEmpty ? '0' : '46',
+                    '${s.stockCount}',
                     style: const TextStyle(
                       fontSize: 34,
                       fontWeight: FontWeight.w700,
@@ -97,53 +97,86 @@ class DealerStockScreen extends StatelessWidget {
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: s.stockEmpty
-                ? const EmptyState(
-                    title: 'No stock on hand',
-                    body:
-                        "You've sold everything you were sent. Ask Krishna Agri Distributors to send another serial range.",
-                    ctaLabel: 'Request stock',
-                  )
-                : AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const EyebrowLabel('Received Jul 28 · TRF-D-0881'),
-                        const SizedBox(height: 7),
-                        Text(
-                          '06260101 – 06260146',
-                          style: monoStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final serial in kDealerStock)
-                              SerialChip(
-                                text: serial,
-                                borderColor: Colors.transparent,
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          '+ 38 more serials',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.cerulean,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+            child: _body(s),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _body(AppState s) {
+    if (s.stockError.isNotEmpty) {
+      return ErrorBanner(message: s.stockError);
+    }
+    // First load only — a refresh keeps the previous list on screen.
+    if (s.stock == null && s.loadingStock) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 40),
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+    if (s.stockIsEmpty) {
+      return const EmptyState(
+        title: 'No stock on hand',
+        body:
+            "You've sold everything you were sent. Ask Krishna Agri Distributors to send another serial range.",
+        ctaLabel: 'Request stock',
+      );
+    }
+
+    return Column(
+      children: [
+        for (final range in s.stockRanges) ...[
+          _rangeCard(s, range),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+
+  Widget _rangeCard(AppState s, StockRange range) {
+    // Only the serials that fall inside this block get chips under it.
+    final serials = s.stockSerials
+        .where((x) => x.compareTo(range.start) >= 0 && x.compareTo(range.end) <= 0)
+        .toList();
+    final remaining = range.count - serials.length;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (range.sourceLabel.isNotEmpty) ...[
+            EyebrowLabel(range.sourceLabel),
+            const SizedBox(height: 7),
+          ],
+          Text(
+            range.rangeLabel,
+            style: monoStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          if (serials.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final serial in serials)
+                  SerialChip(text: serial, borderColor: Colors.transparent),
+              ],
+            ),
+          ],
+          if (remaining > 0) ...[
+            const SizedBox(height: 12),
+            Text(
+              '+ $remaining more serial${remaining == 1 ? '' : 's'}',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.cerulean,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
