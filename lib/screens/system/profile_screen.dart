@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
@@ -98,8 +99,8 @@ class ProfileScreen extends StatelessWidget {
                             color: AppColors.cerulean.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(
-                            Icons.fingerprint,
+                          child: const AppIcon(
+                            AppIcons.fingerprint,
                             color: AppColors.cerulean,
                             size: 22,
                           ),
@@ -179,8 +180,8 @@ class ProfileScreen extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                const Icon(
-                                  Icons.chevron_right,
+                                const AppIcon(
+                                  AppIcons.chevronRight,
                                   color: AppColors.iconMuted,
                                   size: 18,
                                 ),
@@ -192,6 +193,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   OutlinePillButton(
+                    icon: const AppIcon(AppIcons.logOut, size: 17),
                     label: 'Sign out',
                     foreground: AppColors.red,
                     borderColor: AppColors.red.withValues(alpha: 0.4),

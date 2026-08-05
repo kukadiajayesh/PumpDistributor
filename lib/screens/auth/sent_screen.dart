@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 
@@ -23,7 +24,12 @@ class SentScreen extends StatelessWidget {
                 color: AppColors.green.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.check, color: AppColors.green, size: 34),
+              child: const AppIcon(
+                AppIcons.check,
+                size: 34,
+                strokeWidth: 2.2,
+                color: AppColors.green,
+              ),
             ),
             const SizedBox(height: 22),
             const Text(

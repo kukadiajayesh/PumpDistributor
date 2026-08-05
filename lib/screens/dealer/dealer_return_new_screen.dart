@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
@@ -75,7 +76,7 @@ class _DealerReturnNewScreenState extends State<DealerReturnNewScreen> {
                   const EyebrowLabel('Photo evidence · required'),
                   const SizedBox(height: 9),
                   UploadTile(
-                    icon: Icons.camera_alt_outlined,
+                    icon: const AppIcon(AppIcons.receipt, size: 16),
                     label: s.eEvidence ? 'PHOTO ATTACHED' : 'TAKE PHOTO',
                     onTap: s.attachEvidence,
                   ),

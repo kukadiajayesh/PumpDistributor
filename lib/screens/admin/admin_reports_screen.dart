@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
@@ -158,8 +159,9 @@ class AdminReportsScreen extends StatelessWidget {
                                     ],
                                   ),
                                 ),
-                                const Icon(
-                                  Icons.file_download_outlined,
+                                const AppIcon(
+                                  AppIcons.arrowDown,
+                                  size: 18,
                                   color: AppColors.iconMuted,
                                 ),
                               ],

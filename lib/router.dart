@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'state/app_state.dart';
+import 'theme/app_icons.dart';
 import 'theme/app_theme.dart';
 import 'widgets/bottom_nav.dart';
 import 'data/mock_data.dart';
@@ -54,47 +55,27 @@ const _adminTabScreens = ['aDash', 'aTransfers', 'aDist', 'aReturns', 'aSales'];
 const _distTabScreens = ['dDash', 'dIncoming', 'dStock', 'dDealers', 'dSales'];
 const _dealerTabScreens = ['lDash', 'lSales', 'lStock', 'lLookup'];
 
-List<NavTabItem> _adminTabs() => [
-  NavTabItem(icon: Icons.home_outlined, label: 'HOME', screen: 'aDash'),
-  NavTabItem(
-    icon: Icons.send_outlined,
-    label: 'TRANSFERS',
-    screen: 'aTransfers',
-  ),
-  NavTabItem(
-    icon: Icons.inventory_2_outlined,
-    label: 'NETWORK',
-    screen: 'aDist',
-  ),
-  NavTabItem(icon: Icons.replay, label: 'RETURNS', screen: 'aReturns'),
-  NavTabItem(icon: Icons.bar_chart, label: 'SALES', screen: 'aSales'),
+List<NavTabItem> _adminTabs() => const [
+  NavTabItem(icon: AppIcons.house, label: 'HOME', screen: 'aDash'),
+  NavTabItem(icon: AppIcons.send, label: 'TRANSFERS', screen: 'aTransfers'),
+  NavTabItem(icon: AppIcons.package, label: 'NETWORK', screen: 'aDist'),
+  NavTabItem(icon: AppIcons.rotateCcw, label: 'RETURNS', screen: 'aReturns'),
+  NavTabItem(icon: AppIcons.indianRupee, label: 'SALES', screen: 'aSales'),
 ];
 
-List<NavTabItem> _distTabs() => [
-  NavTabItem(icon: Icons.home_outlined, label: 'HOME', screen: 'dDash'),
-  NavTabItem(
-    icon: Icons.move_to_inbox_outlined,
-    label: 'INCOMING',
-    screen: 'dIncoming',
-  ),
-  NavTabItem(
-    icon: Icons.inventory_2_outlined,
-    label: 'STOCK',
-    screen: 'dStock',
-  ),
-  NavTabItem(icon: Icons.people_outline, label: 'DEALERS', screen: 'dDealers'),
-  NavTabItem(icon: Icons.bar_chart, label: 'SALES', screen: 'dSales'),
+List<NavTabItem> _distTabs() => const [
+  NavTabItem(icon: AppIcons.house, label: 'HOME', screen: 'dDash'),
+  NavTabItem(icon: AppIcons.inbox, label: 'INCOMING', screen: 'dIncoming'),
+  NavTabItem(icon: AppIcons.package, label: 'STOCK', screen: 'dStock'),
+  NavTabItem(icon: AppIcons.users, label: 'DEALERS', screen: 'dDealers'),
+  NavTabItem(icon: AppIcons.indianRupee, label: 'SALES', screen: 'dSales'),
 ];
 
-List<NavTabItem> _dealerTabs() => [
-  NavTabItem(icon: Icons.home_outlined, label: 'HOME', screen: 'lDash'),
-  NavTabItem(icon: Icons.bar_chart, label: 'SALES', screen: 'lSales'),
-  NavTabItem(
-    icon: Icons.inventory_2_outlined,
-    label: 'STOCK',
-    screen: 'lStock',
-  ),
-  NavTabItem(icon: Icons.search, label: 'CHECK', screen: 'lLookup'),
+List<NavTabItem> _dealerTabs() => const [
+  NavTabItem(icon: AppIcons.house, label: 'HOME', screen: 'lDash'),
+  NavTabItem(icon: AppIcons.indianRupee, label: 'SALES', screen: 'lSales'),
+  NavTabItem(icon: AppIcons.package, label: 'STOCK', screen: 'lStock'),
+  NavTabItem(icon: AppIcons.search, label: 'CHECK', screen: 'lLookup'),
 ];
 
 /// Builds the widget for the current `state.screen`, plus the bottom nav

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 
@@ -25,7 +26,10 @@ class BackTitleBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          CircleIconButton(icon: Icons.arrow_back, onTap: onBack),
+          CircleIconButton(
+            icon: const AppIcon(AppIcons.arrowLeft, size: 20),
+            onTap: onBack,
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -93,7 +97,7 @@ class NavyHeader extends StatelessWidget {
             children: [
               if (onBack != null) ...[
                 CircleIconButton(
-                  icon: Icons.arrow_back,
+                  icon: const AppIcon(AppIcons.arrowLeft, size: 20),
                   onTap: onBack!,
                   background: Colors.white.withValues(alpha: 0.08),
                   foreground: Colors.white,

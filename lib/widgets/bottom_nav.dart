@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 
 class NavTabItem {
@@ -7,7 +8,7 @@ class NavTabItem {
     required this.label,
     required this.screen,
   });
-  final IconData icon;
+  final LucideGlyph icon;
   final String label;
   final String screen;
 }
@@ -49,7 +50,7 @@ class RoleBottomNav extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(item.icon, size: 20, color: color),
+                    AppIcon(item.icon, size: 20, color: color),
                     const SizedBox(height: 4),
                     Text(
                       item.label,

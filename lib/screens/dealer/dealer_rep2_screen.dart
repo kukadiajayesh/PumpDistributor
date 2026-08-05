@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
@@ -49,8 +50,9 @@ class DealerRep2Screen extends StatelessWidget {
                         ),
                         const Expanded(
                           child: Center(
-                            child: Icon(
-                              Icons.arrow_forward,
+                            child: AppIcon(
+                              AppIcons.arrowRight,
+                              size: 18,
                               color: AppColors.iconMuted,
                             ),
                           ),

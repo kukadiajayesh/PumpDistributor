@@ -63,7 +63,7 @@ class QuickActionCard extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final Widget icon;
   final Color iconColor;
   final Color iconBg;
   final String title;
@@ -96,7 +96,12 @@ class QuickActionCard extends StatelessWidget {
                     color: iconBg,
                     borderRadius: BorderRadius.circular(AppRadii.sm),
                   ),
-                  child: Icon(icon, size: 18, color: iconColor),
+                  child: Center(
+                    child: IconTheme(
+                      data: IconThemeData(color: iconColor),
+                      child: icon,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Text(

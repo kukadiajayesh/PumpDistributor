@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 
@@ -21,7 +22,7 @@ class AdminReturnDetailScreen extends StatelessWidget {
               Row(
                 children: [
                   CircleIconButton(
-                    icon: Icons.arrow_back,
+                    icon: const AppIcon(AppIcons.arrowLeft, size: 20),
                     onTap: () => state.go('aReturns'),
                     background: Colors.white.withValues(alpha: 0.08),
                     foreground: Colors.white,
@@ -141,9 +142,10 @@ class AdminReturnDetailScreen extends StatelessWidget {
                               color: AppColors.green,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
-                              Icons.check,
+                            child: const AppIcon(
+                              AppIcons.check,
                               size: 13,
+                              strokeWidth: 2.4,
                               color: Colors.white,
                             ),
                           ),

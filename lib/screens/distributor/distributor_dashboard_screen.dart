@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
@@ -22,7 +23,7 @@ class DistributorDashboardScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               CircleIconButton(
-                icon: Icons.notifications_outlined,
+                icon: const AppIcon(AppIcons.bell, size: 19),
                 onTap: () => state.go('lNotif'),
                 background: Colors.white.withValues(alpha: 0.08),
                 foreground: Colors.white,
@@ -177,7 +178,7 @@ class DistributorDashboardScreen extends StatelessWidget {
                   QuickActionGrid(
                     cards: [
                       QuickActionCard(
-                        icon: Icons.send_outlined,
+                        icon: const AppIcon(AppIcons.send, size: 18),
                         iconColor: AppColors.cerulean,
                         iconBg: AppColors.cerulean.withValues(alpha: 0.12),
                         title: 'Send to dealer',
@@ -185,7 +186,7 @@ class DistributorDashboardScreen extends StatelessWidget {
                         onTap: () => state.go('dTransferNew'),
                       ),
                       QuickActionCard(
-                        icon: Icons.add,
+                        icon: const AppIcon(AppIcons.plus, size: 18),
                         iconColor: AppColors.green,
                         iconBg: AppColors.green.withValues(alpha: 0.16),
                         title: 'Add dealer',

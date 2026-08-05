@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
@@ -127,7 +128,11 @@ class _DistributorRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: AppColors.iconMuted),
+                const AppIcon(
+                  AppIcons.chevronRight,
+                  size: 18,
+                  color: AppColors.iconMuted,
+                ),
               ],
             ),
           ),

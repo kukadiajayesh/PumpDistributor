@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
@@ -100,8 +101,9 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                           child: InkWell(
                             borderRadius: BorderRadius.circular(AppRadii.sm),
                             onTap: s.doLookup,
-                            child: const Icon(
-                              Icons.search,
+                            child: const AppIcon(
+                              AppIcons.search,
+                              size: 22,
                               color: Colors.white,
                             ),
                           ),
@@ -132,9 +134,10 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                                   color: AppColors.green,
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
-                                  Icons.check,
+                                child: const AppIcon(
+                                  AppIcons.check,
                                   size: 18,
+                                  strokeWidth: 2.4,
                                   color: Colors.white,
                                 ),
                               ),

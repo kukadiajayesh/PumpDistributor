@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
@@ -184,8 +185,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(width: 10),
                           ] else ...[
-                            const Icon(
-                              Icons.fingerprint,
+                            const AppIcon(
+                              AppIcons.fingerprint,
                               color: Colors.white,
                               size: 22,
                             ),

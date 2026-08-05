@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 
 /// Dashed-border upload tile (TAKE PHOTO / UPLOAD FILE / photo evidence).
+///
+/// [icon] is a widget because the design's badge is not always a glyph — the
+/// "UPLOAD FILE" tile puts the literal text "PDF" in the same 30px square.
 class UploadTile extends StatelessWidget {
   const UploadTile({
     super.key,
@@ -12,7 +16,7 @@ class UploadTile extends StatelessWidget {
     this.iconBg,
   });
 
-  final IconData icon;
+  final Widget icon;
   final String label;
   final VoidCallback onTap;
   final Color iconColor;
@@ -45,7 +49,12 @@ class UploadTile extends StatelessWidget {
                   color: iconBg ?? iconColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadii.sm),
                 ),
-                child: Icon(icon, size: 16, color: iconColor),
+                child: Center(
+                  child: IconTheme(
+                    data: IconThemeData(color: iconColor),
+                    child: icon,
+                  ),
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -129,7 +138,7 @@ class AttachedFileTile extends StatelessWidget {
               onTap: onClear,
               child: const Padding(
                 padding: EdgeInsets.all(8),
-                child: Icon(Icons.close, size: 16, color: AppColors.red),
+                child: AppIcon(AppIcons.close, size: 16, color: AppColors.red),
               ),
             ),
           ),

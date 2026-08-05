@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
@@ -22,7 +23,7 @@ class AdminDashboardScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               CircleIconButton(
-                icon: Icons.notifications_outlined,
+                icon: const AppIcon(AppIcons.bell, size: 19),
                 onTap: () => state.go('aNotif'),
                 background: Colors.white.withValues(alpha: 0.08),
                 foreground: Colors.white,
@@ -133,7 +134,7 @@ class AdminDashboardScreen extends StatelessWidget {
                   QuickActionGrid(
                     cards: [
                       QuickActionCard(
-                        icon: Icons.send_outlined,
+                        icon: const AppIcon(AppIcons.send, size: 18),
                         iconColor: AppColors.cerulean,
                         iconBg: AppColors.cerulean.withValues(alpha: 0.12),
                         title: 'New transfer',
@@ -141,7 +142,7 @@ class AdminDashboardScreen extends StatelessWidget {
                         onTap: () => state.go('aTransferNew'),
                       ),
                       QuickActionCard(
-                        icon: Icons.add,
+                        icon: const AppIcon(AppIcons.plus, size: 18),
                         iconColor: AppColors.green,
                         iconBg: AppColors.green.withValues(alpha: 0.16),
                         title: 'Add distributor',
@@ -149,7 +150,7 @@ class AdminDashboardScreen extends StatelessWidget {
                         onTap: () => state.go('aDistNew'),
                       ),
                       QuickActionCard(
-                        icon: Icons.search,
+                        icon: const AppIcon(AppIcons.search, size: 18),
                         iconColor: AppColors.cerulean,
                         iconBg: const Color(0x3D64C3EA),
                         title: 'Trace a serial',
@@ -157,7 +158,7 @@ class AdminDashboardScreen extends StatelessWidget {
                         onTap: () => state.go('aLookup'),
                       ),
                       QuickActionCard(
-                        icon: Icons.bar_chart_outlined,
+                        icon: const AppIcon(AppIcons.chartColumn, size: 18),
                         iconColor: AppColors.orange,
                         iconBg: AppColors.orange.withValues(alpha: 0.16),
                         title: 'Reports',

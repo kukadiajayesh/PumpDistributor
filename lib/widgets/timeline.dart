@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 
 class TimelineStepData {
@@ -44,7 +45,14 @@ class TimelineList extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: color, width: 2),
                 ),
-                child: const Icon(Icons.check, size: 12, color: Colors.white),
+                child: const Center(
+                  child: AppIcon(
+                    AppIcons.check,
+                    size: 12,
+                    strokeWidth: 2.4,
+                    color: Colors.white,
+                  ),
+                ),
               ),
               if (!isLast) Expanded(child: Container(width: 2, color: color)),
             ],

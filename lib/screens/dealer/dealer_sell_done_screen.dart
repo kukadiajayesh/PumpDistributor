@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 
@@ -26,7 +27,12 @@ class DealerSellDoneScreen extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.check, color: Colors.white, size: 30),
+                child: const AppIcon(
+                  AppIcons.check,
+                  size: 30,
+                  strokeWidth: 2.2,
+                  color: Colors.white,
+                ),
               ),
               const SizedBox(height: 22),
               const Text(

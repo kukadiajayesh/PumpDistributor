@@ -48,6 +48,11 @@ class AppCard extends StatelessWidget {
 }
 
 /// Circular icon button used for back arrows / notification bells.
+///
+/// [icon] is a widget rather than an [IconData] because the design sizes each
+/// glyph independently of its circle (a 20px arrow in a 36px button, a 19px
+/// bell in a 40px one). It is painted in [foreground] via [IconTheme], so
+/// call sites only specify the glyph and its size.
 class CircleIconButton extends StatelessWidget {
   const CircleIconButton({
     super.key,
@@ -60,7 +65,7 @@ class CircleIconButton extends StatelessWidget {
     this.badge = false,
   });
 
-  final IconData icon;
+  final Widget icon;
   final VoidCallback onTap;
   final Color background;
   final Color foreground;
@@ -86,7 +91,12 @@ class CircleIconButton extends StatelessWidget {
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onTap,
-              child: Icon(icon, size: size * 0.5, color: foreground),
+              child: Center(
+                child: IconTheme(
+                  data: IconThemeData(color: foreground),
+                  child: icon,
+                ),
+              ),
             ),
           ),
           if (badge)
@@ -230,6 +240,7 @@ class OutlinePillButton extends StatelessWidget {
     this.borderColor = AppColors.border,
     this.height = 50,
     this.fontSize = 11,
+    this.icon,
   });
 
   final String label;
@@ -238,6 +249,10 @@ class OutlinePillButton extends StatelessWidget {
   final Color borderColor;
   final double height;
   final double fontSize;
+
+  /// Optional leading glyph, painted in [foreground] — the design puts a
+  /// log-out icon 9px to the left of the "Sign out" label.
+  final Widget? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -252,9 +267,23 @@ class OutlinePillButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadii.pill),
           ),
         ),
-        child: Text(
-          label,
-          style: actionLabelStyle(color: foreground, size: fontSize),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              IconTheme(data: IconThemeData(color: foreground), child: icon!),
+              const SizedBox(width: 9),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: actionLabelStyle(color: foreground, size: fontSize),
+              ),
+            ),
+          ],
         ),
       ),
     );

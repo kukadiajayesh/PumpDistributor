@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
@@ -22,7 +23,7 @@ class DealerDashboardScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               CircleIconButton(
-                icon: Icons.notifications_outlined,
+                icon: const AppIcon(AppIcons.bell, size: 19),
                 onTap: () => state.go('lNotif'),
                 background: Colors.white.withValues(alpha: 0.08),
                 foreground: Colors.white,
@@ -178,10 +179,11 @@ class DealerDashboardScreen extends StatelessWidget {
                                   color: Colors.white.withValues(alpha: 0.18),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                child: const Icon(
-                                  Icons.add,
-                                  color: Colors.white,
+                                child: const AppIcon(
+                                  AppIcons.plus,
                                   size: 24,
+                                  strokeWidth: 2,
+                                  color: Colors.white,
                                 ),
                               ),
                               const SizedBox(width: 14),
@@ -208,8 +210,9 @@ class DealerDashboardScreen extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                              const Icon(
-                                Icons.chevron_right,
+                              const AppIcon(
+                                AppIcons.chevronRight,
+                                size: 20,
                                 color: Colors.white,
                               ),
                             ],
@@ -222,7 +225,7 @@ class DealerDashboardScreen extends StatelessWidget {
                   QuickActionGrid(
                     cards: [
                       QuickActionCard(
-                        icon: Icons.search,
+                        icon: const AppIcon(AppIcons.search, size: 18),
                         iconColor: AppColors.cerulean,
                         iconBg: const Color(0x3D64C3EA),
                         title: 'Warranty check',
@@ -230,7 +233,7 @@ class DealerDashboardScreen extends StatelessWidget {
                         onTap: () => state.go('lLookup'),
                       ),
                       QuickActionCard(
-                        icon: Icons.inventory_2_outlined,
+                        icon: const AppIcon(AppIcons.package, size: 18),
                         iconColor: AppColors.cerulean,
                         iconBg: AppColors.cerulean.withValues(alpha: 0.12),
                         title: 'My stock',

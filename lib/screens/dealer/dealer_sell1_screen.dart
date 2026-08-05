@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
@@ -99,9 +100,10 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                                   color: AppColors.green,
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
-                                  Icons.check,
+                                child: const AppIcon(
+                                  AppIcons.check,
                                   size: 12,
+                                  strokeWidth: 2.4,
                                   color: Colors.white,
                                 ),
                               ),

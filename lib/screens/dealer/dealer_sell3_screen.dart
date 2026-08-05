@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
@@ -32,7 +33,7 @@ class DealerSell3Screen extends StatelessWidget {
                     children: [
                       Expanded(
                         child: UploadTile(
-                          icon: Icons.camera_alt_outlined,
+                          icon: const AppIcon(AppIcons.receipt, size: 16),
                           label: 'TAKE PHOTO',
                           onTap: s.attachPhoto,
                         ),
@@ -40,9 +41,18 @@ class DealerSell3Screen extends StatelessWidget {
                       const SizedBox(width: 12),
                       Expanded(
                         child: UploadTile(
-                          icon: Icons.picture_as_pdf_outlined,
+                          // The design labels this tile with the word "PDF", not a glyph.
+                          icon: const Text(
+                            'PDF',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.orange,
+                            ),
+                          ),
                           label: 'UPLOAD FILE',
                           iconColor: AppColors.orange,
+                          iconBg: AppColors.orange.withValues(alpha: 0.16),
                           onTap: s.attachPdf,
                         ),
                       ),

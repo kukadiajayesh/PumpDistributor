@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/timeline.dart';
@@ -26,7 +27,7 @@ class AdminTransferDetailScreen extends StatelessWidget {
               Row(
                 children: [
                   CircleIconButton(
-                    icon: Icons.arrow_back,
+                    icon: const AppIcon(AppIcons.arrowLeft, size: 20),
                     onTap: () => state.go('aTransfers'),
                     background: Colors.white.withValues(alpha: 0.08),
                     foreground: Colors.white,

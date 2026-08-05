@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
@@ -23,7 +24,7 @@ class AdminDistributorDetailScreen extends StatelessWidget {
               Row(
                 children: [
                   CircleIconButton(
-                    icon: Icons.arrow_back,
+                    icon: const AppIcon(AppIcons.arrowLeft, size: 20),
                     onTap: () => state.go('aDist'),
                     background: Colors.white.withValues(alpha: 0.08),
                     foreground: Colors.white,
@@ -129,7 +130,7 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                       const SizedBox(width: 12),
                       // Deactivate distributor — inert in the prototype too.
                       CircleIconButton(
-                        icon: Icons.block,
+                        icon: const AppIcon(AppIcons.ban, size: 20),
                         onTap: () {},
                         size: 48,
                         background: Colors.white,

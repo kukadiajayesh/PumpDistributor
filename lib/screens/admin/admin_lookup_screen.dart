@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
@@ -67,8 +68,9 @@ class _AdminLookupScreenState extends State<AdminLookupScreen> {
                           child: InkWell(
                             borderRadius: BorderRadius.circular(AppRadii.sm),
                             onTap: s.doLookup,
-                            child: const Icon(
-                              Icons.search,
+                            child: const AppIcon(
+                              AppIcons.search,
+                              size: 22,
                               color: Colors.white,
                             ),
                           ),
