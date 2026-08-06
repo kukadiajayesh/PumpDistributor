@@ -29,6 +29,18 @@ auth users, so it is safe to re-run while iterating.
 
 ## 3. Run the app against it
 
+### Recommended (.env file)
+Create a `.env` file in the project root containing your credentials (you can copy `.env.example` as a template):
+```env
+SUPABASE_URL=https://<ref>.supabase.co
+SUPABASE_PUBLISHABLE_KEY=<publishable key>
+```
+Then run the app using:
+```bash
+flutter run --dart-define-from-file=.env
+```
+
+### Alternative (Inline command arguments)
 ```bash
 flutter run \
   --dart-define=SUPABASE_URL=https://<ref>.supabase.co \

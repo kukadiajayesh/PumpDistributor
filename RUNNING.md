@@ -9,7 +9,7 @@ The app is a UI ported from the Claude Design project
 `InMemoryPumpRepository` — real repository code over seeded data — so nothing
 needs to be configured or signed in to.
 
-**Every screen now reads from the database.** There is no mock-data file left:
+Every screen now reads from the database. There is no mock-data file left:
 dashboards, transfers, the distributor and dealer directories, the returns
 queue, sales lists, notifications, serial tracing and the reports chart all go
 through `PumpRepository`. The writes (record a sale, send a transfer, confirm a
@@ -17,9 +17,15 @@ delivery, swap a unit under warranty, escalate, accept/reject) enforce the same
 rules the database does — a pump cannot be sold twice, a range you do not hold
 cannot be transferred, only Admin resolves an escalation.
 
-To point it at a real Postgres instead, see
-[`supabase/README.md`](supabase/README.md) and pass the two `--dart-define`s
-described there.
+### Connecting to a Live Backend
+To point the application at a real Postgres database via Supabase:
+1. See [`supabase/README.md`](supabase/README.md) to set up your database schema.
+2. Copy `.env.example` to `.env` and fill in your Supabase credentials.
+3. Run or build the app using Flutter's native `--dart-define-from-file` flag:
+   ```bash
+   flutter run --dart-define-from-file=.env
+   ```
+*(Alternatively, you can pass individual variables on the command line using `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...` if preferred).*
 
 ---
 
