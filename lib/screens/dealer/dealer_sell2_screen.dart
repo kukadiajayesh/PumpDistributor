@@ -130,7 +130,7 @@ class _DealerSell2ScreenState extends State<DealerSell2Screen> {
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.navy,
+                                color: AppColors.forest,
                               ),
                             ),
                           ],
@@ -174,10 +174,10 @@ class _WarrantyOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.navy : const Color(0xFF8A8A8A);
+    final color = selected ? AppColors.forest : const Color(0xFF8A8A8A);
     return Material(
       color: selected
-          ? AppColors.cerulean.withValues(alpha: 0.08)
+          ? AppColors.gold.withValues(alpha: 0.08)
           : AppColors.fieldFill,
       borderRadius: BorderRadius.circular(AppRadii.sm),
       child: InkWell(
@@ -187,7 +187,7 @@ class _WarrantyOption extends StatelessWidget {
           height: 74,
           decoration: BoxDecoration(
             border: Border.all(
-              color: selected ? AppColors.cerulean : AppColors.border,
+              color: selected ? AppColors.gold : AppColors.border,
             ),
             borderRadius: BorderRadius.circular(AppRadii.sm),
           ),

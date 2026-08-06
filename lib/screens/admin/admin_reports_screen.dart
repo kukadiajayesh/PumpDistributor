@@ -18,7 +18,7 @@ class AdminReportsScreen extends StatelessWidget {
     return Column(
       children: [
         // Not a tab destination, so without this the screen had no exit at all.
-        NavyHeader(
+        BrandHeader(
           eyebrow: 'Admin',
           title: 'Reports & export',
           onBack: state.back,
@@ -73,8 +73,8 @@ class AdminReportsScreen extends StatelessWidget {
                                                 width: double.infinity,
                                                 decoration: BoxDecoration(
                                                   color: b.isCurrent
-                                                      ? AppColors.navy
-                                                      : AppColors.cerulean
+                                                      ? AppColors.forest
+                                                      : AppColors.gold
                                                             .withValues(
                                                               alpha: 0.3,
                                                             ),
@@ -134,7 +134,7 @@ class AdminReportsScreen extends StatelessWidget {
                                   height: 34,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: AppColors.cerulean.withValues(
+                                    color: AppColors.gold.withValues(
                                       alpha: 0.10,
                                     ),
                                     borderRadius: BorderRadius.circular(
@@ -146,7 +146,7 @@ class AdminReportsScreen extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 9,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.cerulean,
+                                      color: AppColors.gold,
                                     ),
                                   ),
                                 ),

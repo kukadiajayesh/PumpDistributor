@@ -26,7 +26,7 @@ class AdminTransferDetailScreen extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          color: AppColors.navy,
+          color: AppColors.forest,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -160,7 +160,7 @@ class AdminTransferDetailScreen extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.cerulean,
+                              color: AppColors.gold,
                             ),
                           ),
                         ],

@@ -17,7 +17,7 @@ class ProfileScreen extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          color: AppColors.navy,
+          color: AppColors.forest,
           padding: const EdgeInsets.all(20),
           child: Row(
             children: [
@@ -96,12 +96,12 @@ class ProfileScreen extends StatelessWidget {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: AppColors.cerulean.withValues(alpha: 0.12),
+                            color: AppColors.gold.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const AppIcon(
                             AppIcons.fingerprint,
-                            color: AppColors.cerulean,
+                            color: AppColors.gold,
                             size: 22,
                           ),
                         ),

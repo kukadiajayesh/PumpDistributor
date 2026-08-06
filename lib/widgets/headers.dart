@@ -40,7 +40,7 @@ class BackTitleBar extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
+                    color: AppColors.forest,
                   ),
                 ),
                 if (subtitle != null) ...[
@@ -64,10 +64,10 @@ class BackTitleBar extends StatelessWidget {
   }
 }
 
-/// Navy header block for list/dashboard screens with eyebrow + title and
+/// Brand-green header block for list/dashboard screens with eyebrow + title and
 /// an optional trailing action (notif bell, "+ Add" pill, back button).
-class NavyHeader extends StatelessWidget {
-  const NavyHeader({
+class BrandHeader extends StatelessWidget {
+  const BrandHeader({
     super.key,
     required this.eyebrow,
     required this.title,
@@ -89,7 +89,7 @@ class NavyHeader extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: padding,
-      color: AppColors.navy,
+      color: AppColors.forest,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -140,7 +140,7 @@ class NavyHeader extends StatelessWidget {
   }
 }
 
-/// "+ Add" small pill button, top-right of list navy headers.
+/// "+ Add" small pill button, top-right of list headers.
 class HeaderPillButton extends StatelessWidget {
   const HeaderPillButton({super.key, required this.label, required this.onTap});
   final String label;
@@ -149,7 +149,7 @@ class HeaderPillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: AppColors.goldFill,
       borderRadius: BorderRadius.circular(AppRadii.pill),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -160,7 +160,7 @@ class HeaderPillButton extends StatelessWidget {
           alignment: Alignment.center,
           child: Text(
             label,
-            style: actionLabelStyle(color: AppColors.navy, size: 10),
+            style: actionLabelStyle(color: AppColors.forest, size: 10),
           ),
         ),
       ),

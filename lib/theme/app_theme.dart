@@ -2,14 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Design tokens ported 1:1 from the Claude Design prototype
-/// (`Pump Warranty App.dc.html`): navy + cerulean on warm grey,
+/// (`Pump Warranty App.dc.html`): Vedarya green + brand gold on warm grey,
 /// Noto Sans, radii 8/16/30, monospace serials.
+///
+/// The prototype declares `const NAVY = '#163726', CER = '#8F6415'` — it kept
+/// the old variable names after the palette moved from navy/cerulean to
+/// green/gold. We use the colours the names describe: [forest] and [gold].
 class AppColors {
   AppColors._();
 
-  static const navy = Color(0xFF094275);
-  static const navyDark = Color(0xFF034885);
-  static const cerulean = Color(0xFF0071D3);
+  /// Vedarya green. Headers, primary fills, emphasis text. (prototype `NAVY`)
+  static const forest = Color(0xFF163726);
+
+  /// Pressed/hover step under [forest].
+  static const forestDark = Color(0xFF10281B);
+
+  /// Muted green for secondary label text on light cards.
+  static const forestMuted = Color(0xFF3F6B52);
+
+  /// Body text sitting on a gold tint wash.
+  static const forestOnTint = Color(0xFF24513A);
+
+  /// Text-safe brand gold: links, eyebrows, active tabs. (prototype `CER`)
+  static const gold = Color(0xFF8F6415);
+
+  /// Brand gold as a *fill*. Always pair with [forest] text — this tint is far
+  /// too light to carry white.
+  static const goldFill = Color(0xFFF1B353);
+
+  /// Hover step for [goldFill] surfaces.
+  static const goldFillHover = Color(0xFFF5EBD8);
+
+  /// Warm cream hover wash for white cards and list rows.
+  static const cream = Color(0xFFFAF7F1);
+
   static const green = Color(0xFF2E9F5B);
   static const greenDark = Color(0xFF1F6B3E);
   static const red = Color(0xFFED3835);
@@ -78,8 +104,9 @@ ThemeData buildAppTheme() {
       displayColor: AppColors.textPrimary,
     ),
     colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.navy,
-      primary: AppColors.navy,
+      seedColor: AppColors.forest,
+      primary: AppColors.forest,
+      secondary: AppColors.gold,
     ),
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,

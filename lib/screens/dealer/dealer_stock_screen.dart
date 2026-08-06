@@ -15,7 +15,7 @@ class DealerStockScreen extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          color: AppColors.navy,
+          color: AppColors.forest,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -171,7 +171,7 @@ class DealerStockScreen extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: AppColors.cerulean,
+                color: AppColors.gold,
               ),
             ),
           ],

@@ -12,7 +12,7 @@ class DealerRepDoneScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = state;
     return Container(
-      color: AppColors.navy,
+      color: AppColors.forest,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Center(
         child: SingleChildScrollView(
@@ -116,7 +116,7 @@ class DealerRepDoneScreen extends StatelessWidget {
                     KeyValueRow(
                       label: 'Warranty end date',
                       value: '${s.rWarrantyEndShown} · unchanged',
-                      valueColor: AppColors.navy,
+                      valueColor: AppColors.forest,
                     ),
                   ],
                 ),
@@ -124,8 +124,8 @@ class DealerRepDoneScreen extends StatelessWidget {
               const SizedBox(height: 22),
               PrimaryPillButton(
                 label: 'Escalate damaged unit',
-                background: Colors.white,
-                foreground: AppColors.navy,
+                background: AppColors.goldFill,
+                foreground: AppColors.forest,
                 onPressed: () => s.go('lReturnNew'),
               ),
               const SizedBox(height: 12),

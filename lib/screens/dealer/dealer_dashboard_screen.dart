@@ -17,7 +17,7 @@ class DealerDashboardScreen extends StatelessWidget {
     final topSales = state.mySales.take(3).toList();
     return Column(
       children: [
-        NavyHeader(
+        BrandHeader(
           eyebrow: 'Dealer · ${state.orgId}',
           title: state.myOrg?.name ?? state.user?.orgName ?? 'Dealer',
           trailing: Row(
@@ -93,8 +93,8 @@ class DealerDashboardScreen extends StatelessWidget {
                     Expanded(
                       child: PrimaryPillButton(
                         label: 'Replace unit',
-                        background: Colors.white,
-                        foreground: AppColors.navy,
+                        background: AppColors.goldFill,
+                        foreground: AppColors.forest,
                         height: 44,
                         fontSize: 10,
                         onPressed: () => state.go('lRep1'),
@@ -155,11 +155,11 @@ class DealerDashboardScreen extends StatelessWidget {
                   const SizedBox(height: 18),
                   Container(
                     decoration: BoxDecoration(
-                      color: AppColors.cerulean,
+                      color: AppColors.gold,
                       borderRadius: BorderRadius.circular(AppRadii.md),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.cerulean.withValues(alpha: 0.28),
+                          color: AppColors.gold.withValues(alpha: 0.28),
                           blurRadius: 14,
                           offset: const Offset(0, 4),
                         ),
@@ -229,16 +229,16 @@ class DealerDashboardScreen extends StatelessWidget {
                     cards: [
                       QuickActionCard(
                         icon: const AppIcon(AppIcons.search, size: 18),
-                        iconColor: AppColors.cerulean,
-                        iconBg: const Color(0x3D64C3EA),
+                        iconColor: AppColors.gold,
+                        iconBg: const Color(0x57F1B353),
                         title: 'Warranty check',
                         subtitle: 'For a walk-in farmer',
                         onTap: () => state.go('lLookup'),
                       ),
                       QuickActionCard(
                         icon: const AppIcon(AppIcons.package, size: 18),
-                        iconColor: AppColors.cerulean,
-                        iconBg: AppColors.cerulean.withValues(alpha: 0.12),
+                        iconColor: AppColors.gold,
+                        iconBg: AppColors.gold.withValues(alpha: 0.12),
                         title: 'My stock',
                         subtitle: '${state.stockCount} serials',
                         onTap: () => state.go('lStock'),
@@ -265,7 +265,7 @@ class DealerDashboardScreen extends StatelessWidget {
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1,
-                            color: AppColors.cerulean,
+                            color: AppColors.gold,
                           ),
                         ),
                       ),
@@ -297,7 +297,7 @@ class DealerDashboardScreen extends StatelessWidget {
                                           style: monoStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w700,
-                                            color: AppColors.navy,
+                                            color: AppColors.forest,
                                           ),
                                         ),
                                         const SizedBox(height: 3),

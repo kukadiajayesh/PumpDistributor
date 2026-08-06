@@ -19,7 +19,10 @@ class NotificationsScreen extends StatelessWidget {
     'red' => AppColors.red,
     'green' => AppColors.green,
     'orange' => AppColors.orange,
-    'cerulean' => AppColors.cerulean,
+    // 'cerulean' is a legacy wire value still stored in `notifications.accent`
+    // (see supabase/seed.sql); the accent it names is now brand gold. Accept
+    // 'gold' too so new rows can use the current name.
+    'cerulean' || 'gold' => AppColors.gold,
     _ => AppColors.iconMuted,
   };
 
@@ -29,7 +32,7 @@ class NotificationsScreen extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          color: AppColors.navy,
+          color: AppColors.forest,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Row(
             children: [

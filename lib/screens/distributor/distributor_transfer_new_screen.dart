@@ -78,7 +78,7 @@ class _DistributorTransferNewScreenState
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.cerulean,
+                            color: AppColors.gold,
                           ),
                         ),
                       ),
@@ -132,7 +132,7 @@ class _DistributorTransferNewScreenState
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.navy,
+                            color: AppColors.forest,
                           ),
                         ),
                       ],

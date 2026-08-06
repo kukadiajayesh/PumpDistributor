@@ -13,7 +13,7 @@ class DistributorDealersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        NavyHeader(
+        BrandHeader(
           eyebrow: 'Distributor',
           title: 'My dealers',
           trailing: HeaderPillButton(
@@ -73,7 +73,7 @@ class DistributorDealersScreen extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.cerulean,
+                                color: AppColors.gold,
                               ),
                             ),
                           ],

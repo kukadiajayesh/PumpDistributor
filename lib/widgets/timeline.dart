@@ -30,7 +30,7 @@ class TimelineList extends StatelessWidget {
   }
 
   Widget _buildStep(TimelineStepData step, {required bool isLast}) {
-    final color = step.done ? AppColors.green : AppColors.navy;
+    final color = step.done ? AppColors.green : AppColors.forest;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -128,7 +128,7 @@ class ChainTimeline extends StatelessWidget {
                 width: 10,
                 height: 10,
                 decoration: const BoxDecoration(
-                  color: AppColors.navy,
+                  color: AppColors.forest,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -151,7 +151,7 @@ class ChainTimeline extends StatelessWidget {
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.1,
-                      color: AppColors.cerulean,
+                      color: AppColors.gold,
                     ),
                   ),
                   const SizedBox(height: 3),

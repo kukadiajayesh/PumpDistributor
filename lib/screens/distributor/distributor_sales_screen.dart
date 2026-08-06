@@ -15,7 +15,7 @@ class DistributorSalesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const NavyHeader(
+        const BrandHeader(
           eyebrow: 'Distributor · read only',
           title: 'Sales in my network',
         ),
@@ -73,7 +73,7 @@ class DistributorSalesScreen extends StatelessWidget {
                 style: monoStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.navy,
+                  color: AppColors.forest,
                 ),
               ),
               const SizedBox(height: 3),

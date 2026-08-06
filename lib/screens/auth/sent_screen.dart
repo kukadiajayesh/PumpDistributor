@@ -54,7 +54,7 @@ class SentScreen extends StatelessWidget {
                   TextSpan(
                     text: state.fpEmailShown,
                     style: const TextStyle(
-                      color: AppColors.navy,
+                      color: AppColors.forest,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -77,7 +77,7 @@ class SentScreen extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.cerulean,
+                  color: AppColors.gold,
                 ),
               ),
             ),

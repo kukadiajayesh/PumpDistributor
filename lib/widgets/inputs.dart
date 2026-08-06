@@ -86,7 +86,7 @@ class LabeledField extends StatelessWidget {
                 borderSide: BorderSide(
                   color: error
                       ? AppColors.red.withValues(alpha: 0.7)
-                      : AppColors.cerulean,
+                      : AppColors.gold,
                 ),
               ),
             ),
@@ -163,7 +163,7 @@ class PlainField extends StatelessWidget {
             borderSide: BorderSide(
               color: error
                   ? AppColors.red.withValues(alpha: 0.7)
-                  : AppColors.cerulean,
+                  : AppColors.gold,
             ),
           ),
         ),
@@ -172,7 +172,7 @@ class PlainField extends StatelessWidget {
   }
 }
 
-/// The dark, translucent field variant used on the navy Sign-in screen.
+/// The dark, translucent field variant used on the brand-green Sign-in screen.
 class DarkLabeledField extends StatelessWidget {
   const DarkLabeledField({
     super.key,
@@ -287,7 +287,7 @@ class SearchField extends StatelessWidget {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.sm),
-            borderSide: const BorderSide(color: AppColors.cerulean),
+            borderSide: const BorderSide(color: AppColors.gold),
           ),
         ),
       ),

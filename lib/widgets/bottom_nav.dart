@@ -41,7 +41,7 @@ class RoleBottomNav extends StatelessWidget {
       child: Row(
         children: items.map((item) {
           final active = item.screen == current;
-          final color = active ? AppColors.cerulean : AppColors.tabInactive;
+          final color = active ? AppColors.gold : AppColors.tabInactive;
           return Expanded(
             child: InkWell(
               onTap: () => onSelect(item.screen),

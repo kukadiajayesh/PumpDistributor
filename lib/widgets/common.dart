@@ -119,7 +119,7 @@ class CircleIconButton extends StatelessWidget {
   }
 }
 
-/// Circular initials avatar in a navy header — opens profile & settings.
+/// Circular initials avatar in a brand header — opens profile & settings.
 class HeaderAvatarButton extends StatelessWidget {
   const HeaderAvatarButton({
     super.key,
@@ -168,7 +168,7 @@ class PrimaryPillButton extends StatelessWidget {
     super.key,
     required this.label,
     this.onPressed,
-    this.background = AppColors.navy,
+    this.background = AppColors.forest,
     this.foreground = Colors.white,
     this.loading = false,
     this.height = 52,
@@ -236,8 +236,9 @@ class OutlinePillButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
-    this.foreground = AppColors.navy,
+    this.foreground = AppColors.forest,
     this.borderColor = AppColors.border,
+    this.background,
     this.height = 50,
     this.fontSize = 11,
     this.icon,
@@ -247,6 +248,12 @@ class OutlinePillButton extends StatelessWidget {
   final VoidCallback onPressed;
   final Color foreground;
   final Color borderColor;
+
+  /// Optional fill. The design keeps the 1px border but washes some of these
+  /// pills in [AppColors.goldFill] ("Replace unit", "Request stock", "Sale");
+  /// null leaves the button transparent.
+  final Color? background;
+
   final double height;
   final double fontSize;
 
@@ -262,6 +269,7 @@ class OutlinePillButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
+          backgroundColor: background,
           side: BorderSide(color: borderColor),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -478,7 +486,7 @@ class InfoCard extends StatelessWidget {
   }
 }
 
-/// Inline flash-message banner (navy) — mirrors the prototype's `toast` state.
+/// Inline flash-message banner (brand green) — mirrors the prototype's `toast` state.
 class ToastBanner extends StatelessWidget {
   const ToastBanner({super.key, required this.message});
   final String message;
@@ -489,7 +497,7 @@ class ToastBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       decoration: BoxDecoration(
-        color: AppColors.navy,
+        color: AppColors.forest,
         borderRadius: BorderRadius.circular(AppRadii.sm),
       ),
       child: Text(
@@ -556,6 +564,7 @@ class EmptyState extends StatelessWidget {
             OutlinedButton(
               onPressed: onCta,
               style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.goldFill,
                 minimumSize: const Size(0, 46),
                 padding: const EdgeInsets.symmetric(horizontal: 22),
                 side: const BorderSide(color: AppColors.border),
@@ -565,7 +574,7 @@ class EmptyState extends StatelessWidget {
               ),
               child: Text(
                 ctaLabel!,
-                style: actionLabelStyle(color: AppColors.navy, size: 11),
+                style: actionLabelStyle(color: AppColors.forest, size: 11),
               ),
             ),
           ],
@@ -632,7 +641,7 @@ class StepProgressBar extends StatelessWidget {
         children: [
           Expanded(
             flex: (fraction * 1000).round().clamp(1, 999),
-            child: Container(color: AppColors.cerulean),
+            child: Container(color: AppColors.gold),
           ),
           Expanded(
             flex: (1000 - (fraction * 1000).round()).clamp(1, 999),

@@ -163,13 +163,13 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                           text: serial,
                           onTap: () => s.pickStockSerial(serial),
                           background: s.sSerial == serial
-                              ? AppColors.navy
+                              ? AppColors.forest
                               : AppColors.pageBackground,
                           foreground: s.sSerial == serial
                               ? Colors.white
                               : AppColors.textPrimary,
                           borderColor: s.sSerial == serial
-                              ? AppColors.navy
+                              ? AppColors.forest
                               : const Color(0xFFE7E5EB),
                         ),
                     ],
@@ -178,7 +178,7 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                   PrimaryPillButton(
                     label: s.checkingSerial ? 'Checking…' : 'Continue',
                     background: s.sIn
-                        ? AppColors.navy
+                        ? AppColors.forest
                         : const Color(0xFFC4C4C4),
                     // Enabled only once the backend confirms the serial is in
                     // this dealer's stock.

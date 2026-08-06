@@ -91,7 +91,7 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
                           _kv(
                             'Warranty ends',
                             s.rTrace!.sale!.warrantyEndLabel,
-                            valueColor: AppColors.navy,
+                            valueColor: AppColors.forest,
                           ),
                           const SizedBox(height: 8),
                           _kv(
@@ -120,8 +120,8 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
                   ),
                   const SizedBox(height: 16),
                   const InfoCard(
-                    background: Color(0x140071D3),
-                    textColor: Color(0xFF0A4F8F),
+                    background: Color(0x148F6415),
+                    textColor: AppColors.forestOnTint,
                     body:
                         'No photo needed for a swap — evidence is only required when you escalate a unit to Admin.',
                   ),
@@ -129,7 +129,7 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
                   PrimaryPillButton(
                     label: 'Pick replacement',
                     background: s.rFound
-                        ? AppColors.navy
+                        ? AppColors.forest
                         : const Color(0xFFC4C4C4),
                     onPressed: s.rFound ? s.toRep2 : null,
                   ),

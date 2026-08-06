@@ -16,7 +16,8 @@ class StatusStyle {
 /// which is what the status pills render as their label.
 const Map<String, StatusStyle> kStatusStyle = {
   'created': StatusStyle(Color(0x29DC693C), Color(0xFFB4522C)),
-  'shipped': StatusStyle(Color(0x240071D3), AppColors.cerulean),
+  // rgba(143,100,21,.14) — the prototype's `shipped` tint, now brand gold.
+  'shipped': StatusStyle(Color(0x248F6415), AppColors.gold),
   'delivered': StatusStyle(Color(0x2E2E9F5B), Color(0xFF1F6B3E)),
   'pending': StatusStyle(Color(0x24ED3835), Color(0xFFC22E2B)),
   'accepted': StatusStyle(Color(0x2E2E9F5B), Color(0xFF1F6B3E)),
@@ -26,6 +27,6 @@ const Map<String, StatusStyle> kStatusStyle = {
 /// Pill colour for a warranty term. The term itself comes from the database.
 StatusStyle warrantyTint(int months) => switch (months) {
   12 => const StatusStyle(Color(0x2E2E9F5B), Color(0xFF1F6B3E)),
-  6 => const StatusStyle(Color(0x240071D3), AppColors.cerulean),
+  6 => const StatusStyle(Color(0x248F6415), AppColors.gold),
   _ => const StatusStyle(Color(0x29DC693C), Color(0xFFB4522C)),
 };

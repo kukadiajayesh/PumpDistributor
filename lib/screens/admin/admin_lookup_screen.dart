@@ -37,7 +37,7 @@ class _AdminLookupScreenState extends State<AdminLookupScreen> {
     return Column(
       children: [
         // Not a tab destination, so without this the screen had no exit at all.
-        NavyHeader(
+        BrandHeader(
           eyebrow: 'Admin',
           title: 'Trace a serial',
           onBack: s.back,
@@ -68,7 +68,7 @@ class _AdminLookupScreenState extends State<AdminLookupScreen> {
                         width: 64,
                         height: 52,
                         child: Material(
-                          color: AppColors.navy,
+                          color: AppColors.forest,
                           borderRadius: BorderRadius.circular(AppRadii.sm),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(AppRadii.sm),

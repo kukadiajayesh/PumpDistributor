@@ -36,7 +36,7 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
     final s = widget.state;
     return Column(
       children: [
-        const NavyHeader(eyebrow: 'Admin', title: 'All network sales'),
+        const BrandHeader(eyebrow: 'Admin', title: 'All network sales'),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: SearchField(
@@ -95,7 +95,7 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
                 style: monoStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.navy,
+                  color: AppColors.forest,
                 ),
               ),
               const SizedBox(height: 3),

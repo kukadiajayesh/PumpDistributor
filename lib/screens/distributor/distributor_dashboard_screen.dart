@@ -16,7 +16,7 @@ class DistributorDashboardScreen extends StatelessWidget {
     final topDealers = state.dealers.take(3).toList();
     return Column(
       children: [
-        NavyHeader(
+        BrandHeader(
           eyebrow: 'Distributor · ${state.orgId}',
           title: state.myOrg?.name ?? state.user?.orgName ?? 'Distributor',
           trailing: Row(
@@ -88,8 +88,8 @@ class DistributorDashboardScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 PrimaryPillButton(
                   label: 'Confirm deliveries',
-                  background: Colors.white,
-                  foreground: AppColors.navy,
+                  background: AppColors.goldFill,
+                  foreground: AppColors.forest,
                   height: 44,
                   fontSize: 11,
                   onPressed: () => state.go('dIncoming'),
@@ -181,8 +181,8 @@ class DistributorDashboardScreen extends StatelessWidget {
                     cards: [
                       QuickActionCard(
                         icon: const AppIcon(AppIcons.send, size: 18),
-                        iconColor: AppColors.cerulean,
-                        iconBg: AppColors.cerulean.withValues(alpha: 0.12),
+                        iconColor: AppColors.gold,
+                        iconBg: AppColors.gold.withValues(alpha: 0.12),
                         title: 'Send to dealer',
                         subtitle: 'Serial range from my stock',
                         onTap: () => state.go('dTransferNew'),
@@ -217,7 +217,7 @@ class DistributorDashboardScreen extends StatelessWidget {
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1,
-                            color: AppColors.cerulean,
+                            color: AppColors.gold,
                           ),
                         ),
                       ),
@@ -267,7 +267,7 @@ class DistributorDashboardScreen extends StatelessWidget {
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.navy,
+                                    color: AppColors.forest,
                                   ),
                                 ),
                               ],

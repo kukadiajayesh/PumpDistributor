@@ -37,7 +37,7 @@ class _AdminDistributorsScreenState extends State<AdminDistributorsScreen> {
     final s = widget.state;
     return Column(
       children: [
-        NavyHeader(
+        BrandHeader(
           eyebrow: 'Admin',
           title: 'Distributors',
           trailing: HeaderPillButton(
@@ -137,7 +137,7 @@ class _DistributorRow extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.cerulean,
+                          color: AppColors.gold,
                         ),
                       ),
                     ],

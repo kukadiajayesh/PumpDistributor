@@ -37,7 +37,7 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
         children: [
           Container(
             width: double.infinity,
-            color: AppColors.navy,
+            color: AppColors.forest,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,7 +96,7 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                         width: 64,
                         height: 56,
                         child: Material(
-                          color: AppColors.navy,
+                          color: AppColors.forest,
                           borderRadius: BorderRadius.circular(AppRadii.sm),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(AppRadii.sm),
@@ -206,6 +206,7 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                           child: OutlinedButton(
                             onPressed: () => s.openSale(s.trace!.sale!),
                             style: OutlinedButton.styleFrom(
+                              backgroundColor: AppColors.goldFill,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 18,
                               ),
@@ -219,7 +220,7 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                             child: Text(
                               'Sale',
                               style: actionLabelStyle(
-                                color: AppColors.navy,
+                                color: AppColors.forest,
                                 size: 11,
                               ),
                             ),

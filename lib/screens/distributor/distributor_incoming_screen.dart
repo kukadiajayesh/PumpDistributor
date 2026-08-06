@@ -14,7 +14,7 @@ class DistributorIncomingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const NavyHeader(eyebrow: 'Distributor', title: 'Incoming from Admin'),
+        const BrandHeader(eyebrow: 'Distributor', title: 'Incoming from Admin'),
         Expanded(
           child: state.incoming.isEmpty
               ? const EmptyState(
@@ -82,7 +82,7 @@ class _IncomingCard extends StatelessWidget {
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.6,
-                  color: AppColors.navy,
+                  color: AppColors.forest,
                 ),
               ),
               StatusPill(

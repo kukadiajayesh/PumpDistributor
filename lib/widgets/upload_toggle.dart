@@ -12,7 +12,7 @@ class UploadTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.iconColor = AppColors.cerulean,
+    this.iconColor = AppColors.gold,
     this.iconBg,
   });
 
@@ -164,7 +164,7 @@ class TogglePill extends StatelessWidget {
         height: 26,
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
-          color: value ? AppColors.cerulean : const Color(0xFFD8D8DC),
+          color: value ? AppColors.gold : const Color(0xFFD8D8DC),
           borderRadius: BorderRadius.circular(30),
         ),
         child: AnimatedAlign(

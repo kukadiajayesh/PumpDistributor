@@ -108,7 +108,7 @@ class _AdminDistributorNewScreenState extends State<AdminDistributorNewScreen> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.navy,
+                            color: AppColors.forest,
                           ),
                         ),
                       ],

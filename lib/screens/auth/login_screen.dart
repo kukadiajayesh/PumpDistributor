@@ -42,7 +42,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final s = widget.state;
     return Container(
-      color: AppColors.navy,
+      color: AppColors.forest,
       width: double.infinity,
       height: double.infinity,
       child: SingleChildScrollView(
@@ -55,25 +55,16 @@ class _LoginScreenState extends State<LoginScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 88,
-                height: 88,
-                margin: const EdgeInsets.only(bottom: 28),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.10),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.22),
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                alignment: Alignment.center,
-                child: const Text(
-                  'PW',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    letterSpacing: 1.2,
+              // Transparent-background wordmark, sized to the design's 216px
+              // and centred above the form.
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 30),
+                  child: Image.asset(
+                    'assets/vedarya-logo-alpha.png',
+                    width: 216,
+                    fit: BoxFit.contain,
+                    semanticLabel: 'Vedarya Submersible Pumps',
                   ),
                 ),
               ),
@@ -119,8 +110,8 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 24),
               PrimaryPillButton(
                 label: s.busy ? 'Signing in…' : 'Sign in',
-                background: Colors.white,
-                foreground: AppColors.navy,
+                background: AppColors.goldFill,
+                foreground: AppColors.forest,
                 loading: s.busy,
                 onPressed: s.busy ? null : s.doLogin,
               ),

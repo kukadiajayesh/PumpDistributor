@@ -12,7 +12,7 @@ class DealerSellDoneScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = state;
     return Container(
-      color: AppColors.navy,
+      color: AppColors.forest,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Center(
         child: SingleChildScrollView(
@@ -71,7 +71,7 @@ class DealerSellDoneScreen extends StatelessWidget {
                       style: monoStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.navy,
+                        color: AppColors.forest,
                       ),
                     ),
                     const Padding(
@@ -95,8 +95,8 @@ class DealerSellDoneScreen extends StatelessWidget {
               const SizedBox(height: 22),
               PrimaryPillButton(
                 label: 'Record another sale',
-                background: Colors.white,
-                foreground: AppColors.navy,
+                background: AppColors.goldFill,
+                foreground: AppColors.forest,
                 onPressed: s.startNewSale,
               ),
               const SizedBox(height: 12),

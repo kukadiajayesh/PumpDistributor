@@ -35,7 +35,7 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
     final s = widget.state;
     return Column(
       children: [
-        const NavyHeader(eyebrow: 'Dealer', title: 'My sales'),
+        const BrandHeader(eyebrow: 'Dealer', title: 'My sales'),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: SearchField(
@@ -78,7 +78,7 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
                                         style: monoStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
-                                          color: AppColors.navy,
+                                          color: AppColors.forest,
                                         ),
                                       ),
                                       const SizedBox(height: 3),

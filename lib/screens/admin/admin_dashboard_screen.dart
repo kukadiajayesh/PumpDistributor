@@ -19,7 +19,7 @@ class AdminDashboardScreen extends StatelessWidget {
     final topTransfers = state.transfers.take(3).toList();
     return Column(
       children: [
-        NavyHeader(
+        BrandHeader(
           eyebrow: 'Admin',
           title: 'Network overview',
           trailing: Row(
@@ -91,8 +91,8 @@ class AdminDashboardScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 PrimaryPillButton(
                   label: 'Review returns queue',
-                  background: Colors.white,
-                  foreground: AppColors.navy,
+                  background: AppColors.goldFill,
+                  foreground: AppColors.forest,
                   height: 44,
                   fontSize: 11,
                   onPressed: () => state.go('aReturns'),
@@ -138,8 +138,8 @@ class AdminDashboardScreen extends StatelessWidget {
                     cards: [
                       QuickActionCard(
                         icon: const AppIcon(AppIcons.send, size: 18),
-                        iconColor: AppColors.cerulean,
-                        iconBg: AppColors.cerulean.withValues(alpha: 0.12),
+                        iconColor: AppColors.gold,
+                        iconBg: AppColors.gold.withValues(alpha: 0.12),
                         title: 'New transfer',
                         subtitle: 'Serial range to distributor',
                         onTap: () => state.go('aTransferNew'),
@@ -154,8 +154,8 @@ class AdminDashboardScreen extends StatelessWidget {
                       ),
                       QuickActionCard(
                         icon: const AppIcon(AppIcons.search, size: 18),
-                        iconColor: AppColors.cerulean,
-                        iconBg: const Color(0x3D64C3EA),
+                        iconColor: AppColors.gold,
+                        iconBg: const Color(0x57F1B353),
                         title: 'Trace a serial',
                         subtitle: 'Full chain of custody',
                         onTap: () => state.go('aLookup'),
@@ -191,7 +191,7 @@ class AdminDashboardScreen extends StatelessWidget {
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1,
-                            color: AppColors.cerulean,
+                            color: AppColors.gold,
                           ),
                         ),
                       ),
@@ -261,7 +261,7 @@ class AdminDashboardScreen extends StatelessWidget {
           style: const TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: AppColors.navy,
+            color: AppColors.forest,
           ),
         ),
       ],

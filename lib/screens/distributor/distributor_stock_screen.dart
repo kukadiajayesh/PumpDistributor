@@ -14,7 +14,7 @@ class DistributorStockScreen extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          color: AppColors.navy,
+          color: AppColors.forest,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

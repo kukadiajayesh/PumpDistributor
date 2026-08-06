@@ -23,7 +23,7 @@ class AdminDistributorDetailScreen extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          color: AppColors.navy,
+          color: AppColors.forest,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,7 +187,7 @@ class _StatBlock extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
-                color: AppColors.navy,
+                color: AppColors.forest,
               ),
             ),
             const SizedBox(height: 2),

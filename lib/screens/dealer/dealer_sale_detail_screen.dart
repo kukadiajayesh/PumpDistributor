@@ -22,7 +22,7 @@ class DealerSaleDetailScreen extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          color: AppColors.navy,
+          color: AppColors.forest,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,6 +174,7 @@ class DealerSaleDetailScreen extends StatelessWidget {
                       Expanded(
                         child: OutlinePillButton(
                           label: 'Replace unit',
+                          background: AppColors.goldFill,
                           height: 50,
                           onPressed: () => state.startReplace(sale.serial),
                         ),

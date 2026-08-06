@@ -15,7 +15,7 @@ class AdminReturnsScreen extends StatelessWidget {
     final pending = state.metrics.pendingReturns;
     return Column(
       children: [
-        const NavyHeader(eyebrow: 'Admin', title: 'Damaged returns'),
+        const BrandHeader(eyebrow: 'Admin', title: 'Damaged returns'),
         if (pending > 0)
           Container(
             width: double.infinity,
@@ -110,7 +110,7 @@ class _ReturnCard extends StatelessWidget {
                       style: monoStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.navy,
+                        color: AppColors.forest,
                       ),
                     ),
                     StatusPill(

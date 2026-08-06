@@ -21,10 +21,10 @@ class RadioOptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ringColor = selected ? AppColors.cerulean : const Color(0xFFCFCFCF);
+    final ringColor = selected ? AppColors.gold : const Color(0xFFCFCFCF);
     return Material(
       color: selected
-          ? AppColors.cerulean.withValues(alpha: 0.08)
+          ? AppColors.gold.withValues(alpha: 0.08)
           : Colors.white,
       borderRadius: BorderRadius.circular(AppRadii.sm),
       child: InkWell(
@@ -34,7 +34,7 @@ class RadioOptionTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
             border: Border.all(
-              color: selected ? AppColors.cerulean : AppColors.border,
+              color: selected ? AppColors.gold : AppColors.border,
             ),
             borderRadius: BorderRadius.circular(AppRadii.sm),
           ),
@@ -52,7 +52,7 @@ class RadioOptionTile extends StatelessWidget {
                     width: 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: selected ? AppColors.cerulean : Colors.transparent,
+                      color: selected ? AppColors.gold : Colors.transparent,
                       shape: BoxShape.circle,
                     ),
                   ),

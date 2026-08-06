@@ -17,7 +17,7 @@ class AdminTransfersScreen extends StatelessWidget {
     final list = state.transfersFiltered;
     return Column(
       children: [
-        NavyHeader(
+        BrandHeader(
           eyebrow: 'Admin',
           title: 'Stock transfers',
           trailing: HeaderPillButton(
@@ -83,7 +83,7 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: active ? AppColors.navy : Colors.white,
+      color: active ? AppColors.forest : Colors.white,
       borderRadius: BorderRadius.circular(AppRadii.pill),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -95,7 +95,7 @@ class _FilterChip extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.pill),
             border: Border.all(
-              color: active ? AppColors.navy : AppColors.border,
+              color: active ? AppColors.forest : AppColors.border,
             ),
           ),
           child: Text(
@@ -147,7 +147,7 @@ class _TransferCard extends StatelessWidget {
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.6,
-                        color: AppColors.navy,
+                        color: AppColors.forest,
                       ),
                     ),
                     StatusPill(

@@ -31,7 +31,7 @@ class StatCard extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.w700,
-                color: AppColors.navy,
+                color: AppColors.forest,
               ),
             ),
             const SizedBox(height: 2),
@@ -171,8 +171,8 @@ class InitialsBadge extends StatelessWidget {
     super.key,
     required this.text,
     this.size = 42,
-    this.background = const Color(0x1A0071D3),
-    this.foreground = AppColors.navy,
+    this.background = const Color(0x1A8F6415),
+    this.foreground = AppColors.forest,
   });
   final String text;
   final double size;
