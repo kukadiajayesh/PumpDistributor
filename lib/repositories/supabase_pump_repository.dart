@@ -404,9 +404,41 @@ class SupabasePumpRepository implements PumpRepository {
   // ============================================================== returns ===
 
   static const _returnSelect =
-      '*, dealer:organizations!returns_dealer_org_id_fkey(name, parent_id), '
-      'sale:sales!sales_serial_fkey(farmer_name, farmer_mobile, sold_on, '
-      'warranty_end, invoice_path)';
+      '*, dealer:organizations!returns_dealer_org_id_fkey(name, parent_id)';
+
+  /// The sale cannot be embedded: `returns.serial` points at `pumps`, not at
+  /// `sales`, so the two are only related transitively through the serial and
+  /// PostgREST has no foreign key to walk. One follow-up query fills it in,
+  /// keyed the same way the embed was.
+  ///
+  /// A resolved swap leaves no match here — `replace_unit` repoints the sale at
+  /// the replacement serial — which is what the detail screen already renders
+  /// as "No sale record for this serial".
+  Future<List<Map<String, dynamic>>> _withSales(
+    List<Map<String, dynamic>> rows,
+  ) async {
+    if (rows.isEmpty) return rows;
+
+    final serials = rows.map((r) => r['serial']).whereType<String>().toSet();
+    if (serials.isEmpty) return rows;
+
+    final saleRows = await _client
+        .from('sales')
+        .select(
+          'serial, farmer_name, farmer_mobile, sold_on, warranty_end, '
+          'invoice_path',
+        )
+        .inFilter('serial', serials.toList());
+
+    final bySerial = <String, Map<String, dynamic>>{
+      for (final row in (saleRows as List).cast<Map<String, dynamic>>())
+        row['serial'] as String: row,
+    };
+
+    return [
+      for (final row in rows) {...row, 'sale': bySerial[row['serial']]},
+    ];
+  }
 
   @override
   Future<List<ReturnRecord>> returnsFor({
@@ -422,10 +454,10 @@ class SupabasePumpRepository implements PumpRepository {
           .select(_returnSelect)
           .order('created_at', ascending: false)
           .limit(limit);
-      return (rows as List)
-          .cast<Map<String, dynamic>>()
-          .map(ReturnRecord.fromJson)
-          .toList();
+      final withSales = await _withSales(
+        (rows as List).cast<Map<String, dynamic>>(),
+      );
+      return withSales.map(ReturnRecord.fromJson).toList();
     } on PostgrestException catch (e) {
       throw _translate(e);
     }
@@ -439,7 +471,9 @@ class SupabasePumpRepository implements PumpRepository {
           .select(_returnSelect)
           .eq('id', id)
           .maybeSingle();
-      return row == null ? null : ReturnRecord.fromJson(row);
+      if (row == null) return null;
+      final withSales = await _withSales([row]);
+      return ReturnRecord.fromJson(withSales.single);
     } on PostgrestException catch (e) {
       throw _translate(e);
     }

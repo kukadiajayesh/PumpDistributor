@@ -99,9 +99,16 @@ Seeded sales come in two sets: fixed July dates matching the designs, and a
 handful anchored inside the *current* month so the dashboards and the reports
 chart are never empty regardless of when the seed is applied.
 
-## Caveat
+## Applied
 
-These SQL files have **not been executed** against a live Postgres — there was
-no local Postgres or Docker available in the environment they were written in.
-They are written against the documented Supabase schema conventions, but expect
-to fix a typo or two on first apply.
+These files have now been applied to a live Supabase project (Postgres 17.6)
+and verified: all 8 tables, 15 functions, RLS on every table and 17 policies,
+with sign-in, RLS scoping and every RPC exercised for all three demo roles.
+
+One thing did shake out on first apply. `auth.users` has four token columns
+with no database default — `confirmation_token`, `recovery_token`,
+`email_change` and `email_change_token_new` — and GoTrue scans them into Go
+strings, so a `NULL` fails the scan for the entire row. Seeded users could not
+sign in: `/auth/v1/token` returned `500 Database error querying schema`, while
+an unknown email still returned a clean `400`. The insert above now writes `''`
+into all eight, and the re-run branch repairs rows written before that.
