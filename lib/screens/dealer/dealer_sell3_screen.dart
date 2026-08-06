@@ -20,7 +20,7 @@ class DealerSell3Screen extends StatelessWidget {
           BackTitleBar(
             title: 'Attach invoice',
             subtitle: 'STEP 3 OF 3 · REQUIRED',
-            onBack: () => s.go('lSell2'),
+            onBack: s.back,
           ),
           const StepProgressBar(fraction: 1),
           Expanded(

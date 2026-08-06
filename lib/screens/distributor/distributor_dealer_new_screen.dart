@@ -44,7 +44,7 @@ class _DistributorDealerNewScreenState
       color: Colors.white,
       child: Column(
         children: [
-          BackTitleBar(title: 'New dealer', onBack: () => s.go('dDealers')),
+          BackTitleBar(title: 'New dealer', onBack: s.back),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),

@@ -43,7 +43,7 @@ class _AdminDistributorNewScreenState extends State<AdminDistributorNewScreen> {
       color: Colors.white,
       child: Column(
         children: [
-          BackTitleBar(title: 'New distributor', onBack: () => s.go('aDist')),
+          BackTitleBar(title: 'New distributor', onBack: s.back),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),

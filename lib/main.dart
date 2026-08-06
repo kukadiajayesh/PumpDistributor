@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'router.dart';
 import 'services/backend.dart';
 import 'state/app_state.dart';
@@ -19,9 +21,13 @@ class PumpWarrantyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // restorationScopeId is what opts the app into Android's saved-instance
+    // state. Without it nothing below is ever asked to save, and a
+    // low-memory kill takes the whole session with it.
     return MaterialApp(
       title: 'Pump Warranty',
       debugShowCheckedModeBanner: false,
+      restorationScopeId: 'pumpWarranty',
       theme: buildAppTheme(),
       home: const _PhoneFrame(child: _AppRoot()),
     );
@@ -55,8 +61,34 @@ class _AppRoot extends StatefulWidget {
   State<_AppRoot> createState() => _AppRootState();
 }
 
-class _AppRootState extends State<_AppRoot> {
+class _AppRootState extends State<_AppRoot> with RestorationMixin {
   AppState? _state;
+
+  /// The whole restorable slice, as JSON. One property rather than a dozen
+  /// because it is written and read as a unit, and the payload is small.
+  final RestorableString _session = RestorableString('');
+
+  /// Set during [restoreState], consumed once [_boot] knows whether there is
+  /// a session to restore into.
+  Map<String, dynamic>? _pending;
+  bool _booted = false;
+
+  @override
+  String get restorationId => 'appRoot';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_session, 'session');
+    if (_session.value.isEmpty) return;
+    try {
+      _pending = (jsonDecode(_session.value) as Map).cast<String, dynamic>();
+    } on FormatException {
+      // A payload from an older build. Start clean rather than crash on boot.
+      _pending = null;
+      _session.value = '';
+    }
+    if (_booted) _applyPending();
+  }
 
   @override
   void initState() {
@@ -89,10 +121,32 @@ class _AppRootState extends State<_AppRoot> {
     }
 
     state.addListener(_onStateChanged);
-    setState(() => _state = state);
+    _state = state;
+    _booted = true;
+    _applyPending();
+    if (mounted) setState(() {});
+  }
+
+  /// Replays a restored payload onto the live state. Runs after [_boot] so the
+  /// session is known — a payload can only put the user back inside the app if
+  /// the auth session survived too.
+  void _applyPending() {
+    final data = _pending;
+    final state = _state;
+    if (data == null || state == null) return;
+    _pending = null;
+    state.restoreFrom(data, signedIn: state.user != null);
   }
 
   void _onStateChanged() {
+    // Keep the saved payload current. Written on every change, but it is a
+    // few hundred bytes of JSON and only leaves the process when Android
+    // actually checkpoints the Activity.
+    final state = _state;
+    if (state != null) {
+      final encoded = jsonEncode(state.toRestorationMap());
+      if (encoded != _session.value) _session.value = encoded;
+    }
     if (mounted) setState(() {});
   }
 
@@ -100,6 +154,7 @@ class _AppRootState extends State<_AppRoot> {
   void dispose() {
     _state?.removeListener(_onStateChanged);
     _state?.dispose();
+    _session.dispose();
     super.dispose();
   }
 
@@ -107,6 +162,19 @@ class _AppRootState extends State<_AppRoot> {
   Widget build(BuildContext context) {
     final state = _state;
     if (state == null) return const LoadingScreen();
-    return AppRouter(state: state);
+    // The whole app is one Navigator route, so without this every system back
+    // press — and every iOS edge swipe — popped that route and quit the app,
+    // discarding half-finished forms. Route the gesture into the app's own
+    // stack instead, and only let it through once there is nothing left to pop.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (!state.handleSystemBack()) {
+          SystemNavigator.pop();
+        }
+      },
+      child: AppRouter(state: state),
+    );
   }
 }

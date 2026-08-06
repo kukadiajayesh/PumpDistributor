@@ -30,7 +30,7 @@ class AdminReturnDetailScreen extends StatelessWidget {
                 children: [
                   CircleIconButton(
                     icon: const AppIcon(AppIcons.arrowLeft, size: 20),
-                    onTap: () => state.go('aReturns'),
+                    onTap: state.back,
                     background: Colors.white.withValues(alpha: 0.08),
                     foreground: Colors.white,
                     border: Colors.white.withValues(alpha: 0.25),
@@ -217,10 +217,6 @@ class AdminReturnDetailScreen extends StatelessWidget {
                         color: AppColors.textSecondary,
                       ),
                     ),
-                  if (state.toast.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    ToastBanner(message: state.toast),
-                  ],
                 ],
               ),
             ),

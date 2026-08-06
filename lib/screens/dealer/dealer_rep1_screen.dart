@@ -40,7 +40,7 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
           BackTitleBar(
             title: 'Instant replacement',
             subtitle: 'STEP 1 · DAMAGED UNIT',
-            onBack: () => s.go('lDash'),
+            onBack: s.back,
           ),
           Expanded(
             child: SingleChildScrollView(

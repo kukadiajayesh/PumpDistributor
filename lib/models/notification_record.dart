@@ -22,6 +22,15 @@ class NotificationRecord {
   String get whenLabel => relativeLabel(createdAt);
   bool get isUnread => readAt == null;
 
+  NotificationRecord markRead(DateTime when) => NotificationRecord(
+    id: id,
+    title: title,
+    body: body,
+    createdAt: createdAt,
+    kind: kind,
+    readAt: readAt ?? when,
+  );
+
   factory NotificationRecord.fromJson(Map<String, dynamic> json) =>
       NotificationRecord(
         id: json['id'].toString(),

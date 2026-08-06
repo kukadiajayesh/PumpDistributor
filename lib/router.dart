@@ -3,6 +3,7 @@ import 'state/app_state.dart';
 import 'theme/app_icons.dart';
 import 'theme/app_theme.dart';
 import 'widgets/bottom_nav.dart';
+import 'widgets/common.dart';
 
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/forgot_screen.dart';
@@ -105,24 +106,40 @@ class AppRouter extends StatelessWidget {
       'admin' => RoleBottomNav(
         items: _adminTabs(),
         current: screen,
-        onSelect: state.go,
+        onSelect: (s) => state.go(s, asRoot: true),
       ),
       'dist' => RoleBottomNav(
         items: _distTabs(),
         current: screen,
-        onSelect: state.go,
+        onSelect: (s) => state.go(s, asRoot: true),
       ),
       'dealer' => RoleBottomNav(
         items: _dealerTabs(),
         current: screen,
-        onSelect: state.go,
+        onSelect: (s) => state.go(s, asRoot: true),
       ),
       _ => null,
     };
 
     return Scaffold(
       backgroundColor: AppColors.pageBackground,
-      body: SafeArea(child: _buildScreen(screen)),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Positioned.fill(child: _buildScreen(screen)),
+            // Flash messages float above whatever screen is showing. They used
+            // to be rendered inline by four screens only, so half the app's
+            // confirmations and error messages were raised and never seen.
+            if (state.toast.isNotEmpty)
+              Positioned(
+                left: 20,
+                right: 20,
+                bottom: 20,
+                child: IgnorePointer(child: ToastBanner(message: state.toast)),
+              ),
+          ],
+        ),
+      ),
       bottomNavigationBar: bottomNav,
     );
   }
@@ -177,6 +194,8 @@ class AppRouter extends StatelessWidget {
         return DistributorStockScreen(state: state);
       case 'dSales':
         return DistributorSalesScreen(state: state);
+      case 'dNotif':
+        return NotificationsScreen(state: state);
 
       case 'lDash':
         return DealerDashboardScreen(state: state);

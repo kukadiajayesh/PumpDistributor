@@ -191,4 +191,12 @@ abstract class PumpRepository {
     required String orgId,
     required OrgRole role,
   });
+
+  /// Stamps `read_at` on everything currently addressed to this org/role.
+  /// Returns the refreshed list so the caller does not need a second round
+  /// trip to clear the unread badge.
+  Future<List<NotificationRecord>> markNotificationsRead({
+    required String orgId,
+    required OrgRole role,
+  });
 }

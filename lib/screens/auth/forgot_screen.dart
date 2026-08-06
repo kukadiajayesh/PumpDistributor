@@ -35,7 +35,7 @@ class _ForgotScreenState extends State<ForgotScreen> {
       color: Colors.white,
       child: Column(
         children: [
-          BackTitleBar(title: 'Reset password', onBack: () => s.go('login')),
+          BackTitleBar(title: 'Reset password', onBack: s.back),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),

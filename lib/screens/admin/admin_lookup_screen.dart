@@ -36,7 +36,12 @@ class _AdminLookupScreenState extends State<AdminLookupScreen> {
     final s = widget.state;
     return Column(
       children: [
-        const NavyHeader(eyebrow: 'Admin', title: 'Trace a serial'),
+        // Not a tab destination, so without this the screen had no exit at all.
+        NavyHeader(
+          eyebrow: 'Admin',
+          title: 'Trace a serial',
+          onBack: s.back,
+        ),
         Expanded(
           child: SingleChildScrollView(
             child: Padding(

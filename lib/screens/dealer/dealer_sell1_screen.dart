@@ -47,7 +47,7 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
           BackTitleBar(
             title: 'Record a sale',
             subtitle: 'STEP 1 OF 3 · PUMP',
-            onBack: () => s.go('lDash'),
+            onBack: s.back,
           ),
           const StepProgressBar(fraction: 0.33),
           Expanded(

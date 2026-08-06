@@ -38,7 +38,7 @@ class _DealerReturnNewScreenState extends State<DealerReturnNewScreen> {
       color: Colors.white,
       child: Column(
         children: [
-          BackTitleBar(title: 'Escalate to Admin', onBack: () => s.go('lDash')),
+          BackTitleBar(title: 'Escalate to Admin', onBack: s.back),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -114,10 +114,6 @@ class _DealerReturnNewScreenState extends State<DealerReturnNewScreen> {
                     loading: s.escalating,
                     onPressed: s.escalating ? null : s.submitEscalation,
                   ),
-                  if (s.toast.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    ToastBanner(message: s.toast),
-                  ],
                 ],
               ),
             ),

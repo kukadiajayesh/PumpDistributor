@@ -17,7 +17,12 @@ class AdminReportsScreen extends StatelessWidget {
     final exports = state.exportRows;
     return Column(
       children: [
-        const NavyHeader(eyebrow: 'Admin', title: 'Reports & export'),
+        // Not a tab destination, so without this the screen had no exit at all.
+        NavyHeader(
+          eyebrow: 'Admin',
+          title: 'Reports & export',
+          onBack: state.back,
+        ),
         Expanded(
           child: SingleChildScrollView(
             child: Padding(
@@ -181,10 +186,6 @@ class AdminReportsScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (state.toast.isNotEmpty) ...[
-                    const SizedBox(height: 18),
-                    ToastBanner(message: state.toast),
-                  ],
                 ],
               ),
             ),

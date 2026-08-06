@@ -42,7 +42,7 @@ class _DistributorTransferNewScreenState
         children: [
           BackTitleBar(
             title: 'Send stock to dealer',
-            onBack: () => s.go('dDash'),
+            onBack: s.back,
           ),
           Expanded(
             child: SingleChildScrollView(

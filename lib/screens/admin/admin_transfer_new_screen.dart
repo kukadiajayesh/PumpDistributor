@@ -40,7 +40,7 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
         children: [
           BackTitleBar(
             title: 'New stock transfer',
-            onBack: () => s.go('aTransfers'),
+            onBack: s.back,
           ),
           Expanded(
             child: SingleChildScrollView(

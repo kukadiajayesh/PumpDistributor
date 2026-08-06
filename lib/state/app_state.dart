@@ -81,21 +81,72 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void go(String next) {
-    history.add(screen);
-    if (history.length > 12) history.removeAt(0);
+  /// The screen each role's shell opens on. Used as the back-stack floor, so a
+  /// dealer with nothing to pop lands on the dealer home rather than — as it
+  /// did — the Admin dashboard.
+  static String homeScreenFor(String role) => switch (role) {
+    'admin' => 'aDash',
+    'dist' => 'dDash',
+    _ => 'lDash',
+  };
+
+  String get homeScreen => user == null ? 'login' : homeScreenFor(role);
+
+  /// Bottom-tab destinations. Selecting one is a *root* navigation: Android
+  /// treats tabs as siblings, not as a stack, so tab hops must not pile up
+  /// entries the back button then has to walk through.
+  static const rootScreens = {
+    'login',
+    'aDash', 'aTransfers', 'aDist', 'aReturns', 'aSales',
+    'dDash', 'dIncoming', 'dStock', 'dDealers', 'dSales',
+    'lDash', 'lSales', 'lStock', 'lLookup',
+  };
+
+  /// Navigates to [next]. Pass [asRoot] for tab switches and post-sign-out
+  /// jumps, which clear the back stack instead of extending it.
+  void go(String next, {bool asRoot = false}) {
+    if (asRoot || rootScreens.contains(next)) {
+      history.clear();
+    } else {
+      history.add(screen);
+      if (history.length > 12) history.removeAt(0);
+    }
     screen = next;
     role = sectionRole(next) ?? role;
-    toast = '';
+    _expireToast();
     notifyListeners();
     // Pull fresh data for whatever was just opened. Fire-and-forget: the
     // screen renders immediately from what is already cached.
     unawaited(_refreshFor(next));
   }
 
+  /// Pops one entry. Also re-derives [role] from the screen being returned to,
+  /// so a role-neutral detour (the shared notifications screen) cannot leave
+  /// the app in the wrong shell.
   void back() {
-    screen = history.isNotEmpty ? history.removeLast() : 'aDash';
+    screen = history.isNotEmpty ? history.removeLast() : homeScreen;
+    role = sectionRole(screen) ?? role;
+    _expireToast();
     notifyListeners();
+    unawaited(_refreshFor(screen));
+  }
+
+  /// Handles a hardware/system back press. Returns false to let the OS pop the
+  /// app, which is only correct once the user is at the role's home screen.
+  ///
+  /// Wired up by the [PopScope] in `main.dart`; without it the single-route
+  /// design meant every back press quit the app outright.
+  bool handleSystemBack() {
+    if (history.isNotEmpty) {
+      back();
+      return true;
+    }
+    final home = homeScreen;
+    if (screen != home) {
+      go(home, asRoot: true);
+      return true;
+    }
+    return false;
   }
 
   // ---- auth -------------------------------------------------------------
@@ -210,9 +261,12 @@ class AppState extends ChangeNotifier {
     replacementOptions = const [];
     selectedTransfer = null;
     selectedReturn = null;
-    selectedOrg = null;
     selectedSale = null;
-    go('login');
+    selectedOrg = null;
+    // Anything still on the stack belongs to the session being ended — leaving
+    // it there let a back press re-enter the app with no user attached.
+    history.clear();
+    go('login', asRoot: true);
     await auth.signOut();
   }
 
@@ -243,7 +297,7 @@ class AppState extends ChangeNotifier {
 
   void sendReset() {
     final v = fpEmail.trim();
-    if (v.isEmpty || !v.contains('@')) {
+    if (!isValidEmail(v)) {
       fpErr = 'Enter the email address registered to your account.';
       notifyListeners();
       return;
@@ -302,13 +356,31 @@ class AppState extends ChangeNotifier {
         .toList();
   }
 
+  /// A flash survives exactly one navigation, then the next one clears it.
+  ///
+  /// Every success message is raised immediately before a `go()` to the list
+  /// the record landed in ("distributor added" → the directory). Clearing the
+  /// toast on *every* navigation, as this used to, destroyed those messages
+  /// before a single frame could show them.
+  bool _toastSurvivesNav = false;
+
+  void _expireToast() {
+    if (_toastSurvivesNav) {
+      _toastSurvivesNav = false;
+      return;
+    }
+    toast = '';
+  }
+
   void flash(String msg) {
     toast = msg;
+    _toastSurvivesNav = true;
     notifyListeners();
     _toastTimer?.cancel();
     _toastTimer = Timer(const Duration(milliseconds: 2600), () {
       toast = '';
-      notifyListeners();
+      _toastSurvivesNav = false;
+      _notify();
     });
   }
 
@@ -335,7 +407,28 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  static final _mobileRe = RegExp(r'^[0-9 ]{10,12}$');
+  /// Exactly ten digits, however the user chose to space them. The old pattern
+  /// (`^[0-9 ]{10,12}$`) counted spaces towards the length, so it accepted both
+  /// a 12-digit number and an 8-digit one padded out with spaces — while every
+  /// error message promised "10-digit".
+  static final _mobileDigitsRe = RegExp(r'^[0-9]{10}$');
+  static final _spaceRe = RegExp(r'\s+');
+
+  static bool isValidMobile(String v) =>
+      _mobileDigitsRe.hasMatch(v.replaceAll(_spaceRe, ''));
+
+  /// Rejects the obvious non-addresses. Deliberately permissive beyond that —
+  /// the authoritative check is the delivery attempt, not a regex.
+  static final _emailRe = RegExp(r'^[^@\s]+@[^@\s.]+\.[^@\s]+$');
+
+  static bool isValidEmail(String v) => _emailRe.hasMatch(v.trim());
+
+  /// An 8-digit serial. Length alone was checked before, so a pasted serial
+  /// containing a letter reached `int.parse` and threw an uncaught
+  /// FormatException that took the app down.
+  static final _serialRe = RegExp(r'^[0-9]{8}$');
+
+  static bool isValidSerial(String v) => _serialRe.hasMatch(v.trim());
 
   bool savingOrg = false;
 
@@ -345,7 +438,7 @@ class AppState extends ChangeNotifier {
       _notify();
       return;
     }
-    if (!_mobileRe.hasMatch(ndMobile)) {
+    if (!isValidMobile(ndMobile)) {
       ndErr =
           'Enter a valid 10-digit mobile number — it becomes their login contact.';
       _notify();
@@ -383,7 +476,7 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  bool get ndMobileError => ndErr.isNotEmpty && !_mobileRe.hasMatch(ndMobile);
+  bool get ndMobileError => ndErr.isNotEmpty && !isValidMobile(ndMobile);
 
   // ---- admin: new transfer -------------------------------------------------
   String tTo = 'DST-014', tStart = '', tEnd = '', tErr = '';
@@ -424,7 +517,7 @@ class AppState extends ChangeNotifier {
   bool creatingTransfer = false;
 
   Future<void> createTransfer() async {
-    if (tStart.length != 8 || tEnd.length != 8) {
+    if (!isValidSerial(tStart) || !isValidSerial(tEnd)) {
       tErr = 'Serials are 8 digits, e.g. 06260001.';
       _notify();
       return;
@@ -610,7 +703,7 @@ class AppState extends ChangeNotifier {
       _notify();
       return;
     }
-    if (!_mobileRe.hasMatch(ddMobile)) {
+    if (!isValidMobile(ddMobile)) {
       ddErr = 'Enter a valid 10-digit mobile number.';
       _notify();
       return;
@@ -669,7 +762,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> createDealerTransfer() async {
-    if (dtStart.length != 8 || dtEnd.length != 8) {
+    if (!isValidSerial(dtStart) || !isValidSerial(dtEnd)) {
       dtErr = 'Serials are 8 digits, e.g. 06260001.';
       _notify();
       return;
@@ -838,7 +931,7 @@ class AppState extends ChangeNotifier {
   /// Mirrors `sNameBorder` / `sMobileBorder`: each field turns red only when a
   /// submit failed *and* that specific field is the invalid one.
   bool get sNameError => sErr.isNotEmpty && sName.trim().isEmpty;
-  bool get sMobileError => sErr.isNotEmpty && !_mobileRe.hasMatch(sMobile);
+  bool get sMobileError => sErr.isNotEmpty && !isValidMobile(sMobile);
 
   void toSell2() {
     // The button is only enabled once the backend has confirmed the serial is
@@ -856,7 +949,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (!_mobileRe.hasMatch(sMobile)) {
+    if (!isValidMobile(sMobile)) {
       sErr = 'Enter the farmer’s 10-digit mobile number.';
       notifyListeners();
       return;
@@ -1200,6 +1293,13 @@ class AppState extends ChangeNotifier {
   List<OrgSummary> distributors = const [];
   List<OrgSummary> dealers = const [];
   List<NotificationRecord> notifications = const [];
+
+  /// Drives the bell badge. It used to be hardcoded `true` on two dashboards
+  /// and absent on the third, so it carried no information at all.
+  int get unreadNotifications =>
+      notifications.where((n) => n.isUnread).length;
+
+  bool get hasUnreadNotifications => unreadNotifications > 0;
   List<HeldUnit> damagedHeld = const [];
   List<HeldUnit> replacementOptions = const [];
   List<MonthlySales> salesChart = const [];
@@ -1302,6 +1402,16 @@ class AppState extends ChangeNotifier {
   /// Detail screens are reachable directly (deep link, tab restore) without a
   /// list row having been tapped, so seed sensible defaults.
   void _applyDefaultSelections() {
+    // A restored session names the exact rows the user was looking at. Those
+    // are resolved first, and a row that no longer exists is reported rather
+    // than quietly replaced by the defaults below — showing someone a
+    // different transfer under the heading they left open is worse than
+    // showing them nothing.
+    if (_pendingSelection != null) {
+      _resolveRestoredSelection();
+      return;
+    }
+
     selectedTransfer ??= transfers.isNotEmpty
         ? transfers.first
         : (incoming.isNotEmpty ? incoming.first : null);
@@ -1311,6 +1421,10 @@ class AppState extends ChangeNotifier {
         ? networkSales.first
         : (mySales.isNotEmpty ? mySales.first : null);
 
+    _applyDefaultPickers();
+  }
+
+  void _applyDefaultPickers() {
     if (eSerial.isEmpty && damagedHeld.isNotEmpty) {
       eSerial = damagedHeld.first.serial;
     }
@@ -1388,13 +1502,207 @@ class AppState extends ChangeNotifier {
             role: scopedRole,
           );
         });
-      case 'aNotif' || 'lNotif':
+      case 'aNotif' || 'dNotif' || 'lNotif':
         await run(() async {
           notifications = await repository.notificationsFor(
             orgId: scopedOrg,
             role: scopedRole,
           );
+          _notify();
+          // Opening the list is what marks it read — that is the only signal
+          // this app has, since there is no per-row tap target.
+          if (notifications.any((n) => n.isUnread)) {
+            notifications = await repository.markNotificationsRead(
+              orgId: scopedOrg,
+              role: scopedRole,
+            );
+          }
         });
+    }
+  }
+
+  // ---- restoration --------------------------------------------------------
+  // Android kills backgrounded processes freely; before this the app came back
+  // on the login screen with every half-typed form gone. What is persisted is
+  // only what the user did — where they were, what they picked, what they
+  // typed. Loaded data is not persisted; [bootstrap] re-fetches it, which also
+  // keeps the saved-state Bundle far below Android's ~500 KB transaction limit.
+
+  /// Selection ids read back from a restored payload, held until [bootstrap]
+  /// has data to resolve them against.
+  Map<String, String?>? _pendingSelection;
+
+  /// Snapshot of the user-authored state. Paired with [restoreFrom].
+  Map<String, dynamic> toRestorationMap() => {
+    'screen': screen,
+    'history': history,
+    'role': role,
+    'sel': {
+      'transfer': selectedTransfer?.id,
+      'return': selectedReturn?.id,
+      'org': selectedOrg?.org.id,
+      'sale': selectedSale?.id,
+    },
+    // Sell flow — the one that spans three screens and hurts most to lose.
+    'sell': {
+      'serial': sSerial,
+      'name': sName,
+      'mobile': sMobile,
+      'warranty': sWarranty,
+      'invoice': sInvoice,
+      'invoiceMeta': sInvoiceMeta,
+    },
+    'newDist': {'name': ndName, 'mobile': ndMobile, 'place': ndPlace, 'gst': ndGst},
+    'newDealer': {'name': ddName, 'mobile': ddMobile, 'place': ddPlace, 'gst': ddGst},
+    'transferNew': {'to': tTo, 'start': tStart, 'end': tEnd},
+    'dealerTransfer': {'to': dtTo, 'start': dtStart, 'end': dtEnd},
+    'escalate': {
+      'serial': eSerial,
+      'reason': eReason,
+      'evidence': eEvidence,
+      'evidencePath': eEvidencePath,
+    },
+    'replace': {'serial': rSerial, 'reason': rReason, 'new': rNew},
+    'lookup': lookup,
+  };
+
+  /// Reapplies a snapshot from [toRestorationMap].
+  ///
+  /// [signedIn] gates the screen: a restored payload must never put an
+  /// unauthenticated app back on an in-app screen, so without a session the
+  /// user lands on sign-in however deep they were.
+  void restoreFrom(Map<String, dynamic> data, {required bool signedIn}) {
+    Map<String, dynamic> sub(String key) =>
+        (data[key] as Map?)?.cast<String, dynamic>() ?? const {};
+    String str(Map<String, dynamic> m, String k) => m[k] as String? ?? '';
+
+    role = data['role'] as String? ?? role;
+
+    final sell = sub('sell');
+    sSerial = str(sell, 'serial');
+    sName = str(sell, 'name');
+    sMobile = str(sell, 'mobile');
+    sWarranty = sell['warranty'] as int? ?? 12;
+    sInvoice = str(sell, 'invoice');
+    sInvoiceMeta = str(sell, 'invoiceMeta');
+
+    final nd = sub('newDist');
+    ndName = str(nd, 'name');
+    ndMobile = str(nd, 'mobile');
+    ndPlace = str(nd, 'place');
+    ndGst = str(nd, 'gst');
+
+    final dd = sub('newDealer');
+    ddName = str(dd, 'name');
+    ddMobile = str(dd, 'mobile');
+    ddPlace = str(dd, 'place');
+    ddGst = str(dd, 'gst');
+
+    final tn = sub('transferNew');
+    tTo = str(tn, 'to');
+    tStart = str(tn, 'start');
+    tEnd = str(tn, 'end');
+
+    final dt = sub('dealerTransfer');
+    dtTo = str(dt, 'to');
+    dtStart = str(dt, 'start');
+    dtEnd = str(dt, 'end');
+
+    final esc = sub('escalate');
+    eSerial = str(esc, 'serial');
+    eReason = str(esc, 'reason');
+    eEvidence = esc['evidence'] as bool? ?? false;
+    eEvidencePath = str(esc, 'evidencePath');
+
+    final rep = sub('replace');
+    rSerial = str(rep, 'serial');
+    rReason = str(rep, 'reason');
+    rNew = str(rep, 'new');
+
+    lookup = data['lookup'] as String? ?? '';
+
+    final restoredScreen = data['screen'] as String? ?? homeScreen;
+    if (signedIn) {
+      screen = restoredScreen;
+      history
+        ..clear()
+        ..addAll((data['history'] as List?)?.cast<String>() ?? const []);
+      _pendingSelection = ((data['sel'] as Map?)?.cast<String, dynamic>() ?? {})
+          .map((k, v) => MapEntry(k, v as String?));
+    } else {
+      screen = 'login';
+      history.clear();
+    }
+
+    // The backend-confirmed checks behind the "Continue" buttons are derived,
+    // not stored, so re-run them or the restored serial would look invalid.
+    if (isValidSerial(sSerial)) unawaited(_runSerialCheck(sSerial));
+    if (isValidSerial(rSerial)) unawaited(_checkReplaceSerial(rSerial));
+
+    if (signedIn) {
+      // The constructor's bootstrap ran before the session was known, so it
+      // loaded the fallback org's data. Reload under the restored identity —
+      // which is also what gives [_resolveRestoredSelection] its rows,
+      // whether or not that first load has already landed.
+      unawaited(bootstrap());
+    }
+
+    _notify();
+  }
+
+  /// Matches restored ids against the freshly loaded lists.
+  void _resolveRestoredSelection() {
+    final want = _pendingSelection ?? const {};
+    _pendingSelection = null;
+
+    T? byId<T>(String? id, List<T> source, String Function(T) idOf) {
+      if (id == null || id.isEmpty) return null;
+      for (final item in source) {
+        if (idOf(item) == id) return item;
+      }
+      return null;
+    }
+
+    selectedTransfer = byId(
+      want['transfer'],
+      [...transfers, ...incoming],
+      (t) => t.id,
+    );
+    selectedReturn = byId(want['return'], returns, (r) => r.id);
+    selectedOrg = byId(
+      want['org'],
+      [...distributors, ...dealers],
+      (o) => o.org.id,
+    );
+    selectedSale = byId(
+      want['sale'],
+      [...networkSales, ...mySales],
+      (s) => s.id,
+    );
+
+    _applyDefaultPickers();
+
+    // The row the user had open is gone (resolved, deleted, or no longer
+    // visible to them). Send them back to the list rather than render a
+    // different record in its place.
+    const detailFor = {
+      'aTransferDetail': ('transfer', 'aTransfers'),
+      'aReturnDetail': ('return', 'aReturns'),
+      'aDistDetail': ('org', 'aDist'),
+      'lSaleDetail': ('sale', 'lSales'),
+    };
+    final open = detailFor[screen];
+    if (open == null) return;
+
+    final stillThere = switch (open.$1) {
+      'transfer' => selectedTransfer != null,
+      'return' => selectedReturn != null,
+      'org' => selectedOrg != null,
+      _ => selectedSale != null,
+    };
+    if (!stillThere) {
+      flash('That record is no longer available.');
+      go(open.$2, asRoot: true);
     }
   }
 

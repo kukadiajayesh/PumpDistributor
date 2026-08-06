@@ -36,7 +36,7 @@ class _Row {
 
 class _Notification {
   _Notification(this.record, {this.orgId, this.audience});
-  final NotificationRecord record;
+  NotificationRecord record;
   final String? orgId;
   final OrgRole? audience;
 }
@@ -1048,13 +1048,27 @@ class InMemoryPumpRepository implements PumpRepository {
     required String orgId,
     required OrgRole role,
   }) async {
-    final list = _notifications
-        .where((n) => n.orgId == orgId || (n.audience != null && n.audience == role))
-        .map((n) => n.record)
-        .toList()
+    final list = _addressedTo(orgId, role).map((n) => n.record).toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return list;
   }
+
+  @override
+  Future<List<NotificationRecord>> markNotificationsRead({
+    required String orgId,
+    required OrgRole role,
+  }) async {
+    final now = DateTime.now();
+    for (final n in _addressedTo(orgId, role)) {
+      if (n.record.isUnread) n.record = n.record.markRead(now);
+    }
+    return notificationsFor(orgId: orgId, role: role);
+  }
+
+  Iterable<_Notification> _addressedTo(String orgId, OrgRole role) =>
+      _notifications.where(
+        (n) => n.orgId == orgId || (n.audience != null && n.audience == role),
+      );
 
   Pump _toPump(_Row row) => Pump(
     serial: row.serial,

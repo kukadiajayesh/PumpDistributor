@@ -659,9 +659,13 @@ class SupabasePumpRepository implements PumpRepository {
     required OrgRole role,
   }) async {
     try {
+      // RLS already scopes this table, but the query said nothing about who it
+      // was for — so an admin (who can see every org) got the whole table back
+      // instead of their own notifications. Mirror the policy explicitly.
       final rows = await _client
           .from('notifications')
           .select()
+          .or('org_id.eq.$orgId,audience.eq.${role.wire}')
           .order('created_at', ascending: false)
           .limit(50);
       return (rows as List)
@@ -671,6 +675,23 @@ class SupabasePumpRepository implements PumpRepository {
     } on PostgrestException catch (e) {
       throw _translate(e);
     }
+  }
+
+  @override
+  Future<List<NotificationRecord>> markNotificationsRead({
+    required String orgId,
+    required OrgRole role,
+  }) async {
+    try {
+      await _client
+          .from('notifications')
+          .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+          .or('org_id.eq.$orgId,audience.eq.${role.wire}')
+          .isFilter('read_at', null);
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+    return notificationsFor(orgId: orgId, role: role);
   }
 
   /// Postgres functions that `returns <table>` come back as a bare object,

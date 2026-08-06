@@ -35,10 +35,6 @@ class DistributorIncomingScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 12),
                         ],
-                        if (state.toast.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          ToastBanner(message: state.toast),
-                        ],
                       ],
                     ),
                   ),

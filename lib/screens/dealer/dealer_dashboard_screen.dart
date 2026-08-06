@@ -30,6 +30,7 @@ class DealerDashboardScreen extends StatelessWidget {
                 foreground: Colors.white,
                 border: Colors.white.withValues(alpha: 0.25),
                 size: 40,
+                badge: state.hasUnreadNotifications,
               ),
               const SizedBox(width: 10),
               HeaderAvatarButton(

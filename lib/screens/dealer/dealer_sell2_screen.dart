@@ -40,7 +40,7 @@ class _DealerSell2ScreenState extends State<DealerSell2Screen> {
           BackTitleBar(
             title: 'Farmer & warranty',
             subtitle: 'STEP 2 OF 3 · ${s.sSerialShown}',
-            onBack: () => s.go('lSell1'),
+            onBack: s.back,
           ),
           const StepProgressBar(fraction: 0.66),
           Expanded(

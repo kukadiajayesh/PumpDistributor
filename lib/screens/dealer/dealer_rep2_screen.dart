@@ -20,7 +20,7 @@ class DealerRep2Screen extends StatelessWidget {
           BackTitleBar(
             title: 'Pick replacement',
             subtitle: 'STEP 2 · FROM YOUR OWN STOCK',
-            onBack: () => s.go('lRep1'),
+            onBack: s.back,
           ),
           Expanded(
             child: SingleChildScrollView(
