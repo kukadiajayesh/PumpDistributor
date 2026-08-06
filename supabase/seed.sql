@@ -56,16 +56,27 @@ begin
     if v_uid is null then
       v_uid := gen_random_uuid();
 
+      -- The token columns must be '' and never NULL. GoTrue scans them into
+      -- Go strings, and a NULL there fails the scan for the *whole row*, which
+      -- surfaces at /auth/v1/token as a 500 "Database error querying schema"
+      -- for this user while unknown emails still return a clean 400. Postgres
+      -- leaves them NULL by default, so they are set explicitly.
       insert into auth.users (
         instance_id, id, aud, role, email, encrypted_password,
         email_confirmed_at, created_at, updated_at,
-        raw_app_meta_data, raw_user_meta_data
+        raw_app_meta_data, raw_user_meta_data,
+        confirmation_token, recovery_token,
+        email_change, email_change_token_new, email_change_token_current,
+        phone_change, phone_change_token, reauthentication_token
       ) values (
         '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
         v_row[1], crypt('pump1234', gen_salt('bf')),
         now(), now(), now(),
         '{"provider":"email","providers":["email"]}'::jsonb,
-        jsonb_build_object('full_name', v_row[4])
+        jsonb_build_object('full_name', v_row[4]),
+        '', '',
+        '', '', '',
+        '', '', ''
       );
 
       insert into auth.identities (
@@ -76,10 +87,20 @@ begin
         'email', now(), now(), now()
       );
     else
-      -- Keep the demo password in sync if the account already existed.
+      -- Keep the demo password in sync if the account already existed, and
+      -- repair the token columns on rows written by an earlier seed that left
+      -- them NULL (see the note on the insert above).
       update auth.users
          set encrypted_password = crypt('pump1234', gen_salt('bf')),
-             email_confirmed_at = coalesce(email_confirmed_at, now())
+             email_confirmed_at = coalesce(email_confirmed_at, now()),
+             confirmation_token         = coalesce(confirmation_token, ''),
+             recovery_token             = coalesce(recovery_token, ''),
+             email_change               = coalesce(email_change, ''),
+             email_change_token_new     = coalesce(email_change_token_new, ''),
+             email_change_token_current = coalesce(email_change_token_current, ''),
+             phone_change               = coalesce(phone_change, ''),
+             phone_change_token         = coalesce(phone_change_token, ''),
+             reauthentication_token     = coalesce(reauthentication_token, '')
        where id = v_uid;
     end if;
 
