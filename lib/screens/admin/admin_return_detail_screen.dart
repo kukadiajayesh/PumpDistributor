@@ -10,6 +10,13 @@ class AdminReturnDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final item = state.selectedReturn;
+    if (item == null) {
+      return const EmptyState(
+        title: 'No escalation selected',
+        body: 'Pick one from the returns queue to review it.',
+      );
+    }
     return Column(
       children: [
         Container(
@@ -30,7 +37,7 @@ class AdminReturnDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 14),
                   Text(
-                    'RTN-0042',
+                    item.id,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -42,7 +49,7 @@ class AdminReturnDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                '06251884',
+                item.serial,
                 style: monoStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
@@ -51,7 +58,7 @@ class AdminReturnDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'V4 · 1.5 HP · 12 stage\nSold Mar 14, 2026 · warranty to Mar 14, 2027',
+                '${item.modelLabel ?? "—"}\n${item.saleSummary}',
                 style: TextStyle(
                   fontSize: 12,
                   color: Colors.white.withValues(alpha: 0.78),
@@ -74,9 +81,9 @@ class AdminReturnDetailScreen extends StatelessWidget {
                       children: [
                         const EyebrowLabel('Reported fault'),
                         const SizedBox(height: 7),
-                        const Text(
-                          'Motor winding burnt within warranty. Farmer reports pump stopped after 3 weeks of use.',
-                          style: TextStyle(
+                        Text(
+                          item.reason,
+                          style: const TextStyle(
                             fontSize: 14,
                             color: AppColors.textPrimary,
                             height: 1.5,
@@ -86,13 +93,15 @@ class AdminReturnDetailScreen extends StatelessWidget {
                           padding: EdgeInsets.symmetric(vertical: 14),
                           child: Divider(height: 1),
                         ),
-                        _kv('Escalated by', 'Sai Pump Center · DLR-108'),
+                        _kv('Escalated by', item.dealerLine),
                         const SizedBox(height: 9),
-                        _kv('Under distributor', 'Krishna Agri · DST-014'),
+                        _kv('Under distributor', item.distributorLine),
                         const SizedBox(height: 9),
-                        _kv('Farmer', 'Ramesh Patil · 98604 22317'),
-                        const SizedBox(height: 9),
-                        _kv('Replaced with', '06260031', mono: true),
+                        _kv('Farmer', item.farmerLine),
+                        if (item.replacementSerial != null) ...[
+                          const SizedBox(height: 9),
+                          _kv('Replaced with', item.replacementSerial!, mono: true),
+                        ],
                       ],
                     ),
                   ),
@@ -111,7 +120,7 @@ class AdminReturnDetailScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(AppRadii.sm),
                           ),
                           child: Text(
-                            'invoice-06251884.pdf',
+                            item.invoicePath ?? 'no invoice on file',
                             style: monoStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w400,
@@ -122,7 +131,7 @@ class AdminReturnDetailScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (state.returnResolved) ...[
+                  if (item.isAccepted) ...[
                     const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -150,10 +159,11 @@ class AdminReturnDetailScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              'Accepted. Credit note issued to Krishna Agri Distributors.',
-                              style: TextStyle(
+                              'Accepted. Credit note issued to '
+                              '${item.distributorName ?? item.dealerName ?? "the dealer"}.',
+                              style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.greenDark,
                                 fontWeight: FontWeight.w600,
@@ -166,27 +176,51 @@ class AdminReturnDetailScreen extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinePillButton(
-                          label: 'Reject',
-                          foreground: AppColors.red,
-                          height: 50,
-                          onPressed: state.rejectReturn,
+                  // Once Admin has decided, the actions are replaced by the
+                  // outcome rather than offering a second decision.
+                  if (item.isPending)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinePillButton(
+                            label: 'Reject',
+                            foreground: AppColors.red,
+                            height: 50,
+                            onPressed: () {
+                              if (!state.resolvingReturn) state.rejectReturn();
+                            },
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 2,
-                        child: PrimaryPillButton(
-                          label: 'Accept return',
-                          height: 50,
-                          onPressed: state.acceptReturn,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 2,
+                          child: PrimaryPillButton(
+                            label: state.resolvingReturn
+                                ? 'Saving…'
+                                : 'Accept return',
+                            height: 50,
+                            loading: state.resolvingReturn,
+                            onPressed: state.resolvingReturn
+                                ? null
+                                : state.acceptReturn,
+                          ),
                         ),
+                      ],
+                    )
+                  else
+                    Text(
+                      'This escalation was ${item.status.wire}'
+                      '${item.resolvedAt == null ? '' : ' · ${item.ageLabel}'}.',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
                       ),
-                    ],
-                  ),
+                    ),
+                  if (state.toast.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    ToastBanner(message: state.toast),
+                  ],
                 ],
               ),
             ),

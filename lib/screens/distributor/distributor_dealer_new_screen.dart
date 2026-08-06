@@ -81,22 +81,23 @@ class _DistributorDealerNewScreenState
                   ),
                   const SizedBox(height: 16),
                   RichText(
-                    text: const TextSpan(
-                      style: TextStyle(
+                    text: TextSpan(
+                      style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
                         height: 1.55,
                       ),
                       children: [
-                        TextSpan(text: 'This dealer is created under '),
+                        const TextSpan(text: 'This dealer is created under '),
                         TextSpan(
-                          text: 'DST-014',
-                          style: TextStyle(
+                          // The signed-in distributor becomes the parent.
+                          text: s.myOrg?.name ?? s.orgId,
+                          style: const TextStyle(
                             color: AppColors.textPrimary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        TextSpan(
+                        const TextSpan(
                           text:
                               '. They will only see stock and sales from your network.',
                         ),
@@ -117,8 +118,9 @@ class _DistributorDealerNewScreenState
                   ],
                   const SizedBox(height: 20),
                   PrimaryPillButton(
-                    label: 'Create dealer',
-                    onPressed: s.saveDealer,
+                    label: s.savingOrg ? 'Creating…' : 'Create dealer',
+                    loading: s.savingOrg,
+                    onPressed: s.savingOrg ? null : s.saveDealer,
                   ),
                 ],
               ),

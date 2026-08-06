@@ -161,13 +161,38 @@ update pumps set owner_org_id = 'DLR-096', received_on = date '2026-07-24', rece
  where serial between '06260175' and '06260186';   -- 12
 -- DLR-091 intentionally holds nothing: it backs the empty-stock state.
 
--- Historic sales sit with the dealer that sold them, as status 'sold', so they
+-- Sold units sit with the dealer that sold them, as status 'sold', so they
 -- never count towards on-hand stock but still resolve for warranty lookups.
-update pumps set owner_org_id = 'DLR-108' where serial in ('06260014', '06260011', '06259904');
-update pumps set owner_org_id = 'DLR-102' where serial in ('06260008', '06259877');
-update pumps set owner_org_id = 'DLR-096' where serial in ('06259912');
+-- Kept outside the on-hand ranges above so the 46 / 28 / 12 figures hold.
+update pumps set owner_org_id = 'DLR-108'
+ where serial in ('06260014', '06260011', '06259904',
+                  '06259905', '06259906', '06259907');
+update pumps set owner_org_id = 'DLR-102'
+ where serial in ('06260008', '06259877', '06259878', '06259879');
+update pumps set owner_org_id = 'DLR-096'
+ where serial in ('06259912', '06259913');
+
+-- Units swapped out under warranty. They stay with the dealer as 'replaced',
+-- which is exactly what the escalation screen offers as "damaged units held by
+-- you", and they do not count as stock.
+update pumps set owner_org_id = 'DLR-108', status = 'replaced',
+                 replaced_by = '06260101', replaced_on = current_date - 9
+ where serial = '06259901';
+update pumps set owner_org_id = 'DLR-108', status = 'replaced',
+                 replaced_by = '06260102', replaced_on = current_date - 7
+ where serial = '06259902';
+update pumps set owner_org_id = 'DLR-108', status = 'replaced',
+                 replaced_by = '06260103', replaced_on = current_date - 4
+ where serial = '06259903';
+update pumps set owner_org_id = 'DLR-102', status = 'replaced',
+                 replaced_by = '06260147', replaced_on = current_date - 5
+ where serial = '06259871';
+update pumps set owner_org_id = 'DLR-096', status = 'replaced',
+                 replaced_by = '06260175', replaced_on = current_date - 3
+ where serial = '06259911';
 
 -- ----------------------------------------------------------------- sales ---
+-- Fixed-date sales matching the dates the designs show.
 insert into sales (serial, dealer_org_id, farmer_name, farmer_mobile, sold_on, warranty_months, warranty_end) values
   ('06260014', 'DLR-108', 'Ramesh Patil',   '98604 22317', '2026-07-12', 12, '2027-07-12'),
   ('06260011', 'DLR-108', 'Sunita Jadhav',  '97655 10298', '2026-07-10',  6, '2027-01-10'),
@@ -176,21 +201,42 @@ insert into sales (serial, dealer_org_id, farmer_name, farmer_mobile, sold_on, w
   ('06259904', 'DLR-108', 'Mangal Kale',    '98811 30945', '2026-06-28', 12, '2027-06-28'),
   ('06259877', 'DLR-102', 'Dattatray More', '97300 55218', '2026-06-24',  6, '2026-12-24');
 
+-- Sales anchored inside the current month, so "this month" on the dashboards
+-- reads the same whether the seed is applied on the 2nd or the 28th. least()
+-- keeps them from landing in the future near the start of a month.
+with dated as (
+  select
+    least(date_trunc('month', current_date)::date + offset_days, current_date) as sold_on,
+    serial, dealer_org_id, farmer_name, farmer_mobile, months
+  from (values
+    ('06259905', 'DLR-108', 'Kavita Pawar',  '98220 11934', 0, 12),
+    ('06259906', 'DLR-108', 'Sachin Thorat', '97668 40021', 1,  6),
+    ('06259907', 'DLR-108', 'Nitin Bhosale', '90110 87345', 2, 12),
+    ('06259878', 'DLR-102', 'Prakash Sable', '99870 22415', 1, 12),
+    ('06259879', 'DLR-102', 'Asha Gaikwad',  '98330 55178', 3,  3),
+    ('06259913', 'DLR-096', 'Ganesh Wagh',   '97112 63390', 2,  6)
+  ) as t(serial, dealer_org_id, farmer_name, farmer_mobile, offset_days, months)
+)
+insert into sales (serial, dealer_org_id, farmer_name, farmer_mobile, sold_on, warranty_months, warranty_end)
+select serial, dealer_org_id, farmer_name, farmer_mobile, sold_on, months,
+       (sold_on + make_interval(months => months))::date
+  from dated;
+
 update pumps p
    set status = 'sold', updated_at = now()
   from sales s
  where p.serial = s.serial;
 
 -- --------------------------------------------------------------- returns ---
--- The escalations queue on the admin returns screen. RTN-0042 is the one the
--- dealer replace-flow starts from (serial 06251884 in the prototype); it is
--- seeded here against a real in-stock serial so the flow has something to act
--- on end to end.
+-- The escalations queue on the admin returns screen. Each one points at a unit
+-- the dealer swapped out and still holds ('replaced' above), which is the state
+-- the escalate flow actually produces. 06259903 is deliberately left
+-- un-escalated so the escalate screen has something to submit.
 insert into returns (id, serial, dealer_org_id, reason, status, created_at, resolved_at) values
-  ('RTN-0042', '06260102', 'DLR-108', 'Motor winding burnt',        'pending',  now() - interval '6 days', null),
-  ('RTN-0041', '06260148', 'DLR-102', 'Impeller cracked on install','pending',  now() - interval '4 days', null),
-  ('RTN-0040', '06260103', 'DLR-108', 'Cable joint leaking',        'pending',  now() - interval '3 days', null),
-  ('RTN-0039', '06260176', 'DLR-096', 'No suction after 2 weeks',   'accepted', now() - interval '2 days', now() - interval '1 day');
+  ('RTN-0042', '06259901', 'DLR-108', 'Motor winding burnt',        'pending',  now() - interval '6 days', null),
+  ('RTN-0041', '06259871', 'DLR-102', 'Impeller cracked on install','pending',  now() - interval '4 days', null),
+  ('RTN-0040', '06259902', 'DLR-108', 'Cable joint leaking',        'pending',  now() - interval '3 days', null),
+  ('RTN-0039', '06259911', 'DLR-096', 'No suction after 2 weeks',   'accepted', now() - interval '2 days', now() - interval '1 day');
 
 -- --------------------------------------------------------- notifications ---
 insert into notifications (org_id, audience, title, body, kind, created_at) values
@@ -210,10 +256,10 @@ commit;
 -- ----------------------------------------------------------------- checks ---
 -- Expected distribution of the 1,090 seeded serials:
 --   ADM-001  in_stock 450   (not yet delivered, incl. created/shipped ranges)
---   DST-014  in_stock 548   (delivered ranges less the dealer allocations)
---   DLR-108  in_stock  46   sold 3   (06260014, 06260011, 06259904)
---   DLR-102  in_stock  28   sold 2   (06260008, 06259877)
---   DLR-096  in_stock  12   sold 1   (06259912)
+--   DST-014  in_stock 537   (delivered ranges less the dealer allocations)
+--   DLR-108  in_stock  46   sold 6   replaced 3
+--   DLR-102  in_stock  28   sold 4   replaced 1
+--   DLR-096  in_stock  12   sold 2   replaced 1
 --   DLR-091  in_stock   0            (backs the empty-stock screen)
 select owner_org_id, status, count(*)
   from pumps

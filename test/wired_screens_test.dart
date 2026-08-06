@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pump_warranty_app/router.dart';
+import 'package:pump_warranty_app/services/auth_service.dart';
 import 'package:pump_warranty_app/state/app_state.dart';
 import 'package:pump_warranty_app/theme/app_theme.dart';
 
@@ -54,6 +55,32 @@ void main() {
 
     await tester.pumpWidget(_Host(state: state));
     // Let the stock load resolve and the tree rebuild.
+    await tester.pump(const Duration(milliseconds: 50));
+    return state;
+  }
+
+  /// Signs in first, so the loaded data is scoped to that role, then opens
+  /// [screen]. Admin and distributor screens need this — a bare `AppState()`
+  /// bootstraps as the demo dealer.
+  Future<AppState> pumpAs(
+    WidgetTester tester,
+    String email,
+    String screen,
+  ) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState();
+    addTearDown(state.dispose);
+
+    state.setEmail(email);
+    state.setPw(InMemoryAuthService.demoPassword);
+    await state.doLogin();
+    await state.bootstrap();
+    state.screen = screen;
+
+    await tester.pumpWidget(_Host(state: state));
     await tester.pump(const Duration(milliseconds: 50));
     return state;
   }
@@ -137,6 +164,149 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.textContaining('not in your stock'), findsOneWidget);
+    });
+  });
+
+  group('admin screens', () {
+    const admin = 'admin@pumpco.in';
+
+    testWidgets('dashboard shows real counts, not the design placeholders', (
+      tester,
+    ) async {
+      final state = await pumpAs(tester, admin, 'aDash');
+
+      expect(state.metrics.pendingReturns, 3);
+      expect(find.text('3'), findsWidgets);
+      // The prototype's hard-coded figures must be gone.
+      expect(find.text('1,248'), findsNothing);
+      expect(find.text('3,410'), findsNothing);
+      expect(find.textContaining('across 4 distributors'), findsOneWidget);
+    });
+
+    testWidgets('transfers list shows seeded transfers and filters', (
+      tester,
+    ) async {
+      final state = await pumpAs(tester, admin, 'aTransfers');
+
+      expect(find.text('TRF-2261'), findsOneWidget);
+      expect(find.text('06260001 – 06260100'), findsOneWidget);
+
+      state.setTFilter('created');
+      await tester.pump();
+
+      expect(find.text('TRF-2261'), findsNothing, reason: 'that one is delivered');
+      expect(find.text('TRF-2259'), findsOneWidget);
+    });
+
+    testWidgets('returns queue lists escalations with their age', (
+      tester,
+    ) async {
+      await pumpAs(tester, admin, 'aReturns');
+
+      expect(find.text('06259901'), findsOneWidget);
+      expect(find.text('Motor winding burnt'), findsOneWidget);
+      expect(find.textContaining('Sai Pump Center · 6 days ago'), findsOneWidget);
+    });
+
+    testWidgets('accepting an escalation updates the detail screen', (
+      tester,
+    ) async {
+      final state = await pumpAs(tester, admin, 'aReturns');
+
+      state.openReturn(state.returns.firstWhere((r) => r.id == 'RTN-0042'));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Accept return'), findsOneWidget);
+
+      await state.acceptReturn();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Accept return'), findsNothing);
+      expect(find.textContaining('Credit note issued'), findsOneWidget);
+      expect(state.selectedReturn!.isAccepted, isTrue);
+
+      // Let the confirmation toast expire so teardown sees no pending timer.
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('distributor directory shows counts and searches', (
+      tester,
+    ) async {
+      final state = await pumpAs(tester, admin, 'aDist');
+
+      expect(find.text('Krishna Agri Distributors'), findsOneWidget);
+      expect(find.textContaining('4 dealers'), findsOneWidget);
+
+      state.setQ('godavari');
+      await tester.pump();
+
+      expect(find.text('Krishna Agri Distributors'), findsNothing);
+      expect(find.text('Godavari Pumps & Motors'), findsOneWidget);
+    });
+
+    testWidgets('serial trace renders the real chain of custody', (
+      tester,
+    ) async {
+      final state = await pumpAs(tester, admin, 'aLookup');
+
+      state.setLookup('06260014');
+      await state.doLookup();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // The timeline and eyebrow labels render their text uppercased.
+      expect(find.text('MANUFACTURED'), findsOneWidget);
+      expect(find.text('ADMIN → DISTRIBUTOR'), findsOneWidget);
+      expect(find.text('SOLD TO FARMER'), findsOneWidget);
+      expect(find.text('WARRANTY ACTIVE'), findsOneWidget);
+      expect(find.textContaining('12 months'), findsOneWidget);
+    });
+
+    testWidgets('an unknown serial reports not found', (tester) async {
+      final state = await pumpAs(tester, admin, 'aLookup');
+
+      state.setLookup('99999999');
+      await state.doLookup();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Serial not found'), findsOneWidget);
+    });
+  });
+
+  group('distributor screens', () {
+    const distributor = 'distributor@krishnaagri.in';
+
+    testWidgets('incoming lists transfers addressed to this distributor', (
+      tester,
+    ) async {
+      await pumpAs(tester, distributor, 'dIncoming');
+
+      expect(find.text('TRF-2264'), findsOneWidget);
+      expect(find.text('Confirm delivery'), findsWidgets);
+    });
+
+    testWidgets('confirming a delivery adds the range to stock', (
+      tester,
+    ) async {
+      final state = await pumpAs(tester, distributor, 'dIncoming');
+      final before = state.stockCount;
+
+      await state.confirmDelivery('TRF-2264');
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(state.stockCount, before + 150);
+      expect(find.textContaining('150 units added to your stock'), findsWidgets);
+
+      // Let the confirmation toast expire so teardown sees no pending timer.
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('dealers list shows each dealer stock and sales', (
+      tester,
+    ) async {
+      await pumpAs(tester, distributor, 'dDealers');
+
+      expect(find.text('Sai Pump Center'), findsOneWidget);
+      expect(find.textContaining('46 in stock'), findsOneWidget);
+      expect(find.textContaining('0 in stock'), findsOneWidget);
     });
   });
 

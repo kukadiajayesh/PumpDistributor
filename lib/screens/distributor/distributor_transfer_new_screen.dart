@@ -5,7 +5,6 @@ import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/radio_option_tile.dart';
-import '../../data/mock_data.dart';
 
 class DistributorTransferNewScreen extends StatefulWidget {
   const DistributorTransferNewScreen({super.key, required this.state});
@@ -53,10 +52,10 @@ class _DistributorTransferNewScreenState
                 children: [
                   const EyebrowLabel('Dealer'),
                   const SizedBox(height: 9),
-                  for (final d in kDealers.take(3)) ...[
+                  for (final d in s.dealers.take(3)) ...[
                     RadioOptionTile(
                       title: d.name,
-                      subtitle: d.place,
+                      subtitle: '${d.place} · ${d.stockCount} in stock',
                       selected: s.dtTo == d.id,
                       onTap: () => s.setDtTo(d.id),
                     ),
@@ -65,14 +64,18 @@ class _DistributorTransferNewScreenState
                   const SizedBox(height: 10),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
-                    children: const [
-                      EyebrowLabel('Serial range'),
-                      SizedBox(width: 12),
+                    children: [
+                      const EyebrowLabel('Serial range'),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'Available 06260001 – 06260340',
+                          // Shows the block the dealer can actually draw from,
+                          // so the range hint matches real holdings.
+                          s.stockRanges.isEmpty
+                              ? 'No stock available'
+                              : 'Available ${s.stockRanges.first.rangeLabel}',
                           textAlign: TextAlign.right,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: AppColors.cerulean,
@@ -141,8 +144,9 @@ class _DistributorTransferNewScreenState
                   ],
                   const SizedBox(height: 20),
                   PrimaryPillButton(
-                    label: 'Send stock',
-                    onPressed: s.createDealerTransfer,
+                    label: s.creatingTransfer ? 'Sending…' : 'Send stock',
+                    loading: s.creatingTransfer,
+                    onPressed: s.creatingTransfer ? null : s.createDealerTransfer,
                   ),
                 ],
               ),

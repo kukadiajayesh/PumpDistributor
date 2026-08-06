@@ -7,7 +7,6 @@ import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/radio_option_tile.dart';
 import '../../widgets/upload_toggle.dart';
-import '../../data/mock_data.dart';
 
 class DealerReturnNewScreen extends StatefulWidget {
   const DealerReturnNewScreen({super.key, required this.state});
@@ -53,12 +52,29 @@ class _DealerReturnNewScreenState extends State<DealerReturnNewScreen> {
                   const SizedBox(height: 18),
                   const EyebrowLabel('Damaged units held by you'),
                   const SizedBox(height: 9),
-                  for (final d in kDamagedHeld) ...[
+                  if (s.damagedHeld.isEmpty)
+                    const Text(
+                      'You are not holding any swapped-out units. Replace a '
+                      'faulty pump first, then escalate it from here.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        height: 1.5,
+                      ),
+                    ),
+                  for (final d in s.damagedHeld) ...[
                     RadioOptionTile(
                       title: d.serial,
-                      subtitle: d.note,
+                      // An already-escalated unit stays visible but is called
+                      // out, so the dealer is not left wondering where it went.
+                      subtitle: d.escalated
+                          ? '${d.note} · already with Admin'
+                          : d.note,
                       selected: s.eSerial == d.serial,
-                      onTap: () => s.pickDamagedHeld(d.serial),
+                      onTap: () {
+                        // Already with Admin — tapping it would be a no-op.
+                        if (!d.escalated) s.pickDamagedHeld(d.serial);
+                      },
                       mono: true,
                     ),
                     const SizedBox(height: 8),
@@ -94,8 +110,9 @@ class _DealerReturnNewScreenState extends State<DealerReturnNewScreen> {
                   ],
                   const SizedBox(height: 20),
                   PrimaryPillButton(
-                    label: 'Send to Admin',
-                    onPressed: s.submitEscalation,
+                    label: s.escalating ? 'Sending…' : 'Send to Admin',
+                    loading: s.escalating,
+                    onPressed: s.escalating ? null : s.submitEscalation,
                   ),
                   if (s.toast.isNotEmpty) ...[
                     const SizedBox(height: 16),

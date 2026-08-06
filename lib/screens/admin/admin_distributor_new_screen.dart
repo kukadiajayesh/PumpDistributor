@@ -120,8 +120,9 @@ class _AdminDistributorNewScreenState extends State<AdminDistributorNewScreen> {
                   ],
                   const SizedBox(height: 20),
                   PrimaryPillButton(
-                    label: 'Create distributor',
-                    onPressed: s.saveDist,
+                    label: s.savingOrg ? 'Creating…' : 'Create distributor',
+                    loading: s.savingOrg,
+                    onPressed: s.savingOrg ? null : s.saveDist,
                   ),
                 ],
               ),

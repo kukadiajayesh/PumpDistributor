@@ -1,8 +1,15 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/metrics.dart';
+import '../models/notification_record.dart';
+import '../models/organization.dart';
 import '../models/pump.dart';
+import '../models/return_record.dart';
 import '../models/sale_record.dart';
 import '../models/stock.dart';
+import '../models/trace.dart';
+import '../models/transfer.dart';
+import '../util/dates.dart';
 import 'pump_repository.dart';
 
 /// Talks to the Postgres schema in `supabase/schema.sql`.
@@ -184,18 +191,529 @@ class SupabasePumpRepository implements PumpRepository {
     }
   }
 
+  // ============================================================ dashboard ===
+
+  @override
+  Future<DashboardMetrics> metrics({
+    required String orgId,
+    required OrgRole role,
+  }) async {
+    try {
+      // Every figure is computed in one round trip; the function derives the
+      // caller's scope from their own profile.
+      final row = await _client.rpc('dashboard_metrics');
+      final map = (row as Map?)?.cast<String, dynamic>() ?? const {};
+      if (map.isEmpty) return const DashboardMetrics.empty();
+
+      int read(String key) => (map[key] as num?)?.toInt() ?? 0;
+
+      return DashboardMetrics(
+        salesThisMonth: read('sales_this_month'),
+        salesLastMonth: read('sales_last_month'),
+        stockOnHand: read('stock_on_hand'),
+        networkStock: read('network_stock'),
+        pendingReturns: read('pending_returns'),
+        pendingReturnDealers: read('pending_return_dealers'),
+        oldestReturnDays: (map['oldest_return_days'] as num?)?.toInt(),
+        incomingCount: read('incoming_count'),
+        incomingUnits: read('incoming_units'),
+        dealerCount: read('dealer_count'),
+        distributorCount: read('distributor_count'),
+        stockRangeCount: read('stock_range_count'),
+      );
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<List<MonthlySales>> salesByMonth({
+    required String orgId,
+    required OrgRole role,
+    int months = 6,
+  }) async {
+    try {
+      final rows = await _client.rpc(
+        'sales_by_month',
+        params: {'p_months': months},
+      );
+      return (rows as List)
+          .cast<Map<String, dynamic>>()
+          .map(MonthlySales.fromJson)
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  // ======================================================== organizations ===
+
+  @override
+  Future<Organization?> organization(String orgId) async {
+    try {
+      final row = await _client
+          .from('organizations')
+          .select()
+          .eq('id', orgId)
+          .maybeSingle();
+      return row == null ? null : Organization.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<List<OrgSummary>> directory(OrgRole type) async {
+    try {
+      final rows = await _client.rpc(
+        'org_directory',
+        params: {'p_type': type.wire},
+      );
+      return (rows as List)
+          .cast<Map<String, dynamic>>()
+          .map(OrgSummary.fromJson)
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<Organization> createOrganization({
+    required OrgRole type,
+    required String name,
+    required String place,
+    required String mobile,
+    String? gst,
+  }) async {
+    try {
+      final row = await _client.rpc(
+        'create_organization',
+        params: {
+          'p_type': type.wire,
+          'p_name': name,
+          'p_place': place,
+          'p_mobile': mobile,
+          'p_gst': gst,
+        },
+      );
+      return Organization.fromJson(_single(row));
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  // ============================================================ transfers ===
+
+  static const _transferSelect =
+      '*, to_org:organizations!transfers_to_org_id_fkey(name, place), '
+      'from_org:organizations!transfers_from_org_id_fkey(name)';
+
+  @override
+  Future<List<TransferRecord>> transfersFrom(String orgId, {int limit = 50}) async {
+    try {
+      final rows = await _client
+          .from('transfers')
+          .select(_transferSelect)
+          .eq('from_org_id', orgId)
+          .order('created_at', ascending: false)
+          .limit(limit);
+      return (rows as List)
+          .cast<Map<String, dynamic>>()
+          .map(TransferRecord.fromJson)
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<List<TransferRecord>> incomingFor(String orgId, {int limit = 20}) async {
+    try {
+      final rows = await _client
+          .from('transfers')
+          .select(_transferSelect)
+          .eq('to_org_id', orgId)
+          .order('created_at', ascending: false)
+          .limit(limit);
+      return (rows as List)
+          .cast<Map<String, dynamic>>()
+          .map(TransferRecord.fromJson)
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<TransferRecord?> transfer(String transferId) async {
+    try {
+      final row = await _client
+          .from('transfers')
+          .select(_transferSelect)
+          .eq('id', transferId)
+          .maybeSingle();
+      return row == null ? null : TransferRecord.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<TransferRecord> createTransfer({
+    required String fromOrgId,
+    required String toOrgId,
+    required String serialStart,
+    required String serialEnd,
+    bool markShipped = true,
+  }) async {
+    try {
+      // fromOrgId is not sent: create_transfer() takes the sender from the
+      // caller's profile, so a client cannot ship another org's stock.
+      final row = await _client.rpc(
+        'create_transfer',
+        params: {
+          'p_to_org': toOrgId,
+          'p_serial_start': serialStart,
+          'p_serial_end': serialEnd,
+          'p_mark_shipped': markShipped,
+        },
+      );
+      return TransferRecord.fromJson(_single(row));
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<TransferRecord> confirmTransfer(
+    String transferId, {
+    required String orgId,
+  }) async {
+    try {
+      final row = await _client.rpc(
+        'confirm_transfer',
+        params: {'p_transfer_id': transferId},
+      );
+      return TransferRecord.fromJson(_single(row));
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  // ============================================================== returns ===
+
+  static const _returnSelect =
+      '*, dealer:organizations!returns_dealer_org_id_fkey(name, parent_id), '
+      'sale:sales!sales_serial_fkey(farmer_name, farmer_mobile, sold_on, '
+      'warranty_end, invoice_path)';
+
+  @override
+  Future<List<ReturnRecord>> returnsFor({
+    required String orgId,
+    required OrgRole role,
+    int limit = 50,
+  }) async {
+    try {
+      // No explicit org filter: RLS already limits the rows to what this role
+      // may see, so admin gets the whole queue and a dealer gets only its own.
+      final rows = await _client
+          .from('returns')
+          .select(_returnSelect)
+          .order('created_at', ascending: false)
+          .limit(limit);
+      return (rows as List)
+          .cast<Map<String, dynamic>>()
+          .map(ReturnRecord.fromJson)
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<ReturnRecord?> returnRecord(String id) async {
+    try {
+      final row = await _client
+          .from('returns')
+          .select(_returnSelect)
+          .eq('id', id)
+          .maybeSingle();
+      return row == null ? null : ReturnRecord.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<ReturnRecord> raiseReturn({
+    required String orgId,
+    required String serial,
+    required String reason,
+    String? evidencePath,
+  }) async {
+    try {
+      final row = await _client.rpc(
+        'raise_return',
+        params: {
+          'p_serial': serial,
+          'p_reason': reason,
+          'p_evidence_path': evidencePath,
+        },
+      );
+      return ReturnRecord.fromJson(_single(row));
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<ReturnRecord> resolveReturn(String id, {required bool accept}) async {
+    try {
+      final row = await _client.rpc(
+        'resolve_return',
+        params: {'p_id': id, 'p_accept': accept},
+      );
+      return ReturnRecord.fromJson(_single(row));
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<SaleRecord> replaceUnit({
+    required String orgId,
+    required String damagedSerial,
+    required String replacementSerial,
+  }) async {
+    try {
+      final row = await _client.rpc(
+        'replace_unit',
+        params: {
+          'p_damaged_serial': damagedSerial,
+          'p_replacement_serial': replacementSerial,
+        },
+      );
+      return SaleRecord.fromJson(_single(row));
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<List<HeldUnit>> damagedHeldBy(String orgId) async {
+    try {
+      final rows = await _client
+          .from('pumps')
+          .select('serial, replaced_by, replaced_on')
+          .eq('owner_org_id', orgId)
+          .eq('status', PumpStatus.replaced.wire)
+          .order('replaced_on', ascending: false);
+
+      final units = (rows as List).cast<Map<String, dynamic>>();
+      if (units.isEmpty) return const [];
+
+      // One follow-up query resolves the warranty each swapped unit used to
+      // carry, via the serial that took it over.
+      final replacements =
+          units.map((u) => u['replaced_by']).whereType<String>().toList();
+      final cover = <String, DateTime>{};
+      if (replacements.isNotEmpty) {
+        final saleRows = await _client
+            .from('sales')
+            .select('serial, warranty_end')
+            .inFilter('serial', replacements);
+        for (final row in (saleRows as List).cast<Map<String, dynamic>>()) {
+          cover[row['serial'] as String] =
+              DateTime.parse(row['warranty_end'] as String);
+        }
+      }
+
+      final open = await _client
+          .from('returns')
+          .select('serial')
+          .eq('dealer_org_id', orgId)
+          .eq('status', 'pending');
+      final escalated = (open as List)
+          .map((r) => (r as Map<String, dynamic>)['serial'] as String)
+          .toSet();
+
+      return units.map((u) {
+        final serial = u['serial'] as String;
+        final on = u['replaced_on'] == null
+            ? null
+            : DateTime.parse(u['replaced_on'] as String);
+        final end = cover[u['replaced_by']];
+        final swapped = on == null ? 'Swapped' : 'Swapped ${formatShortDate(on)}';
+        return HeldUnit(
+          serial: serial,
+          note: end == null ? swapped : '$swapped · warranty to ${formatLongDate(end)}',
+          escalated: escalated.contains(serial),
+        );
+      }).toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<List<HeldUnit>> replacementOptions(String orgId, {int limit = 4}) async {
+    try {
+      final rows = await _client
+          .from('pumps')
+          .select('serial, pump_models(label)')
+          .eq('owner_org_id', orgId)
+          .eq('status', PumpStatus.inStock.wire)
+          .order('serial')
+          .limit(limit);
+
+      final list = (rows as List).cast<Map<String, dynamic>>();
+      if (list.isEmpty) return const [];
+
+      String labelOf(Map<String, dynamic> row) {
+        final model = row['pump_models'];
+        return model is Map ? (model['label'] as String? ?? '—') : '—';
+      }
+
+      final baseline = labelOf(list.first);
+      return list.map((row) {
+        final label = labelOf(row);
+        return HeldUnit(
+          serial: row['serial'] as String,
+          note: '$label · ${label == baseline ? 'same model' : 'upgrade'}',
+        );
+      }).toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  // ================================================ lookup & notifications ===
+
+  @override
+  Future<SerialTrace> traceSerial(String serial) async {
+    try {
+      final pumpRow = await _client
+          .from('pumps')
+          .select('serial, owner_org_id, status, batch, received_on, pump_models(label)')
+          .eq('serial', serial)
+          .maybeSingle();
+      if (pumpRow == null) return SerialTrace.notFound(serial);
+
+      final historyRows = await _client.rpc(
+        'serial_history',
+        params: {'p_serial': serial},
+      );
+
+      final steps = (historyRows as List)
+          .cast<Map<String, dynamic>>()
+          .map(
+            (r) => TraceStep(
+              stage: r['stage'] as String,
+              who: r['who'] as String? ?? '',
+              occurredOn: r['occurred_on'] == null
+                  ? null
+                  : DateTime.parse(r['occurred_on'] as String),
+            ),
+          )
+          .toList();
+
+      return SerialTrace(
+        serial: serial,
+        exists: true,
+        pump: Pump.fromJson(pumpRow),
+        sale: await saleForSerial(serial),
+        steps: steps,
+      );
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<List<SaleRecord>> networkSales({
+    required String orgId,
+    required OrgRole role,
+    int limit = 100,
+  }) async {
+    try {
+      // RLS scopes this: admin sees every sale, a distributor sees its
+      // dealers', a dealer sees only its own.
+      final rows = await _client
+          .from('sales')
+          .select('*, organizations!sales_dealer_org_id_fkey(name)')
+          .order('sold_on', ascending: false)
+          .limit(limit);
+      return (rows as List)
+          .cast<Map<String, dynamic>>()
+          .map(SaleRecord.fromJson)
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<List<NotificationRecord>> notificationsFor({
+    required String orgId,
+    required OrgRole role,
+  }) async {
+    try {
+      final rows = await _client
+          .from('notifications')
+          .select()
+          .order('created_at', ascending: false)
+          .limit(50);
+      return (rows as List)
+          .cast<Map<String, dynamic>>()
+          .map(NotificationRecord.fromJson)
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  /// Postgres functions that `returns <table>` come back as a bare object,
+  /// but a `returns setof` shape arrives as a single-element list.
+  Map<String, dynamic> _single(dynamic value) => value is List
+      ? (value.first as Map).cast<String, dynamic>()
+      : (value as Map).cast<String, dynamic>();
+
   /// Maps the sentinel messages raised by the Postgres functions onto the
   /// failure kinds the UI switches on.
   RepositoryException _translate(PostgrestException e) {
     final raw = '${e.message} ${e.details ?? ''}';
 
+    if (raw.contains('ALREADY_ESCALATED')) {
+      return const RepositoryException(
+        RepoFailureKind.alreadyEscalated,
+        'That unit is already with Admin awaiting a decision.',
+      );
+    }
     if (raw.contains('ALREADY_SOLD') || e.code == '23505') {
       return const RepositoryException(
         RepoFailureKind.alreadySold,
         'That pump has already been sold.',
       );
     }
-    if (raw.contains('NOT_IN_STOCK') || raw.contains('NOT_YOURS')) {
+    if (raw.contains('RANGE_NOT_OWNED') || raw.contains('RANGE_INVALID')) {
+      return const RepositoryException(
+        RepoFailureKind.rangeNotOwned,
+        'That range includes serials you do not hold. '
+            'Check your stock and try a narrower range.',
+      );
+    }
+    if (raw.contains('ADMIN_ONLY') || raw.contains('NOT_ALLOWED') || e.code == '42501') {
+      return const RepositoryException(
+        RepoFailureKind.notPermitted,
+        'Your account is not allowed to do that.',
+      );
+    }
+    if (raw.contains('NOT_IN_STOCK') ||
+        raw.contains('NOT_YOURS') ||
+        raw.contains('NOT_YOUR_UNIT') ||
+        raw.contains('NOT_SOLD_BY_YOU') ||
+        raw.contains('REPLACEMENT_NOT_IN_STOCK')) {
       return const RepositoryException(
         RepoFailureKind.notInStock,
         'That serial is not in your stock.',
@@ -207,7 +725,7 @@ class SupabasePumpRepository implements PumpRepository {
         'Your session has expired. Sign in again.',
       );
     }
-    return RepositoryException(
+    return const RepositoryException(
       RepoFailureKind.unavailable,
       'Could not reach the server. Check your connection and try again.',
     );

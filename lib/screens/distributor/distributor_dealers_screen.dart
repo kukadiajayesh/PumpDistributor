@@ -4,7 +4,6 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
-import '../../data/mock_data.dart';
 
 class DistributorDealersScreen extends StatelessWidget {
   const DistributorDealersScreen({super.key, required this.state});
@@ -34,10 +33,15 @@ class DistributorDealersScreen extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: ListView(
+          child: state.dealers.isEmpty
+              ? const EmptyState(
+                  title: 'No dealers yet',
+                  body: 'Add a dealer to start sending them stock.',
+                )
+              : ListView(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
             children: [
-              for (final d in kDealers) ...[
+              for (final d in state.dealers) ...[
                 AppCard(
                   child: Row(
                     children: [
@@ -65,7 +69,7 @@ class DistributorDealersScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${d.stock} in stock · ${d.sales} sold',
+                              '${d.stockCount} in stock · ${d.soldCount} sold',
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -81,7 +85,7 @@ class DistributorDealersScreen extends StatelessWidget {
                 const SizedBox(height: 12),
               ],
             ],
-          ),
+                ),
         ),
       ],
     );

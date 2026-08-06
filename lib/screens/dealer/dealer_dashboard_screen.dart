@@ -5,7 +5,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
-import '../../data/mock_data.dart';
+import '../../theme/status_styles.dart';
 
 class DealerDashboardScreen extends StatelessWidget {
   const DealerDashboardScreen({super.key, required this.state});
@@ -13,12 +13,13 @@ class DealerDashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final topSales = kSales.take(3).toList();
+    final metrics = state.metrics;
+    final topSales = state.mySales.take(3).toList();
     return Column(
       children: [
         NavyHeader(
-          eyebrow: 'Dealer · DLR-108',
-          title: 'Sai Pump Center',
+          eyebrow: 'Dealer · ${state.orgId}',
+          title: state.myOrg?.name ?? state.user?.orgName ?? 'Dealer',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -60,9 +61,9 @@ class DealerDashboardScreen extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text(
-                      '3',
-                      style: TextStyle(
+                    Text(
+                      '${state.damagedHeld.length}',
+                      style: const TextStyle(
                         fontSize: 40,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -74,7 +75,8 @@ class DealerDashboardScreen extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 7),
                         child: Text(
-                          '2 replaced today · 1 with Admin',
+                          '${state.damagedHeld.where((u) => !u.escalated).length} '
+                          'to escalate · ${metrics.pendingReturns} with Admin',
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.white.withValues(alpha: 0.75),
@@ -134,16 +136,16 @@ class DealerDashboardScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    children: const [
+                    children: [
                       StatCard(
                         label: 'Sales this month',
-                        value: '42',
-                        delta: '▲ 6 vs June',
+                        value: '${metrics.salesThisMonth}',
+                        delta: metrics.salesDeltaLabel,
                       ),
-                      SizedBox(width: 12),
+                      const SizedBox(width: 12),
                       StatCard(
                         label: 'Stock on hand',
-                        value: '46',
+                        value: '${state.stockCount}',
                         delta: 'ready to sell',
                         deltaColor: AppColors.textSecondary,
                       ),
@@ -237,7 +239,7 @@ class DealerDashboardScreen extends StatelessWidget {
                         iconColor: AppColors.cerulean,
                         iconBg: AppColors.cerulean.withValues(alpha: 0.12),
                         title: 'My stock',
-                        subtitle: '46 serials',
+                        subtitle: '${state.stockCount} serials',
                         onTap: () => state.go('lStock'),
                       ),
                     ],
@@ -268,51 +270,62 @@ class DealerDashboardScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < topSales.length; i++)
-                          CardListRow(
-                            showDivider: i != topSales.length - 1,
-                            onTap: () => state.go('lSaleDetail'),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        topSales[i].serial,
-                                        style: monoStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.navy,
+                  if (topSales.isEmpty)
+                    const EmptyState(
+                      title: 'No sales yet',
+                      body: 'Record your first sale and it will show up here.',
+                    )
+                  else
+                    AppCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < topSales.length; i++)
+                            CardListRow(
+                              showDivider: i != topSales.length - 1,
+                              onTap: () => state.openSale(topSales[i]),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          topSales[i].serial,
+                                          style: monoStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.navy,
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        '${topSales[i].farmer} · ${topSales[i].date}',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textPrimary,
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          '${topSales[i].farmerName} · '
+                                          '${topSales[i].soldOnLabel}',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textPrimary,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                StatusPill(
-                                  label: '${topSales[i].months} MONTHS',
-                                  tint: topSales[i].tint.tint,
-                                  color: topSales[i].tint.color,
-                                ),
-                              ],
+                                  StatusPill(
+                                    label: '${topSales[i].warrantyMonths} MONTHS',
+                                    tint: warrantyTint(
+                                      topSales[i].warrantyMonths,
+                                    ).tint,
+                                    color: warrantyTint(
+                                      topSales[i].warrantyMonths,
+                                    ).color,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

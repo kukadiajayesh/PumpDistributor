@@ -142,18 +142,18 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              const Expanded(
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    EyebrowLabel(
+                                    const EyebrowLabel(
                                       'Covered',
                                       color: AppColors.greenDark,
                                     ),
-                                    SizedBox(height: 2),
+                                    const SizedBox(height: 2),
                                     Text(
-                                      '226 days remaining',
-                                      style: TextStyle(
+                                      '${s.trace!.daysRemaining} days remaining',
+                                      style: const TextStyle(
                                         fontSize: 17,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.greenDark,
@@ -171,11 +171,22 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                               color: AppColors.green.withValues(alpha: 0.25),
                             ),
                           ),
-                          _kv('Farmer', 'Ramesh Patil · 98604 22317'),
+                          _kv(
+                            'Farmer',
+                            '${s.trace!.sale!.farmerName} · '
+                                '${s.trace!.sale!.farmerMobile}',
+                          ),
                           const SizedBox(height: 8),
-                          _kv('Sold by', 'Sai Pump Center · you'),
+                          _kv(
+                            'Sold by',
+                            '${s.trace!.sale!.dealerName ?? s.orgId} · you',
+                          ),
                           const SizedBox(height: 8),
-                          _kv('Cover', '12 months · to Jul 12, 2027'),
+                          _kv(
+                            'Cover',
+                            '${s.trace!.sale!.warrantyMonths} months · '
+                                'to ${s.trace!.sale!.warrantyEndLabel}',
+                          ),
                         ],
                       ),
                     ),
@@ -186,14 +197,14 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                           child: PrimaryPillButton(
                             label: 'Replace this unit',
                             height: 50,
-                            onPressed: () => s.go('lRep1'),
+                            onPressed: () => s.startReplace(s.trace!.serial),
                           ),
                         ),
                         const SizedBox(width: 12),
                         SizedBox(
                           height: 50,
                           child: OutlinedButton(
-                            onPressed: () => s.go('lSaleDetail'),
+                            onPressed: () => s.openSale(s.trace!.sale!),
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 18,

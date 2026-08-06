@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
-import '../../data/mock_data.dart';
 
 class DistributorStockScreen extends StatelessWidget {
   const DistributorStockScreen({super.key, required this.state});
@@ -10,6 +9,7 @@ class DistributorStockScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ranges = state.stockRanges;
     return Column(
       children: [
         Container(
@@ -41,9 +41,9 @@ class DistributorStockScreen extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text(
-                    '340',
-                    style: TextStyle(
+                  Text(
+                    '${state.stockCount}',
+                    style: const TextStyle(
                       fontSize: 34,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
@@ -55,7 +55,8 @@ class DistributorStockScreen extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: 5),
                       child: Text(
-                        'unallocated units in 3 ranges',
+                        'unallocated units in ${ranges.length} '
+                        'range${ranges.length == 1 ? '' : 's'}',
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.white.withValues(alpha: 0.75),
@@ -74,13 +75,19 @@ class DistributorStockScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
               child: Column(
                 children: [
-                  for (final r in kDistRanges) ...[
+                  if (ranges.isEmpty)
+                    const EmptyState(
+                      title: 'No stock on hand',
+                      body:
+                          'Confirm an incoming transfer from Admin to add serials to your stock.',
+                    ),
+                  for (final r in ranges) ...[
                     AppCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            r.range,
+                            r.rangeLabel,
                             style: monoStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
@@ -88,7 +95,10 @@ class DistributorStockScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            r.note,
+                            [
+                              '${r.count} units',
+                              if (r.sourceLabel.isNotEmpty) r.sourceLabel,
+                            ].join(' · '),
                             style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,

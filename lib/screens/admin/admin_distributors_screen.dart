@@ -5,7 +5,8 @@ import '../../theme/app_theme.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
-import '../../data/mock_data.dart';
+import '../../widgets/common.dart';
+import '../../models/organization.dart';
 
 class AdminDistributorsScreen extends StatefulWidget {
   const AdminDistributorsScreen({super.key, required this.state});
@@ -53,17 +54,30 @@ class _AdminDistributorsScreenState extends State<AdminDistributorsScreen> {
           ),
         ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-            children: [
-              for (final d in kDistributors) ...[
-                _DistributorRow(
-                  distributor: d,
-                  onTap: () => s.go('aDistDetail'),
-                ),
-                const SizedBox(height: 12),
-              ],
-            ],
+          child: Builder(
+            builder: (context) {
+              final list = s.distributorsFiltered;
+              if (list.isEmpty) {
+                return EmptyState(
+                  title: s.q.isEmpty ? 'No distributors yet' : 'No matches',
+                  body: s.q.isEmpty
+                      ? 'Add your first distributor to start moving stock.'
+                      : 'Nothing matches “${s.q}”. Try a different name or place.',
+                );
+              }
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                children: [
+                  for (final d in list) ...[
+                    _DistributorRow(
+                      distributor: d,
+                      onTap: () => s.openOrg(d),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                ],
+              );
+            },
           ),
         ),
       ],
@@ -73,7 +87,7 @@ class _AdminDistributorsScreenState extends State<AdminDistributorsScreen> {
 
 class _DistributorRow extends StatelessWidget {
   const _DistributorRow({required this.distributor, required this.onTap});
-  final Distributor distributor;
+  final OrgSummary distributor;
   final VoidCallback onTap;
 
   @override
@@ -118,7 +132,8 @@ class _DistributorRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${distributor.dealers} dealers · ${distributor.stock} in stock',
+                        '${distributor.dealerCount} dealers · '
+                        '${distributor.stockCount} in stock',
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,

@@ -89,6 +89,11 @@ create table if not exists pumps (
   -- Transfer this serial arrived on. Plain text here because `transfers` is
   -- declared below; the foreign key is added at the end of this file.
   received_via     text,
+  -- Set when this unit was swapped out under warranty: the serial that took
+  -- over its cover, and when. Lets a 'replaced' unit still show the warranty
+  -- it used to carry, even though the sale row now points elsewhere.
+  replaced_by      text,
+  replaced_on      date,
   updated_at       timestamptz not null default now()
 );
 
@@ -399,6 +404,393 @@ as $$
     from sales s where s.serial = p_serial
 
   order by 3 nulls last;
+$$;
+
+-- =============================================================================
+-- Id sequences for records created through the app
+-- =============================================================================
+-- The human-facing ids (TRF-2267, RTN-0043, DLR-109) continue the series the
+-- seed data establishes.
+create sequence if not exists transfer_id_seq        start 2267;
+create sequence if not exists dealer_transfer_id_seq start 884;
+create sequence if not exists return_id_seq          start 43;
+create sequence if not exists distributor_id_seq     start 15;
+create sequence if not exists dealer_id_seq          start 109;
+
+-- =============================================================================
+-- org_directory — organizations of one type, with their counts
+-- =============================================================================
+-- Backs the distributor and dealer list screens. Counting server-side keeps the
+-- client from paging through serials just to show "46 in stock".
+create or replace function org_directory(p_type org_type)
+returns table (
+  id            text,
+  type          org_type,
+  name          text,
+  place         text,
+  mobile        text,
+  gst           text,
+  initials      text,
+  parent_id     text,
+  stock_count   int,
+  sold_count    int,
+  dealer_count  int
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    o.id, o.type, o.name, o.place, o.mobile, o.gst, o.initials, o.parent_id,
+    (select count(*) from pumps p
+      where p.owner_org_id = o.id and p.status = 'in_stock')::int,
+    -- A dealer's own sales; a distributor's is the sum across its dealers.
+    (select count(*) from sales s
+      where s.dealer_org_id = o.id
+         or (o.type = 'distributor' and s.dealer_org_id in
+              (select c.id from organizations c where c.parent_id = o.id)))::int,
+    (select count(*) from organizations c where c.parent_id = o.id)::int
+  from organizations o
+  where o.type = p_type
+    and app_can_see_org(o.id)
+  order by o.name;
+$$;
+
+-- =============================================================================
+-- dashboard_metrics — the headline numbers for whichever role is calling
+-- =============================================================================
+create or replace function dashboard_metrics()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_org   text     := app_org_id();
+  v_role  org_type := app_org_role();
+  v_month date     := date_trunc('month', current_date)::date;
+  v_prev  date     := (date_trunc('month', current_date) - interval '1 month')::date;
+  v_scope text[];
+begin
+  if v_org is null then
+    return '{}'::jsonb;
+  end if;
+
+  -- Which dealers' sales count towards this caller's figures.
+  v_scope := case v_role
+    when 'admin'       then array(select id from organizations where type = 'dealer')
+    when 'distributor' then array(select id from organizations where parent_id = v_org)
+    else array[v_org]
+  end;
+
+  return jsonb_build_object(
+    'sales_this_month', (select count(*) from sales
+                          where dealer_org_id = any(v_scope) and sold_on >= v_month),
+    'sales_last_month', (select count(*) from sales
+                          where dealer_org_id = any(v_scope)
+                            and sold_on >= v_prev and sold_on < v_month),
+    'stock_on_hand',    (select count(*) from pumps
+                          where owner_org_id = v_org and status = 'in_stock'),
+    'network_stock',    (select count(*) from pumps p
+                          where p.status = 'in_stock'
+                            and (v_role = 'admin' or p.owner_org_id = any(v_scope))),
+    'pending_returns',  (select count(*) from returns r
+                          where r.status = 'pending'
+                            and (v_role = 'admin' or r.dealer_org_id = any(v_scope))),
+    'pending_return_dealers', (select count(distinct r.dealer_org_id) from returns r
+                          where r.status = 'pending'
+                            and (v_role = 'admin' or r.dealer_org_id = any(v_scope))),
+    'oldest_return_days', (select max(extract(day from now() - r.created_at))::int
+                          from returns r
+                          where r.status = 'pending'
+                            and (v_role = 'admin' or r.dealer_org_id = any(v_scope))),
+    'incoming_count',   (select count(*) from transfers
+                          where to_org_id = v_org and status = 'shipped'),
+    'incoming_units',   (select coalesce(sum(qty), 0) from transfers
+                          where to_org_id = v_org and status = 'shipped'),
+    'dealer_count',     (select count(*) from organizations
+                          where type = 'dealer'
+                            and (v_role = 'admin' or parent_id = v_org)),
+    'distributor_count',(select count(*) from organizations where type = 'distributor'),
+    'stock_range_count',(select count(*) from stock_ranges(v_org))
+  );
+end;
+$$;
+
+-- =============================================================================
+-- sales_by_month — the reports bar chart
+-- =============================================================================
+-- Emits one row per calendar month, oldest first, including months with no
+-- sales so the chart keeps an even x-axis.
+create or replace function sales_by_month(p_months int default 6)
+returns table (month text, value int, is_current boolean)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with months as (
+    select generate_series(
+      date_trunc('month', current_date) - make_interval(months => p_months - 1),
+      date_trunc('month', current_date),
+      interval '1 month'
+    ) as bucket
+  )
+  select
+    to_char(m.bucket, 'Mon'),
+    (select count(*) from sales s
+      where s.sold_on >= m.bucket
+        and s.sold_on < m.bucket + interval '1 month')::int,
+    m.bucket = date_trunc('month', current_date)
+  from months m
+  order by m.bucket;
+$$;
+
+-- =============================================================================
+-- create_transfer — send a serial range down the chain
+-- =============================================================================
+-- Validates that the caller actually owns every serial in the range and that
+-- none of them are already sold, then records the movement. Ownership itself
+-- only changes when the receiver calls confirm_transfer().
+--
+-- Raises: RANGE_NOT_OWNED, RANGE_INVALID, NOT_AUTHENTICATED
+create or replace function create_transfer(
+  p_to_org       text,
+  p_serial_start text,
+  p_serial_end   text,
+  p_mark_shipped boolean default true
+)
+returns transfers
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_org      text := app_org_id();
+  v_role     org_type := app_org_role();
+  v_expected int;
+  v_owned    int;
+  v_id       text;
+  v_transfer transfers%rowtype;
+begin
+  if v_org is null then
+    raise exception 'NOT_AUTHENTICATED' using errcode = '28000';
+  end if;
+
+  if p_serial_end < p_serial_start then
+    raise exception 'RANGE_INVALID' using errcode = '22023';
+  end if;
+
+  v_expected := p_serial_end::bigint - p_serial_start::bigint + 1;
+
+  select count(*) into v_owned
+    from pumps
+   where serial between p_serial_start and p_serial_end
+     and owner_org_id = v_org
+     and status = 'in_stock';
+
+  if v_owned <> v_expected then
+    raise exception 'RANGE_NOT_OWNED' using errcode = 'P0002';
+  end if;
+
+  v_id := case when v_role = 'admin'
+            then 'TRF-'   || nextval('transfer_id_seq')
+            else 'TRF-D-' || lpad(nextval('dealer_transfer_id_seq')::text, 4, '0')
+          end;
+
+  insert into transfers (id, from_org_id, to_org_id, serial_start, serial_end,
+                         qty, status, created_at, shipped_at)
+  values (v_id, v_org, p_to_org, p_serial_start, p_serial_end,
+          v_expected,
+          case when p_mark_shipped then 'shipped' else 'created' end::transfer_status,
+          now(),
+          case when p_mark_shipped then now() else null end)
+  returning * into v_transfer;
+
+  return v_transfer;
+end;
+$$;
+
+-- =============================================================================
+-- replace_unit — swap a faulty pump for one from the dealer's own stock
+-- =============================================================================
+-- The warranty follows the farmer, not the hardware: the existing sale row is
+-- repointed at the new serial, keeping the original sold_on and warranty_end.
+-- The faulty unit stays with the dealer as 'replaced', which is what the
+-- escalation screen lists as "damaged units held by you".
+--
+-- Raises: NOT_SOLD_BY_YOU, REPLACEMENT_NOT_IN_STOCK
+create or replace function replace_unit(
+  p_damaged_serial     text,
+  p_replacement_serial text
+)
+returns sales
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_org  text := app_org_id();
+  v_sale sales%rowtype;
+begin
+  select * into v_sale
+    from sales
+   where serial = p_damaged_serial
+     and dealer_org_id = v_org
+     for update;
+
+  if not found then
+    raise exception 'NOT_SOLD_BY_YOU' using errcode = 'P0002';
+  end if;
+
+  if not exists (
+    select 1 from pumps
+     where serial = p_replacement_serial
+       and owner_org_id = v_org
+       and status = 'in_stock'
+  ) then
+    raise exception 'REPLACEMENT_NOT_IN_STOCK' using errcode = 'P0002';
+  end if;
+
+  update pumps
+     set status      = 'replaced',
+         replaced_by = p_replacement_serial,
+         replaced_on = current_date,
+         updated_at  = now()
+   where serial = p_damaged_serial;
+
+  update pumps set status = 'sold', updated_at = now()
+   where serial = p_replacement_serial;
+
+  update sales
+     set serial = p_replacement_serial
+   where id = v_sale.id
+  returning * into v_sale;
+
+  return v_sale;
+end;
+$$;
+
+-- =============================================================================
+-- raise_return — dealer escalates a damaged unit to Admin
+-- =============================================================================
+-- Raises: NOT_YOUR_UNIT, ALREADY_ESCALATED
+create or replace function raise_return(
+  p_serial        text,
+  p_reason        text,
+  p_evidence_path text default null
+)
+returns returns
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_org    text := app_org_id();
+  v_id     text;
+  v_return returns%rowtype;
+begin
+  if not exists (
+    select 1 from pumps where serial = p_serial and owner_org_id = v_org
+  ) then
+    raise exception 'NOT_YOUR_UNIT' using errcode = 'P0002';
+  end if;
+
+  if exists (
+    select 1 from returns where serial = p_serial and status = 'pending'
+  ) then
+    raise exception 'ALREADY_ESCALATED' using errcode = '23505';
+  end if;
+
+  v_id := 'RTN-' || lpad(nextval('return_id_seq')::text, 4, '0');
+
+  insert into returns (id, serial, dealer_org_id, reason, status, evidence_path)
+  values (v_id, p_serial, v_org, p_reason, 'pending', p_evidence_path)
+  returning * into v_return;
+
+  return v_return;
+end;
+$$;
+
+-- =============================================================================
+-- resolve_return — Admin accepts or rejects an escalation
+-- =============================================================================
+create or replace function resolve_return(p_id text, p_accept boolean)
+returns returns
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_return returns%rowtype;
+begin
+  if app_org_role() <> 'admin' then
+    raise exception 'ADMIN_ONLY' using errcode = '42501';
+  end if;
+
+  update returns
+     set status      = case when p_accept then 'accepted' else 'rejected' end::return_status,
+         resolved_at = now()
+   where id = p_id
+  returning * into v_return;
+
+  if not found then
+    raise exception 'NOT_FOUND' using errcode = 'P0002';
+  end if;
+
+  return v_return;
+end;
+$$;
+
+-- =============================================================================
+-- create_organization — onboard a distributor (admin) or dealer (distributor)
+-- =============================================================================
+create or replace function create_organization(
+  p_type   org_type,
+  p_name   text,
+  p_place  text,
+  p_mobile text,
+  p_gst    text default null
+)
+returns organizations
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_org    text     := app_org_id();
+  v_role   org_type := app_org_role();
+  v_id     text;
+  v_parent text;
+  v_result organizations%rowtype;
+begin
+  if p_type = 'distributor' and v_role <> 'admin' then
+    raise exception 'ADMIN_ONLY' using errcode = '42501';
+  end if;
+  if p_type = 'dealer' and v_role not in ('admin', 'distributor') then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+
+  if p_type = 'distributor' then
+    v_id     := 'DST-' || lpad(nextval('distributor_id_seq')::text, 3, '0');
+    v_parent := (select id from organizations where type = 'admin' limit 1);
+  else
+    v_id     := 'DLR-' || lpad(nextval('dealer_id_seq')::text, 3, '0');
+    v_parent := v_org;
+  end if;
+
+  insert into organizations (id, type, name, place, mobile, gst, parent_id, initials)
+  values (
+    v_id, p_type, p_name, p_place, p_mobile, p_gst, v_parent,
+    upper(substr(regexp_replace(p_name, '[^a-zA-Z ]', '', 'g'), 1, 1)) ||
+    upper(coalesce(substr(split_part(regexp_replace(p_name, '[^a-zA-Z ]', '', 'g'), ' ', 2), 1, 1), ''))
+  )
+  returning * into v_result;
+
+  return v_result;
+end;
 $$;
 
 -- =============================================================================

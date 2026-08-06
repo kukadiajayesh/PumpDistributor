@@ -50,6 +50,19 @@ class Pump {
   );
 }
 
+/// A serial in a picker list, with the one-line note the radio tiles show —
+/// either "V4 · 1.5 HP · 12 stage · same model" for replacement candidates or
+/// "Swapped Jul 31 · warranty to Mar 14, 2027" for damaged units on hand.
+class HeldUnit {
+  const HeldUnit({required this.serial, required this.note, this.escalated = false});
+
+  final String serial;
+  final String note;
+
+  /// True when an escalation already exists for this unit.
+  final bool escalated;
+}
+
 /// Why a serial can or cannot be sold. Drives the three states the sell-step-1
 /// screen renders: green "in your stock" panel, red already-sold banner, red
 /// not-your-stock banner.

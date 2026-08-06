@@ -5,7 +5,7 @@ import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
-import '../../data/mock_data.dart';
+import '../../theme/status_styles.dart';
 
 class DealerSalesScreen extends StatefulWidget {
   const DealerSalesScreen({super.key, required this.state});
@@ -45,75 +45,94 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
           ),
         ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            children: [
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    for (var i = 0; i < kSales.length; i++)
-                      CardListRow(
-                        showDivider: i != kSales.length - 1,
-                        onTap: () => s.go('lSaleDetail'),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    kSales[i].serial,
-                                    style: monoStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.navy,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    kSales[i].farmer,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  const Text(
-                                    'invoice attached',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
+          child: Builder(
+            builder: (context) {
+              final sales = s.mySalesFiltered;
+              if (sales.isEmpty) {
+                return EmptyState(
+                  title: s.q.isEmpty ? 'No sales yet' : 'No matches',
+                  body: s.q.isEmpty
+                      ? 'Sales you record show up here with their warranty.'
+                      : 'Nothing matches “${s.q}”.',
+                );
+              }
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                children: [
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < sales.length; i++)
+                          CardListRow(
+                            showDivider: i != sales.length - 1,
+                            onTap: () => s.openSale(sales[i]),
+                            child: Row(
                               children: [
-                                StatusPill(
-                                  label: '${kSales[i].months} MONTHS',
-                                  tint: kSales[i].tint.tint,
-                                  color: kSales[i].tint.color,
-                                ),
-                                const SizedBox(height: 5),
-                                Text(
-                                  'to ${kSales[i].end}',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    color: AppColors.textSecondary,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        sales[i].serial,
+                                        style: monoStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.navy,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        sales[i].farmerName,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        sales[i].invoicePath == null
+                                            ? 'no invoice'
+                                            : 'invoice attached',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    StatusPill(
+                                      label: '${sales[i].warrantyMonths} MONTHS',
+                                      tint: warrantyTint(
+                                        sales[i].warrantyMonths,
+                                      ).tint,
+                                      color: warrantyTint(
+                                        sales[i].warrantyMonths,
+                                      ).color,
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      'to ${sales[i].warrantyEndLabel}',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ],

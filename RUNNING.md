@@ -7,13 +7,19 @@ The app is a UI ported from the Claude Design project
 
 **It still runs with no configuration.** With no Supabase project set up it uses
 `InMemoryPumpRepository` — real repository code over seeded data — so nothing
-needs to be configured or signed in to. The dealer sell flow (stock → serial
-check → sale) is wired to that repository and enforces the same rules the
-database does, including refusing to sell a pump twice.
+needs to be configured or signed in to.
 
-To point it at a real Postgres instead, see [`supabase/README.md`](supabase/README.md)
-and pass the two `--dart-define`s described there. Screens that are not yet
-wired continue to read `lib/data/mock_data.dart`.
+**Every screen now reads from the database.** There is no mock-data file left:
+dashboards, transfers, the distributor and dealer directories, the returns
+queue, sales lists, notifications, serial tracing and the reports chart all go
+through `PumpRepository`. The writes (record a sale, send a transfer, confirm a
+delivery, swap a unit under warranty, escalate, accept/reject) enforce the same
+rules the database does — a pump cannot be sold twice, a range you do not hold
+cannot be transferred, only Admin resolves an escalation.
+
+To point it at a real Postgres instead, see
+[`supabase/README.md`](supabase/README.md) and pass the two `--dart-define`s
+described there.
 
 ---
 

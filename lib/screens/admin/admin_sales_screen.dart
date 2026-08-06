@@ -5,7 +5,8 @@ import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
-import '../../data/mock_data.dart';
+import '../../theme/status_styles.dart';
+import '../../models/sale_record.dart';
 
 class AdminSalesScreen extends StatefulWidget {
   const AdminSalesScreen({super.key, required this.state});
@@ -45,30 +46,44 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
           ),
         ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            children: [
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    for (var i = 0; i < kSales.length; i++)
-                      CardListRow(
-                        showDivider: i != kSales.length - 1,
-                        onTap: () => s.go('lSaleDetail'),
-                        child: _saleRow(kSales[i]),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+          child: Builder(
+            builder: (context) {
+              final sales = s.networkSalesFiltered;
+              if (sales.isEmpty) {
+                return EmptyState(
+                  title: s.q.isEmpty ? 'No sales yet' : 'No matches',
+                  body: s.q.isEmpty
+                      ? 'Sales recorded by dealers across the network appear here.'
+                      : 'Nothing matches “${s.q}”.',
+                );
+              }
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                children: [
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < sales.length; i++)
+                          CardListRow(
+                            showDivider: i != sales.length - 1,
+                            onTap: () => s.openSale(sales[i]),
+                            child: _saleRow(sales[i]),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ],
     );
   }
 
-  Widget _saleRow(Sale sale) {
+  Widget _saleRow(SaleRecord sale) {
+    final tint = warrantyTint(sale.warrantyMonths);
     return Row(
       children: [
         Expanded(
@@ -85,7 +100,7 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
               ),
               const SizedBox(height: 3),
               Text(
-                sale.farmer,
+                sale.farmerName,
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textPrimary,
@@ -93,7 +108,7 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                '${sale.dealer} · ${sale.date}',
+                '${sale.dealerName ?? sale.dealerOrgId} · ${sale.soldOnLabel}',
                 style: const TextStyle(
                   fontSize: 11,
                   color: AppColors.textSecondary,
@@ -106,13 +121,13 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             StatusPill(
-              label: '${sale.months} MONTHS',
-              tint: sale.tint.tint,
-              color: sale.tint.color,
+              label: '${sale.warrantyMonths} MONTHS',
+              tint: tint.tint,
+              color: tint.color,
             ),
             const SizedBox(height: 5),
             Text(
-              'to ${sale.end}',
+              'to ${sale.warrantyEndLabel}',
               style: const TextStyle(
                 fontSize: 10,
                 color: AppColors.textSecondary,

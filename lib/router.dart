@@ -3,7 +3,6 @@ import 'state/app_state.dart';
 import 'theme/app_icons.dart';
 import 'theme/app_theme.dart';
 import 'widgets/bottom_nav.dart';
-import 'data/mock_data.dart';
 
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/forgot_screen.dart';
@@ -160,7 +159,7 @@ class AppRouter extends StatelessWidget {
       case 'aReports':
         return AdminReportsScreen(state: state);
       case 'aNotif':
-        return NotificationsScreen(state: state, notifs: kAdminNotifs);
+        return NotificationsScreen(state: state);
       case 'aLookup':
         return AdminLookupScreen(state: state);
 
@@ -206,7 +205,7 @@ class AppRouter extends StatelessWidget {
       case 'lLookup':
         return DealerLookupScreen(state: state);
       case 'lNotif':
-        return NotificationsScreen(state: state, notifs: kDealerNotifs);
+        return NotificationsScreen(state: state);
 
       case 'sysProfile':
         return ProfileScreen(state: state);

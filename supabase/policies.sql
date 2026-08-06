@@ -140,6 +140,21 @@ grant execute on function sell_pump(text, text, text, int, text, text)
 grant execute on function confirm_transfer(text)     to authenticated;
 grant execute on function serial_history(text)       to authenticated;
 grant execute on function stock_ranges(text)         to authenticated;
+grant execute on function org_directory(org_type)    to authenticated;
+grant execute on function dashboard_metrics()        to authenticated;
+grant execute on function sales_by_month(int)        to authenticated;
+grant execute on function create_transfer(text, text, text, boolean)
+                                                     to authenticated;
+grant execute on function replace_unit(text, text)   to authenticated;
+grant execute on function raise_return(text, text, text)
+                                                     to authenticated;
+grant execute on function resolve_return(text, boolean)
+                                                     to authenticated;
+grant execute on function create_organization(org_type, text, text, text, text)
+                                                     to authenticated;
+
+-- The id sequences are only advanced from inside those SECURITY DEFINER
+-- functions, so clients need no direct grant on them.
 
 -- Anonymous users get nothing; every screen behind login requires a session.
 revoke all on all tables in schema public from anon;

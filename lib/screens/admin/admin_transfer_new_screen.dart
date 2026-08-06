@@ -5,7 +5,6 @@ import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/radio_option_tile.dart';
-import '../../data/mock_data.dart';
 
 class AdminTransferNewScreen extends StatefulWidget {
   const AdminTransferNewScreen({super.key, required this.state});
@@ -51,10 +50,10 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                 children: [
                   const EyebrowLabel('Send to distributor'),
                   const SizedBox(height: 9),
-                  for (final d in kDistributors.take(3)) ...[
+                  for (final d in s.distributors.take(3)) ...[
                     RadioOptionTile(
                       title: d.name,
-                      subtitle: d.place,
+                      subtitle: '${d.place} · ${d.stockCount} in stock',
                       selected: s.tTo == d.id,
                       onTap: () => s.setTTo(d.id),
                     ),
@@ -128,8 +127,9 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                   ),
                   const SizedBox(height: 20),
                   PrimaryPillButton(
-                    label: 'Create transfer',
-                    onPressed: s.createTransfer,
+                    label: s.creatingTransfer ? 'Creating…' : 'Create transfer',
+                    loading: s.creatingTransfer,
+                    onPressed: s.creatingTransfer ? null : s.createTransfer,
                   ),
                 ],
               ),

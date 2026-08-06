@@ -113,9 +113,9 @@ class DealerRepDoneScreen extends StatelessWidget {
                       padding: EdgeInsets.symmetric(vertical: 14),
                       child: Divider(height: 1),
                     ),
-                    const KeyValueRow(
+                    KeyValueRow(
                       label: 'Warranty end date',
-                      value: 'Mar 14, 2027 · unchanged',
+                      value: '${s.rWarrantyEndShown} · unchanged',
                       valueColor: AppColors.navy,
                     ),
                   ],

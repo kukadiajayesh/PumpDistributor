@@ -4,7 +4,8 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
-import '../../data/mock_data.dart';
+import '../../theme/status_styles.dart';
+import '../../models/sale_record.dart';
 
 class DistributorSalesScreen extends StatelessWidget {
   const DistributorSalesScreen({super.key, required this.state});
@@ -33,18 +34,25 @@ class DistributorSalesScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
             children: [
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    for (var i = 0; i < kSales.length; i++)
-                      CardListRow(
-                        showDivider: i != kSales.length - 1,
-                        child: _row(kSales[i]),
-                      ),
-                  ],
+              if (state.networkSales.isEmpty)
+                const EmptyState(
+                  title: 'No sales yet',
+                  body: 'Sales recorded by your dealers will appear here.',
+                )
+              else
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < state.networkSales.length; i++)
+                        CardListRow(
+                          showDivider: i != state.networkSales.length - 1,
+                          onTap: () => state.openSale(state.networkSales[i]),
+                          child: _row(state.networkSales[i]),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -52,7 +60,8 @@ class DistributorSalesScreen extends StatelessWidget {
     );
   }
 
-  Widget _row(Sale sale) {
+  Widget _row(SaleRecord sale) {
+    final tint = warrantyTint(sale.warrantyMonths);
     return Row(
       children: [
         Expanded(
@@ -69,7 +78,7 @@ class DistributorSalesScreen extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                sale.farmer,
+                sale.farmerName,
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textPrimary,
@@ -77,7 +86,7 @@ class DistributorSalesScreen extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                '${sale.dealer} · ${sale.date}',
+                '${sale.dealerName ?? sale.dealerOrgId} · ${sale.soldOnLabel}',
                 style: const TextStyle(
                   fontSize: 11,
                   color: AppColors.textSecondary,
@@ -90,13 +99,13 @@ class DistributorSalesScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             StatusPill(
-              label: '${sale.months} MONTHS',
-              tint: sale.tint.tint,
-              color: sale.tint.color,
+              label: '${sale.warrantyMonths} MONTHS',
+              tint: tint.tint,
+              color: tint.color,
             ),
             const SizedBox(height: 5),
             Text(
-              'to ${sale.end}',
+              'to ${sale.warrantyEndLabel}',
               style: const TextStyle(
                 fontSize: 10,
                 color: AppColors.textSecondary,

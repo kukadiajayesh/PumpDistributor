@@ -4,7 +4,6 @@ import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
-import '../../data/mock_data.dart';
 
 class AdminDistributorDetailScreen extends StatelessWidget {
   const AdminDistributorDetailScreen({super.key, required this.state});
@@ -12,6 +11,14 @@ class AdminDistributorDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final org = state.selectedOrg;
+    if (org == null) {
+      return const EmptyState(
+        title: 'No distributor selected',
+        body: 'Pick one from the distributor list to see its details.',
+      );
+    }
+    final ranges = state.selectedOrgRanges;
     return Column(
       children: [
         Container(
@@ -32,7 +39,7 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 14),
                   Text(
-                    'DST-014',
+                    org.id,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -43,9 +50,9 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Krishna Agri Distributors',
-                style: TextStyle(
+              Text(
+                org.name,
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
@@ -53,7 +60,10 @@ class AdminDistributorDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 5),
               Text(
-                'Nashik, Maharashtra · 98220 41185\nGST 27AABCK1234M1Z5',
+                [
+                  org.org.contactLine,
+                  if ((org.org.gst ?? '').isNotEmpty) 'GST ${org.org.gst}',
+                ].where((line) => line.isNotEmpty).join('\n'),
                 style: TextStyle(
                   fontSize: 12,
                   color: Colors.white.withValues(alpha: 0.78),
@@ -71,12 +81,12 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    children: const [
-                      _StatBlock(value: '340', label: 'IN STOCK'),
-                      SizedBox(width: 12),
-                      _StatBlock(value: '12', label: 'DEALERS'),
-                      SizedBox(width: 12),
-                      _StatBlock(value: '286', label: 'SOLD'),
+                    children: [
+                      _StatBlock(value: '${org.stockCount}', label: 'IN STOCK'),
+                      const SizedBox(width: 12),
+                      _StatBlock(value: '${org.dealerCount}', label: 'DEALERS'),
+                      const SizedBox(width: 12),
+                      _StatBlock(value: '${org.soldCount}', label: 'SOLD'),
                     ],
                   ),
                   const SizedBox(height: 20),
@@ -89,34 +99,45 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < kDistRanges.length; i++)
-                          CardListRow(
-                            showDivider: i != kDistRanges.length - 1,
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    kDistRanges[i].range,
-                                    style: monoStyle(fontSize: 13),
+                  if (ranges.isEmpty)
+                    const AppCard(
+                      child: Text(
+                        'No unallocated serials on hand.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    )
+                  else
+                    AppCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < ranges.length; i++)
+                            CardListRow(
+                              showDivider: i != ranges.length - 1,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      ranges[i].rangeLabel,
+                                      style: monoStyle(fontSize: 13),
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  kDistRanges[i].note,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.textSecondary,
+                                  Text(
+                                    '${ranges[i].count} units',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 20),
                   Row(
                     children: [

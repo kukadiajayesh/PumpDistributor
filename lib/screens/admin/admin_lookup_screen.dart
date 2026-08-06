@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/trace.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
@@ -6,7 +7,6 @@ import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/timeline.dart';
-import '../../data/mock_data.dart';
 
 class AdminLookupScreen extends StatefulWidget {
   const AdminLookupScreen({super.key, required this.state});
@@ -93,11 +93,11 @@ class _AdminLookupScreenState extends State<AdminLookupScreen> {
                           const SizedBox(height: 14),
                           ChainTimeline(
                             steps: [
-                              for (final c in kChain)
+                              for (final c in s.trace!.steps)
                                 ChainStepData(
                                   stage: c.stage,
                                   who: c.who,
-                                  when: c.when,
+                                  when: c.whenLabel,
                                 ),
                             ],
                           ),
@@ -105,34 +105,7 @@ class _AdminLookupScreenState extends State<AdminLookupScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.green.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          EyebrowLabel(
-                            'Warranty active',
-                            color: AppColors.greenDark,
-                          ),
-                          SizedBox(height: 5),
-                          Text(
-                            '12 months · ends Jul 12, 2027',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.greenDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    _WarrantyBanner(trace: s.trace!),
                   ],
                   if (s.lookupMissing) ...[
                     const SizedBox(height: 36),
@@ -148,6 +121,63 @@ class _AdminLookupScreenState extends State<AdminLookupScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Green when the cover is still live, amber once it has run out — the serial
+/// still traces either way.
+class _WarrantyBanner extends StatelessWidget {
+  const _WarrantyBanner({required this.trace});
+  final SerialTrace trace;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!trace.isSold) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColors.pageBackground,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+        ),
+        child: const Text(
+          'Not sold yet — still in the distribution chain.',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      );
+    }
+
+    final active = trace.warrantyActive;
+    final accent = active ? AppColors.greenDark : AppColors.orangeDark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: (active ? AppColors.green : AppColors.orange)
+            .withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          EyebrowLabel(
+            active ? 'Warranty active' : 'Warranty expired',
+            color: accent,
+          ),
+          const SizedBox(height: 5),
+          Text(
+            trace.coverLabel,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: accent,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

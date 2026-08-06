@@ -5,7 +5,6 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
-import '../../data/mock_data.dart';
 
 class DistributorDashboardScreen extends StatelessWidget {
   const DistributorDashboardScreen({super.key, required this.state});
@@ -13,12 +12,13 @@ class DistributorDashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final topDealers = kDealers.take(3).toList();
+    final metrics = state.metrics;
+    final topDealers = state.dealers.take(3).toList();
     return Column(
       children: [
         NavyHeader(
-          eyebrow: 'Distributor · DST-014',
-          title: 'Krishna Agri',
+          eyebrow: 'Distributor · ${state.orgId}',
+          title: state.myOrg?.name ?? state.user?.orgName ?? 'Distributor',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -61,9 +61,9 @@ class DistributorDashboardScreen extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text(
-                      '2',
-                      style: TextStyle(
+                    Text(
+                      '${metrics.incomingCount}',
+                      style: const TextStyle(
                         fontSize: 40,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -75,7 +75,7 @@ class DistributorDashboardScreen extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 7),
                         child: Text(
-                          '250 units in transit from Admin',
+                          metrics.incomingSummary,
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.white.withValues(alpha: 0.75),
@@ -106,16 +106,16 @@ class DistributorDashboardScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    children: const [
+                    children: [
                       StatCard(
                         label: 'Sales this month',
-                        value: '186',
-                        delta: '▲ 8% vs June',
+                        value: '${metrics.salesThisMonth}',
+                        delta: metrics.salesDeltaLabel,
                       ),
-                      SizedBox(width: 12),
+                      const SizedBox(width: 12),
                       StatCard(
                         label: 'My stock',
-                        value: '340',
+                        value: '${metrics.stockOnHand}',
                         delta: 'unallocated units',
                         deltaColor: AppColors.textSecondary,
                       ),
@@ -141,9 +141,9 @@ class DistributorDashboardScreen extends StatelessWidget {
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
-                          child: const Text(
-                            '3',
-                            style: TextStyle(
+                          child: Text(
+                            '${metrics.pendingReturns}',
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -151,10 +151,12 @@ class DistributorDashboardScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            '3 damaged units from your dealers are with Admin for approval.',
-                            style: TextStyle(
+                            '${metrics.pendingReturns} damaged unit'
+                            '${metrics.pendingReturns == 1 ? '' : 's'} from your '
+                            'dealers are with Admin for approval.',
+                            style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.orangeDark,
                               fontWeight: FontWeight.w600,
@@ -209,8 +211,8 @@ class DistributorDashboardScreen extends StatelessWidget {
                       ),
                       TextButton(
                         onPressed: () => state.go('dDealers'),
-                        child: const Text(
-                          'SEE ALL 12',
+                        child: Text(
+                          'SEE ALL ${metrics.dealerCount}',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -250,7 +252,8 @@ class DistributorDashboardScreen extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        '${topDealers[i].place} · ${topDealers[i].stock} in stock',
+                                        '${topDealers[i].place} · '
+                                        '${topDealers[i].stockCount} in stock',
                                         style: const TextStyle(
                                           fontSize: 11,
                                           color: AppColors.textSecondary,
@@ -260,7 +263,7 @@ class DistributorDashboardScreen extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  '${topDealers[i].sales} sold',
+                                  '${topDealers[i].soldCount} sold',
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,

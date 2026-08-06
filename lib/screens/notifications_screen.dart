@@ -4,19 +4,24 @@ import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_bits.dart';
-import '../data/mock_data.dart';
 
-/// Shared notifications screen for both Admin (`aNotif`) and Dealer
-/// (`lNotif`) — same layout, different data set, both using `state.back()`
-/// exactly as the source does for these two screens.
+/// Shared notifications screen for Admin (`aNotif`), Distributor and Dealer
+/// (`lNotif`) — same layout, and the rows come from whatever the signed-in
+/// organization is addressed by. Uses `state.back()` exactly as the source
+/// does for these screens.
 class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({
-    super.key,
-    required this.state,
-    required this.notifs,
-  });
+  const NotificationsScreen({super.key, required this.state});
   final AppState state;
-  final List<NotifItem> notifs;
+
+  /// Dot colour per notification kind. The palette lives here rather than in
+  /// the database, which only stores the kind key.
+  static Color _dotFor(String? kind) => switch (kind) {
+    'red' => AppColors.red,
+    'green' => AppColors.green,
+    'orange' => AppColors.orange,
+    'cerulean' => AppColors.cerulean,
+    _ => AppColors.iconMuted,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -48,20 +53,25 @@ class NotificationsScreen extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            children: [
-              for (final n in notifs) ...[
-                NotifRow(
-                  title: n.title,
-                  body: n.body,
-                  when: n.when,
-                  dot: n.dot,
+          child: state.notifications.isEmpty
+              ? const EmptyState(
+                  title: 'Nothing new',
+                  body: 'Deliveries, escalations and warranty alerts show up here.',
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                  children: [
+                    for (final n in state.notifications) ...[
+                      NotifRow(
+                        title: n.title,
+                        body: n.body,
+                        when: n.whenLabel,
+                        dot: _dotFor(n.kind),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 10),
-              ],
-            ],
-          ),
         ),
       ],
     );

@@ -3,7 +3,8 @@ import '../../state/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
-import '../../data/mock_data.dart';
+import '../../theme/status_styles.dart';
+import '../../models/return_record.dart';
 
 class AdminReturnsScreen extends StatelessWidget {
   const AdminReturnsScreen({super.key, required this.state});
@@ -11,57 +12,65 @@ class AdminReturnsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pending = state.metrics.pendingReturns;
     return Column(
       children: [
         const NavyHeader(eyebrow: 'Admin', title: 'Damaged returns'),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          color: AppColors.orange.withValues(alpha: 0.10),
-          child: Row(
-            children: [
-              Container(
-                width: 20,
-                height: 20,
-                decoration: const BoxDecoration(
-                  color: AppColors.orange,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: const Text(
-                  '7',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+        if (pending > 0)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            color: AppColors.orange.withValues(alpha: 0.10),
+            child: Row(
+              children: [
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: const BoxDecoration(
+                    color: AppColors.orange,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '$pending',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text(
-                  '7 units escalated from dealers are waiting on you.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.orangeDark,
-                    fontWeight: FontWeight.w600,
-                    height: 1.45,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '$pending unit${pending == 1 ? '' : 's'} escalated from '
+                    'dealers are waiting on you.',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.orangeDark,
+                      fontWeight: FontWeight.w600,
+                      height: 1.45,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            children: [
-              for (final r in kReturns) ...[
-                _ReturnCard(item: r, onTap: () => state.go('aReturnDetail')),
-                const SizedBox(height: 12),
               ],
-            ],
+            ),
           ),
+        Expanded(
+          child: state.returns.isEmpty
+              ? const EmptyState(
+                  title: 'Nothing escalated',
+                  body: 'Damaged units sent up by dealers will appear here.',
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                  children: [
+                    for (final r in state.returns) ...[
+                      _ReturnCard(item: r, onTap: () => state.openReturn(r)),
+                      const SizedBox(height: 12),
+                    ],
+                  ],
+                ),
         ),
       ],
     );
@@ -70,12 +79,12 @@ class AdminReturnsScreen extends StatelessWidget {
 
 class _ReturnCard extends StatelessWidget {
   const _ReturnCard({required this.item, required this.onTap});
-  final ReturnItem item;
+  final ReturnRecord item;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final style = kStatusStyle[item.status]!;
+    final style = kStatusStyle[item.status.wire] ?? kStatusStyle['pending']!;
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -105,7 +114,7 @@ class _ReturnCard extends StatelessWidget {
                       ),
                     ),
                     StatusPill(
-                      label: item.status,
+                      label: item.status.wire,
                       tint: style.tint,
                       color: style.color,
                     ),
@@ -121,7 +130,7 @@ class _ReturnCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${item.dealer} · ${item.age}',
+                  '${item.dealerName ?? item.dealerOrgId} · ${item.ageLabel}',
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,

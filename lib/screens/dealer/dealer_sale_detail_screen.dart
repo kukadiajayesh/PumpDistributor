@@ -10,6 +10,14 @@ class DealerSaleDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sale = state.selectedSale;
+    if (sale == null) {
+      return const EmptyState(
+        title: 'No sale selected',
+        body: 'Pick a sale from the list to see its warranty card.',
+      );
+    }
+    final active = sale.warrantyActive;
     return Column(
       children: [
         Container(
@@ -30,7 +38,7 @@ class DealerSaleDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 14),
                   Text(
-                    'Sale · SL-4412',
+                    'Sale · ${sale.id}',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -42,7 +50,7 @@ class DealerSaleDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                '06260014',
+                sale.serial,
                 style: monoStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
@@ -51,7 +59,7 @@ class DealerSaleDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'V4 · 1.5 HP · 12 stage',
+                'Sold by ${sale.dealerName ?? sale.dealerOrgId}',
                 style: TextStyle(
                   fontSize: 12,
                   color: Colors.white.withValues(alpha: 0.78),
@@ -70,7 +78,8 @@ class DealerSaleDetailScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: AppColors.green.withValues(alpha: 0.14),
+                      color: (active ? AppColors.green : AppColors.orange)
+                          .withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(AppRadii.md),
                     ),
                     child: Row(
@@ -78,8 +87,8 @@ class DealerSaleDetailScreen extends StatelessWidget {
                         Container(
                           width: 28,
                           height: 28,
-                          decoration: const BoxDecoration(
-                            color: AppColors.green,
+                          decoration: BoxDecoration(
+                            color: active ? AppColors.green : AppColors.orange,
                             shape: BoxShape.circle,
                           ),
                           child: const AppIcon(
@@ -90,21 +99,26 @@ class DealerSaleDetailScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               EyebrowLabel(
-                                'Warranty active',
-                                color: AppColors.greenDark,
+                                active ? 'Warranty active' : 'Warranty expired',
+                                color: active
+                                    ? AppColors.greenDark
+                                    : AppColors.orangeDark,
                               ),
-                              SizedBox(height: 3),
+                              const SizedBox(height: 3),
                               Text(
-                                '12 months · ends Jul 12, 2027',
+                                '${sale.warrantyMonths} months · '
+                                'ends ${sale.warrantyEndLabel}',
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.greenDark,
+                                  color: active
+                                      ? AppColors.greenDark
+                                      : AppColors.orangeDark,
                                 ),
                               ),
                             ],
@@ -120,11 +134,11 @@ class DealerSaleDetailScreen extends StatelessWidget {
                       children: [
                         const EyebrowLabel('Farmer'),
                         const SizedBox(height: 9),
-                        _kv('Name', 'Ramesh Patil'),
+                        _kv('Name', sale.farmerName),
                         const SizedBox(height: 8),
-                        _kv('Mobile', '98604 22317'),
+                        _kv('Mobile', sale.farmerMobile),
                         const SizedBox(height: 8),
-                        _kv('Sold on', 'Jul 12, 2026'),
+                        _kv('Sold on', sale.soldOnLabel),
                       ],
                     ),
                   ),
@@ -143,7 +157,7 @@ class DealerSaleDetailScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(AppRadii.sm),
                           ),
                           child: Text(
-                            'invoice-06260014.jpg',
+                            sale.invoicePath ?? 'no invoice on file',
                             style: monoStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w400,
@@ -161,7 +175,7 @@ class DealerSaleDetailScreen extends StatelessWidget {
                         child: OutlinePillButton(
                           label: 'Replace unit',
                           height: 50,
-                          onPressed: () => state.go('lRep1'),
+                          onPressed: () => state.startReplace(sale.serial),
                         ),
                       ),
                       const SizedBox(width: 12),

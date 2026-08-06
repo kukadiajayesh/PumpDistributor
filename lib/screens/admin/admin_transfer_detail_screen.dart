@@ -4,6 +4,7 @@ import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/timeline.dart';
+import '../../util/dates.dart';
 
 class AdminTransferDetailScreen extends StatelessWidget {
   const AdminTransferDetailScreen({super.key, required this.state});
@@ -11,10 +12,16 @@ class AdminTransferDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final serials = List.generate(
-      12,
-      (i) => (6260001 + i).toString().padLeft(8, '0'),
-    );
+    final transfer = state.selectedTransfer;
+    if (transfer == null) {
+      return const EmptyState(
+        title: 'No transfer selected',
+        body: 'Pick one from the transfers list to see its details.',
+      );
+    }
+
+    final serials = transfer.sampleSerials();
+    final remaining = transfer.qty - serials.length;
     return Column(
       children: [
         Container(
@@ -35,7 +42,7 @@ class AdminTransferDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 14),
                   Text(
-                    'TRF-2261',
+                    transfer.id,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -46,9 +53,9 @@ class AdminTransferDetailScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              const Text(
-                '100 units',
-                style: TextStyle(
+              Text(
+                '${transfer.qty} units',
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
@@ -56,7 +63,7 @@ class AdminTransferDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 5),
               Text(
-                '06260001 – 06260100',
+                transfer.rangeLabel,
                 style: monoStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
@@ -65,7 +72,10 @@ class AdminTransferDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'To Krishna Agri Distributors · Nashik',
+                [
+                  'To ${transfer.toName ?? transfer.toOrgId}',
+                  if ((transfer.toPlace ?? '').isNotEmpty) transfer.toPlace!,
+                ].join(' · '),
                 style: TextStyle(
                   fontSize: 12,
                   color: Colors.white.withValues(alpha: 0.78),
@@ -92,21 +102,28 @@ class AdminTransferDetailScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   AppCard(
                     child: TimelineList(
-                      steps: const [
+                      steps: [
                         TimelineStepData(
-                          title: 'Created by Admin',
-                          when: 'Jul 24, 2026 · 10:12',
-                          done: false,
+                          title: 'Created by ${transfer.fromName ?? "sender"}',
+                          when: formatLongDate(transfer.createdAt),
+                          // `done` marks the milestone the transfer has
+                          // actually reached, so only the latest one is set.
+                          done: transfer.shippedAt == null,
                         ),
                         TimelineStepData(
                           title: 'Marked shipped',
-                          when: 'Jul 24, 2026 · 16:40',
-                          done: false,
+                          when: transfer.shippedAt == null
+                              ? 'Not shipped yet'
+                              : formatLongDate(transfer.shippedAt!),
+                          done: transfer.shippedAt != null &&
+                              transfer.deliveredAt == null,
                         ),
                         TimelineStepData(
-                          title: 'Delivery confirmed by distributor',
-                          when: 'Jul 26, 2026 · 09:05',
-                          done: true,
+                          title: 'Delivery confirmed by receiver',
+                          when: transfer.deliveredAt == null
+                              ? 'Awaiting confirmation'
+                              : formatLongDate(transfer.deliveredAt!),
+                          done: transfer.deliveredAt != null,
                         ),
                       ],
                     ),
@@ -136,15 +153,17 @@ class AdminTransferDetailScreen extends StatelessWidget {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          '+ 88 more serials',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.cerulean,
+                        if (remaining > 0) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            '+ $remaining more serial${remaining == 1 ? '' : 's'}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.cerulean,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),

@@ -3,7 +3,8 @@ import '../../state/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
-import '../../data/mock_data.dart';
+import '../../theme/status_styles.dart';
+import '../../models/transfer.dart';
 
 class AdminTransfersScreen extends StatelessWidget {
   const AdminTransfersScreen({super.key, required this.state});
@@ -57,7 +58,7 @@ class AdminTransfersScreen extends StatelessWidget {
                     for (final t in list) ...[
                       _TransferCard(
                         transfer: t,
-                        onTap: () => state.go('aTransferDetail'),
+                        onTap: () => state.openTransfer(t),
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -114,12 +115,12 @@ class _FilterChip extends StatelessWidget {
 
 class _TransferCard extends StatelessWidget {
   const _TransferCard({required this.transfer, required this.onTap});
-  final Transfer transfer;
+  final TransferRecord transfer;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final style = kStatusStyle[transfer.status]!;
+    final style = kStatusStyle[transfer.status.wire]!;
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -150,7 +151,7 @@ class _TransferCard extends StatelessWidget {
                       ),
                     ),
                     StatusPill(
-                      label: transfer.status,
+                      label: transfer.status.wire,
                       tint: style.tint,
                       color: style.color,
                     ),
@@ -158,7 +159,7 @@ class _TransferCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  transfer.to,
+                  transfer.toName ?? transfer.toOrgId,
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -167,7 +168,7 @@ class _TransferCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  transfer.range,
+                  transfer.rangeLabel,
                   style: monoStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
@@ -186,7 +187,7 @@ class _TransferCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      transfer.date,
+                      transfer.dateLabel,
                       style: const TextStyle(
                         fontSize: 11,
                         color: AppColors.textSecondary,

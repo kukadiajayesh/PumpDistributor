@@ -57,21 +57,35 @@ The point of moving this off mock data is that the rules stop being suggestions:
 - **A pump can only be sold once.** `sales.serial` is `UNIQUE`, and `sell_pump()`
   locks the row with `SELECT … FOR UPDATE` before writing. Two dealers scanning
   the same serial cannot both succeed — the second gets `ALREADY_SOLD`.
-- **A dealer can only sell stock it holds.** `sell_pump()` resolves the seller
-  from the caller's own profile, so the org id is never taken from the client.
+- **You can only move stock you hold.** `create_transfer()` counts the serials
+  in the requested range that the caller owns and are `in_stock`; anything less
+  than the full range is `RANGE_NOT_OWNED`. Ownership itself only changes when
+  the receiver calls `confirm_transfer()`.
+- **A warranty follows the farmer, not the hardware.** `replace_unit()`
+  repoints the existing sale row at the new serial, keeping the original
+  `sold_on` and `warranty_end`, and leaves the faulty unit with the dealer as
+  `replaced`.
+- **Only Admin resolves an escalation.** `resolve_return()` refuses any other
+  role, and a unit cannot be escalated twice while one is still pending.
 - **Roles only see their slice of the network.** RLS on every table routes
   through `app_can_see_org()`: admin sees everything, a distributor sees itself
   and its dealers, a dealer sees only itself.
-- **Sales are not directly writable.** There is deliberately no `INSERT` policy
-  on `sales`; the `SECURITY DEFINER` function is the only writer.
+- **The sensitive tables are not directly writable.** There is deliberately no
+  `INSERT` policy on `sales`; the `SECURITY DEFINER` functions are the only
+  writers, and they take the acting organization from the caller's own profile
+  rather than from the request.
 
 ## Files
 
 | File | Contents |
 |---|---|
-| `schema.sql` | Tables, enums, indexes, and the `sell_pump` / `confirm_transfer` / `stock_ranges` / `serial_history` functions |
+| `schema.sql` | Tables, enums, indexes, sequences, and the functions: `sell_pump`, `create_transfer`, `confirm_transfer`, `replace_unit`, `raise_return`, `resolve_return`, `create_organization`, `stock_ranges`, `org_directory`, `dashboard_metrics`, `sales_by_month`, `serial_history` |
 | `policies.sql` | Row level security, plus function grants |
-| `seed.sql` | Organizations, demo auth users, 1,090 serials, transfers, six historic sales, returns and notifications |
+| `seed.sql` | Organizations, demo auth users, 1,090 serials, transfers, twelve sales, swapped-out units, escalations and notifications |
+
+Seeded sales come in two sets: fixed July dates matching the designs, and a
+handful anchored inside the *current* month so the dashboards and the reports
+chart are never empty regardless of when the seed is applied.
 
 ## Caveat
 

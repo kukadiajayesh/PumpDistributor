@@ -1,14 +1,21 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import '../data/mock_data.dart';
 import '../models/app_user.dart';
+import '../models/metrics.dart';
+import '../models/notification_record.dart';
+import '../models/organization.dart';
+import '../models/profile_view.dart';
 import '../models/pump.dart';
+import '../models/return_record.dart';
 import '../models/sale_record.dart';
 import '../models/stock.dart';
+import '../models/trace.dart';
+import '../models/transfer.dart';
 import '../repositories/in_memory_pump_repository.dart';
 import '../repositories/pump_repository.dart';
 import '../services/auth_service.dart';
 import '../util/dates.dart';
+import '../util/format.dart';
 
 /// Single flat app state + business logic, ported 1:1 from the prototype's
 /// `class Component extends DCLogic { state = {...} ... }`. One instance is
@@ -23,10 +30,11 @@ class AppState extends ChangeNotifier {
   AppState({PumpRepository? repository, AuthService? auth})
     : repository = repository ?? InMemoryPumpRepository(),
       auth = auth ?? InMemoryAuthService() {
-    // Warm the dealer stock straight away. Against the in-memory repository
-    // this resolves in a microtask, so screens have real data by the first
-    // frame; against Supabase the screens render their loading state first.
-    unawaited(refreshStock());
+    // Warm everything the session can see straight away. Against the in-memory
+    // repository this resolves in a microtask, so screens have real data by the
+    // first frame; against Supabase the screens render their loading state
+    // first and fill in as the queries land.
+    unawaited(bootstrap());
   }
 
   final PumpRepository repository;
@@ -80,6 +88,9 @@ class AppState extends ChangeNotifier {
     role = sectionRole(next) ?? role;
     toast = '';
     notifyListeners();
+    // Pull fresh data for whatever was just opened. Fire-and-forget: the
+    // screen renders immediately from what is already cached.
+    unawaited(_refreshFor(next));
   }
 
   void back() {
@@ -134,7 +145,12 @@ class AppState extends ChangeNotifier {
   void _adoptSession(AppUser signedIn) {
     user = signedIn;
     role = signedIn.role.uiKey;
-    unawaited(refreshStock());
+    // Selections belong to the previous session's data.
+    selectedTransfer = null;
+    selectedReturn = null;
+    selectedOrg = null;
+    selectedSale = null;
+    unawaited(bootstrap());
   }
 
   void toggleBio() {
@@ -176,15 +192,37 @@ class AppState extends ChangeNotifier {
     // Drop anything still loading for the session being ended.
     _stockSeq++;
     _serialCheckSeq++;
+    _loadSeq++;
     stock = null;
     serialCheck = null;
     loadingStock = false;
+    loading = false;
+    metrics = const DashboardMetrics.empty();
+    transfers = const [];
+    incoming = const [];
+    returns = const [];
+    mySales = const [];
+    networkSales = const [];
+    distributors = const [];
+    dealers = const [];
+    notifications = const [];
+    damagedHeld = const [];
+    replacementOptions = const [];
+    selectedTransfer = null;
+    selectedReturn = null;
+    selectedOrg = null;
+    selectedSale = null;
     go('login');
     await auth.signOut();
   }
 
-  /// Account record for the role currently being viewed.
-  Profile get profile => kProfiles[role] ?? kProfiles['dealer']!;
+  /// The organization the signed-in user acts for, once loaded.
+  Organization? myOrg;
+
+  /// Account record shown on the profile screen, built from the live session
+  /// and metrics rather than a static table.
+  ProfileView get profile =>
+      ProfileView.from(user: user, org: myOrg, metrics: metrics);
 
   void fillDemo(String demoEmail) {
     email = demoEmail;
@@ -227,6 +265,43 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Free-text filters for the search fields on the list screens. Applied
+  /// client-side over the already-loaded page, which is what the search field
+  /// implies — it narrows what is on screen rather than re-querying.
+  List<OrgSummary> get distributorsFiltered => _filterOrgs(distributors);
+  List<OrgSummary> get dealersFiltered => _filterOrgs(dealers);
+
+  List<OrgSummary> _filterOrgs(List<OrgSummary> source) {
+    final needle = q.trim().toLowerCase();
+    if (needle.isEmpty) return source;
+    return source
+        .where(
+          (o) =>
+              o.name.toLowerCase().contains(needle) ||
+              o.id.toLowerCase().contains(needle) ||
+              o.place.toLowerCase().contains(needle) ||
+              (o.org.gst ?? '').toLowerCase().contains(needle),
+        )
+        .toList();
+  }
+
+  List<SaleRecord> get networkSalesFiltered => _filterSales(networkSales);
+  List<SaleRecord> get mySalesFiltered => _filterSales(mySales);
+
+  List<SaleRecord> _filterSales(List<SaleRecord> source) {
+    final needle = q.trim().toLowerCase();
+    if (needle.isEmpty) return source;
+    return source
+        .where(
+          (s) =>
+              s.serial.contains(needle) ||
+              s.farmerName.toLowerCase().contains(needle) ||
+              s.farmerMobile.replaceAll(' ', '').contains(needle.replaceAll(' ', '')) ||
+              (s.dealerName ?? '').toLowerCase().contains(needle),
+        )
+        .toList();
+  }
+
   void flash(String msg) {
     toast = msg;
     notifyListeners();
@@ -262,25 +337,50 @@ class AppState extends ChangeNotifier {
 
   static final _mobileRe = RegExp(r'^[0-9 ]{10,12}$');
 
-  void saveDist() {
+  bool savingOrg = false;
+
+  Future<void> saveDist() async {
     if (ndName.isEmpty || ndPlace.isEmpty) {
       ndErr = 'Business name and place are required.';
-      notifyListeners();
+      _notify();
       return;
     }
     if (!_mobileRe.hasMatch(ndMobile)) {
       ndErr =
           'Enter a valid 10-digit mobile number — it becomes their login contact.';
-      notifyListeners();
+      _notify();
       return;
     }
     if (ndGst.isEmpty) {
       ndErr = 'GST number is required for distributors.';
-      notifyListeners();
+      _notify();
       return;
     }
+
     ndErr = '';
-    go('aDist');
+    savingOrg = true;
+    _notify();
+
+    try {
+      final created = await repository.createOrganization(
+        type: OrgRole.distributor,
+        name: ndName,
+        place: ndPlace,
+        mobile: ndMobile,
+        gst: ndGst,
+      );
+      if (_disposed) return;
+      distributors = await repository.directory(OrgRole.distributor);
+      savingOrg = false;
+      ndName = ndMobile = ndPlace = ndGst = '';
+      flash('${created.name} added · ${created.id}');
+      go('aDist');
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      savingOrg = false;
+      ndErr = e.message;
+      _notify();
+    }
   }
 
   bool get ndMobileError => ndErr.isNotEmpty && !_mobileRe.hasMatch(ndMobile);
@@ -317,58 +417,169 @@ class AppState extends ChangeNotifier {
     return '—';
   }
 
-  List<Transfer> get transfersFiltered => tFilter == 'all'
-      ? kTransfers
-      : kTransfers.where((t) => t.status == tFilter).toList();
+  List<TransferRecord> get transfersFiltered => tFilter == 'all'
+      ? transfers
+      : transfers.where((t) => t.status.wire == tFilter).toList();
 
-  void createTransfer() {
+  bool creatingTransfer = false;
+
+  Future<void> createTransfer() async {
     if (tStart.length != 8 || tEnd.length != 8) {
       tErr = 'Serials are 8 digits, e.g. 06260001.';
-      notifyListeners();
+      _notify();
       return;
     }
-    final s = int.parse(tStart), e = int.parse(tEnd);
-    if (e < s) {
+    if (int.parse(tEnd) < int.parse(tStart)) {
       tErr = 'End serial is lower than the start serial. Swap them around.';
-      notifyListeners();
+      _notify();
       return;
     }
-    if (s < 6260101) {
-      tErr =
-          'Serials 06260001–06260100 are already transferred to Krishna Agri (TRF-2261).';
-      notifyListeners();
-      return;
-    }
+
     tErr = '';
-    go('aTransferDetail');
+    creatingTransfer = true;
+    _notify();
+
+    try {
+      // Whether the whole range is actually free to send is the database's
+      // call, not the client's — it checks every serial in one statement.
+      final created = await repository.createTransfer(
+        fromOrgId: orgId,
+        toOrgId: tTo,
+        serialStart: tStart,
+        serialEnd: tEnd,
+        markShipped: false,
+      );
+      if (_disposed) return;
+      creatingTransfer = false;
+      selectedTransfer = created;
+      transfers = await repository.transfersFrom(orgId);
+      tStart = tEnd = '';
+      go('aTransferDetail');
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      creatingTransfer = false;
+      tErr = e.message;
+      _notify();
+    }
   }
 
   // ---- admin: returns -------------------------------------------------------
-  bool returnResolved = false;
-  void acceptReturn() {
-    returnResolved = true;
-    notifyListeners();
+  bool resolvingReturn = false;
+
+  /// True once the open escalation has been accepted, which is what shows the
+  /// confirmation banner on the detail screen.
+  bool get returnResolved => selectedReturn?.isAccepted ?? false;
+
+  void openReturn(ReturnRecord record) {
+    selectedReturn = record;
+    go('aReturnDetail');
   }
 
-  void rejectReturn() => flash('Return rejected — dealer notified.');
+  /// The detail screens render whatever was last selected here, which is how a
+  /// tapped list row decides what they show.
+  void openTransfer(TransferRecord record) {
+    selectedTransfer = record;
+    go('aTransferDetail');
+  }
 
-  // ---- admin: lookup ----------------------------------------------------------
+  /// Serial ranges held by [selectedOrg], loaded on demand for its detail page.
+  List<StockRange> selectedOrgRanges = const [];
+
+  void openOrg(OrgSummary record) {
+    selectedOrg = record;
+    selectedOrgRanges = const [];
+    go('aDistDetail');
+    unawaited(_loadOrgRanges(record.id));
+  }
+
+  Future<void> _loadOrgRanges(String targetOrgId) async {
+    try {
+      final snapshot = await repository.stockFor(targetOrgId, serialSample: 0);
+      if (_disposed || selectedOrg?.id != targetOrgId) return;
+      selectedOrgRanges = snapshot.ranges;
+      _notify();
+    } on RepositoryException {
+      // The detail page still renders without the range breakdown.
+    }
+  }
+
+  void openSale(SaleRecord record) {
+    selectedSale = record;
+    go('lSaleDetail');
+  }
+
+  Future<void> acceptReturn() => _resolveReturn(accept: true);
+  Future<void> rejectReturn() => _resolveReturn(accept: false);
+
+  Future<void> _resolveReturn({required bool accept}) async {
+    final target = selectedReturn;
+    if (target == null || resolvingReturn) return;
+
+    resolvingReturn = true;
+    _notify();
+
+    try {
+      final updated = await repository.resolveReturn(target.id, accept: accept);
+      if (_disposed) return;
+      selectedReturn = updated;
+      returns = await repository.returnsFor(orgId: orgId, role: orgRole);
+      metrics = await repository.metrics(orgId: orgId, role: orgRole);
+      resolvingReturn = false;
+      flash(
+        accept
+            ? '${updated.id} accepted · credit note issued'
+            : '${updated.id} rejected — dealer notified.',
+      );
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      resolvingReturn = false;
+      flash(e.message);
+    }
+  }
+
+  // ---- lookup / warranty check -------------------------------------------------
   String lookup = '';
-  String? lookupRes;
+  SerialTrace? trace;
+  bool lookingUp = false;
+  int _lookupSeq = 0;
 
   void setLookup(String v) {
     lookup = v;
-    notifyListeners();
+    trace = null;
+    _notify();
   }
 
-  void doLookup() {
+  Future<void> doLookup() async {
     final v = lookup.trim();
-    lookupRes = v == '06260014' ? 'found' : 'missing';
-    notifyListeners();
+    if (v.isEmpty) return;
+
+    final seq = ++_lookupSeq;
+    lookingUp = true;
+    _notify();
+
+    try {
+      final result = await repository.traceSerial(v);
+      if (_disposed || seq != _lookupSeq) return;
+      trace = result;
+    } on RepositoryException catch (e) {
+      if (_disposed || seq != _lookupSeq) return;
+      trace = SerialTrace.notFound(v);
+      flash(e.message);
+    } finally {
+      if (!_disposed && seq == _lookupSeq) {
+        lookingUp = false;
+        _notify();
+      }
+    }
   }
 
-  bool get lookupFound => lookupRes == 'found';
-  bool get lookupMissing => lookupRes == 'missing';
+  /// Admin traces any serial that exists; a dealer's warranty check only counts
+  /// a sale made by that dealer as "covered".
+  bool get lookupFound => orgRole == OrgRole.dealer
+      ? (trace?.isSold ?? false) && trace!.soldBy(orgId)
+      : trace?.exists ?? false;
+
+  bool get lookupMissing => trace != null && !lookupFound;
 
   // ---- distributor: new dealer ----------------------------------------------
   String ddName = '', ddMobile = '', ddPlace = '', ddGst = '', ddErr = '';
@@ -393,19 +604,42 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void saveDealer() {
+  Future<void> saveDealer() async {
     if (ddName.isEmpty || ddPlace.isEmpty) {
       ddErr = 'Shop name and place are required.';
-      notifyListeners();
+      _notify();
       return;
     }
     if (!_mobileRe.hasMatch(ddMobile)) {
       ddErr = 'Enter a valid 10-digit mobile number.';
-      notifyListeners();
+      _notify();
       return;
     }
+
     ddErr = '';
-    go('dDealers');
+    savingOrg = true;
+    _notify();
+
+    try {
+      final created = await repository.createOrganization(
+        type: OrgRole.dealer,
+        name: ddName,
+        place: ddPlace,
+        mobile: ddMobile,
+        gst: ddGst.isEmpty ? null : ddGst,
+      );
+      if (_disposed) return;
+      dealers = await repository.directory(OrgRole.dealer);
+      savingOrg = false;
+      ddName = ddMobile = ddPlace = ddGst = '';
+      flash('${created.name} added · ${created.id}');
+      go('dDealers');
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      savingOrg = false;
+      ddErr = e.message;
+      _notify();
+    }
   }
 
   // ---- distributor: send stock to dealer -------------------------------------
@@ -434,35 +668,77 @@ class AppState extends ChangeNotifier {
     return '—';
   }
 
-  void createDealerTransfer() {
+  Future<void> createDealerTransfer() async {
     if (dtStart.length != 8 || dtEnd.length != 8) {
       dtErr = 'Serials are 8 digits, e.g. 06260001.';
-      notifyListeners();
+      _notify();
       return;
     }
-    final s = int.parse(dtStart), e = int.parse(dtEnd);
-    if (e < s) {
+    if (int.parse(dtEnd) < int.parse(dtStart)) {
       dtErr = 'End serial is lower than the start serial.';
-      notifyListeners();
+      _notify();
       return;
     }
-    if (e > 6260340) {
-      dtErr =
-          'You only hold 06260001–06260340. Confirm the incoming transfer first to widen your range.';
-      notifyListeners();
-      return;
-    }
+
     dtErr = '';
-    flash('Sent to Sai Pump Center · awaiting their confirmation');
-    go('dStock');
+    creatingTransfer = true;
+    _notify();
+
+    try {
+      await repository.createTransfer(
+        fromOrgId: orgId,
+        toOrgId: dtTo,
+        serialStart: dtStart,
+        serialEnd: dtEnd,
+      );
+      if (_disposed) return;
+      creatingTransfer = false;
+      final dealerName = dealers
+          .where((d) => d.id == dtTo)
+          .map((d) => d.name)
+          .firstOrNull;
+      dtStart = dtEnd = '';
+      await refreshStock();
+      transfers = await repository.transfersFrom(orgId);
+      flash(
+        'Sent to ${dealerName ?? dtTo} · awaiting their confirmation',
+      );
+      go('dStock');
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      creatingTransfer = false;
+      dtErr = e.message;
+      _notify();
+    }
   }
 
   // ---- distributor: incoming -------------------------------------------------
-  final Map<String, bool> confirmed = {};
+  /// Transfer ids currently being confirmed, so each card can show its own
+  /// pending state.
+  final Set<String> confirming = {};
 
-  void confirmDelivery(String id) {
-    confirmed[id] = true;
-    flash('$id delivered · stock updated');
+  bool isConfirmed(String id) =>
+      incoming.any((t) => t.id == id && t.isDelivered);
+
+  Future<void> confirmDelivery(String id) async {
+    if (confirming.contains(id)) return;
+    confirming.add(id);
+    _notify();
+
+    try {
+      final updated = await repository.confirmTransfer(id, orgId: orgId);
+      if (_disposed) return;
+      // Ownership of the whole range has moved, so stock and metrics change.
+      incoming = await repository.incomingFor(orgId);
+      await refreshStock();
+      metrics = await repository.metrics(orgId: orgId, role: orgRole);
+      confirming.remove(id);
+      flash('${updated.id} delivered · ${updated.qty} units added to your stock');
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      confirming.remove(id);
+      flash(e.message);
+    }
   }
 
   // ---- dealer: sell flow ------------------------------------------------------
@@ -676,9 +952,39 @@ class AppState extends ChangeNotifier {
   // ---- dealer: replace flow ---------------------------------------------------
   String rSerial = '', rReason = '', rNew = '', rErr = '';
 
+  /// Warranty record for the serial being replaced.
+  SerialTrace? rTrace;
+  bool rChecking = false;
+  bool replacing = false;
+  int _replaceCheckSeq = 0;
+
   void setRSerial(String v) {
     rSerial = v;
-    notifyListeners();
+    rTrace = null;
+    rErr = '';
+    _notify();
+    if (v.length == 8) unawaited(_checkReplaceSerial(v));
+  }
+
+  Future<void> _checkReplaceSerial(String serial) async {
+    final seq = ++_replaceCheckSeq;
+    rChecking = true;
+    _notify();
+
+    try {
+      final result = await repository.traceSerial(serial);
+      if (_disposed || seq != _replaceCheckSeq) return;
+      rTrace = result;
+    } on RepositoryException catch (e) {
+      if (_disposed || seq != _replaceCheckSeq) return;
+      rTrace = SerialTrace.notFound(serial);
+      rErr = e.message;
+    } finally {
+      if (!_disposed && seq == _replaceCheckSeq) {
+        rChecking = false;
+        _notify();
+      }
+    }
   }
 
   void setRReason(String v) {
@@ -692,29 +998,72 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get rFound => rSerial == '06251884';
-  bool get rMissing => rSerial.length == 8 && rSerial != '06251884';
-  String get rSerialShown => rSerial.isNotEmpty ? rSerial : '06251884';
-  String get rNewShown => rNew.isNotEmpty ? rNew : '06260031';
+  /// Replaceable only when this dealer sold it and the cover is still live.
+  bool get rFound =>
+      (rTrace?.isSold ?? false) && rTrace!.soldBy(orgId) && rTrace!.warrantyActive;
+
+  bool get rMissing => rTrace != null && !rFound;
+
+  String get rSerialShown => rSerial.isNotEmpty ? rSerial : '—';
+  String get rNewShown =>
+      rNew.isNotEmpty ? rNew : (replacementOptions.firstOrNull?.serial ?? '—');
+
+  /// The date the swapped-in unit inherits — no new warranty period starts.
+  String get rWarrantyEndShown => rTrace?.sale?.warrantyEndLabel ?? '—';
+
+  /// Enters the replace flow with the serial already filled in, from a sale
+  /// row or a warranty check.
+  void startReplace(String serial) {
+    rNew = '';
+    rErr = '';
+    setRSerial(serial);
+    go('lRep1');
+  }
 
   void toRep2() {
-    if (rSerial != '06251884') return;
+    if (!rFound) return;
     go('lRep2');
   }
 
-  void doReplace() {
+  Future<void> doReplace() async {
     if (rNew.isEmpty) {
       rErr = 'Pick a replacement serial from your stock.';
-      notifyListeners();
+      _notify();
       return;
     }
+    if (replacing) return;
+
     rErr = '';
-    go('lRepDone');
+    replacing = true;
+    _notify();
+
+    try {
+      await repository.replaceUnit(
+        orgId: orgId,
+        damagedSerial: rSerial,
+        replacementSerial: rNew,
+      );
+      if (_disposed) return;
+      replacing = false;
+      // The swapped-out unit is now held as damaged and the replacement has
+      // left stock, so both lists change.
+      await refreshStock();
+      damagedHeld = await repository.damagedHeldBy(orgId);
+      replacementOptions = await repository.replacementOptions(orgId);
+      mySales = await repository.salesFor(orgId);
+      go('lRepDone');
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      replacing = false;
+      rErr = e.message;
+      _notify();
+    }
   }
 
   // ---- dealer: escalate ---------------------------------------------------------
-  String eSerial = '06251884', eReason = '', eErr = '';
+  String eSerial = '', eReason = '', eErr = '', eEvidencePath = '';
   bool eEvidence = false;
+  bool escalating = false;
 
   void setEReason(String v) {
     eReason = v;
@@ -723,28 +1072,60 @@ class AppState extends ChangeNotifier {
 
   void pickDamagedHeld(String s) {
     eSerial = s;
+    eErr = '';
     notifyListeners();
   }
 
   void attachEvidence() {
     eEvidence = true;
+    eEvidencePath = 'damage-${eSerial.isEmpty ? "unit" : eSerial}.jpg';
     eErr = '';
     notifyListeners();
   }
 
-  void submitEscalation() {
+  Future<void> submitEscalation() async {
+    if (eSerial.isEmpty) {
+      eErr = 'Pick the damaged unit you are escalating.';
+      _notify();
+      return;
+    }
     if (eReason.trim().isEmpty) {
       eErr = 'Describe the fault so Admin can assess the claim.';
-      notifyListeners();
+      _notify();
       return;
     }
     if (!eEvidence) {
       eErr = 'A photo of the damaged unit is required for escalation.';
-      notifyListeners();
+      _notify();
       return;
     }
+    if (escalating) return;
+
     eErr = '';
-    flash('Escalated to Admin · RTN-0043 created');
+    escalating = true;
+    _notify();
+
+    try {
+      final created = await repository.raiseReturn(
+        orgId: orgId,
+        serial: eSerial,
+        reason: eReason,
+        evidencePath: eEvidencePath,
+      );
+      if (_disposed) return;
+      escalating = false;
+      eReason = '';
+      eEvidence = false;
+      eEvidencePath = '';
+      damagedHeld = await repository.damagedHeldBy(orgId);
+      returns = await repository.returnsFor(orgId: orgId, role: orgRole);
+      flash('Escalated to Admin · ${created.id} created');
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      escalating = false;
+      eErr = e.message;
+      _notify();
+    }
   }
 
   // ---- stock ------------------------------------------------------------------------
@@ -804,6 +1185,218 @@ class AppState extends ChangeNotifier {
 
   /// True once loaded and genuinely holding nothing.
   bool get stockIsEmpty => stockCount == 0;
+
+  // ---- loaded data ------------------------------------------------------------------
+  // Everything below is populated by [bootstrap] and kept fresh by [go] and by
+  // the write actions. Defaults are empty rather than null so screens render
+  // their empty state instead of crashing before the first load lands.
+
+  DashboardMetrics metrics = const DashboardMetrics.empty();
+  List<TransferRecord> transfers = const [];
+  List<TransferRecord> incoming = const [];
+  List<ReturnRecord> returns = const [];
+  List<SaleRecord> mySales = const [];
+  List<SaleRecord> networkSales = const [];
+  List<OrgSummary> distributors = const [];
+  List<OrgSummary> dealers = const [];
+  List<NotificationRecord> notifications = const [];
+  List<HeldUnit> damagedHeld = const [];
+  List<HeldUnit> replacementOptions = const [];
+  List<MonthlySales> salesChart = const [];
+
+  /// Export rows on the reports screen, sized from the real record counts.
+  List<({String name, String rows})> get exportRows => [
+    (
+      name: 'Sales register',
+      rows: '${thousands(networkSales.length)} rows · last 100',
+    ),
+    (name: 'Stock movement', rows: '${transfers.length} transfers'),
+    (name: 'Warranty claims', rows: '${returns.length} rows'),
+    (
+      name: 'Distributor & dealer master',
+      rows: '${distributors.length} + ${dealers.length} rows',
+    ),
+  ];
+
+  /// Rows the detail screens render. Set by the list row that was tapped.
+  TransferRecord? selectedTransfer;
+  ReturnRecord? selectedReturn;
+  OrgSummary? selectedOrg;
+  SaleRecord? selectedSale;
+
+  bool loading = false;
+  String loadError = '';
+
+  OrgRole get orgRole => user?.role ?? _roleFromUiKey(role);
+
+  static OrgRole _roleFromUiKey(String key) => switch (key) {
+    'admin' => OrgRole.admin,
+    'dist' => OrgRole.distributor,
+    _ => OrgRole.dealer,
+  };
+
+  /// Guards every bulk load the same way [_stockSeq] guards stock: a load
+  /// started for one session must not land after the user has switched roles
+  /// or signed out.
+  int _loadSeq = 0;
+
+  /// Loads everything the current session can see, in parallel. Called once on
+  /// construction and again after sign-in; [go] then refreshes the narrower
+  /// slice each screen needs.
+  Future<void> bootstrap() async {
+    final seq = ++_loadSeq;
+    final scopedOrg = orgId;
+    final scopedRole = orgRole;
+
+    loading = true;
+    loadError = '';
+    _notify();
+
+    try {
+      final results = await Future.wait([
+        repository.metrics(orgId: scopedOrg, role: scopedRole),
+        repository.stockFor(scopedOrg),
+        repository.transfersFrom(scopedOrg),
+        repository.incomingFor(scopedOrg),
+        repository.returnsFor(orgId: scopedOrg, role: scopedRole),
+        repository.salesFor(scopedOrg),
+        repository.networkSales(orgId: scopedOrg, role: scopedRole),
+        repository.notificationsFor(orgId: scopedOrg, role: scopedRole),
+        repository.directory(OrgRole.distributor),
+        repository.directory(OrgRole.dealer),
+        repository.damagedHeldBy(scopedOrg),
+        repository.replacementOptions(scopedOrg),
+        repository.organization(scopedOrg),
+        repository.salesByMonth(orgId: scopedOrg, role: scopedRole),
+      ]);
+
+      if (_disposed || seq != _loadSeq) return;
+
+      metrics = results[0] as DashboardMetrics;
+      stock = results[1] as StockSnapshot;
+      transfers = results[2] as List<TransferRecord>;
+      incoming = results[3] as List<TransferRecord>;
+      returns = results[4] as List<ReturnRecord>;
+      mySales = results[5] as List<SaleRecord>;
+      networkSales = results[6] as List<SaleRecord>;
+      notifications = results[7] as List<NotificationRecord>;
+      distributors = results[8] as List<OrgSummary>;
+      dealers = results[9] as List<OrgSummary>;
+      damagedHeld = results[10] as List<HeldUnit>;
+      replacementOptions = results[11] as List<HeldUnit>;
+      myOrg = results[12] as Organization?;
+      salesChart = results[13] as List<MonthlySales>;
+
+      _applyDefaultSelections();
+    } on RepositoryException catch (e) {
+      if (_disposed || seq != _loadSeq) return;
+      loadError = e.message;
+    } finally {
+      if (!_disposed && seq == _loadSeq) {
+        loading = false;
+        _notify();
+      }
+    }
+  }
+
+  /// Detail screens are reachable directly (deep link, tab restore) without a
+  /// list row having been tapped, so seed sensible defaults.
+  void _applyDefaultSelections() {
+    selectedTransfer ??= transfers.isNotEmpty
+        ? transfers.first
+        : (incoming.isNotEmpty ? incoming.first : null);
+    selectedReturn ??= returns.isNotEmpty ? returns.first : null;
+    selectedOrg ??= distributors.isNotEmpty ? distributors.first : null;
+    selectedSale ??= networkSales.isNotEmpty
+        ? networkSales.first
+        : (mySales.isNotEmpty ? mySales.first : null);
+
+    if (eSerial.isEmpty && damagedHeld.isNotEmpty) {
+      eSerial = damagedHeld.first.serial;
+    }
+    if (tTo.isEmpty && distributors.isNotEmpty) tTo = distributors.first.id;
+    if (dtTo.isEmpty && dealers.isNotEmpty) dtTo = dealers.first.id;
+  }
+
+  /// Refreshes just the data the screen being opened depends on, so lists are
+  /// current without re-running the whole bootstrap on every navigation.
+  Future<void> _refreshFor(String screen) async {
+    final scopedOrg = orgId;
+    final scopedRole = orgRole;
+
+    Future<void> run(Future<void> Function() body) async {
+      try {
+        await body();
+        if (!_disposed) _notify();
+      } on RepositoryException catch (e) {
+        if (_disposed) return;
+        loadError = e.message;
+        _notify();
+      }
+    }
+
+    switch (screen) {
+      case 'aDash' || 'dDash' || 'lDash':
+        await run(() async {
+          metrics = await repository.metrics(orgId: scopedOrg, role: scopedRole);
+        });
+      case 'aTransfers':
+        await run(() async {
+          transfers = await repository.transfersFrom(scopedOrg);
+        });
+      case 'dIncoming':
+        await run(() async {
+          incoming = await repository.incomingFor(scopedOrg);
+        });
+      case 'aReturns':
+        await run(() async {
+          returns = await repository.returnsFor(orgId: scopedOrg, role: scopedRole);
+        });
+      case 'aDist':
+        await run(() async {
+          distributors = await repository.directory(OrgRole.distributor);
+        });
+      case 'dDealers' || 'dTransferNew':
+        await run(() async {
+          dealers = await repository.directory(OrgRole.dealer);
+        });
+      case 'aSales' || 'dSales':
+        await run(() async {
+          networkSales = await repository.networkSales(
+            orgId: scopedOrg,
+            role: scopedRole,
+          );
+        });
+      case 'lSales':
+        await run(() async {
+          mySales = await repository.salesFor(scopedOrg);
+        });
+      case 'lStock' || 'dStock' || 'lSell1':
+        await refreshStock();
+      case 'lRep2':
+        await run(() async {
+          replacementOptions = await repository.replacementOptions(scopedOrg);
+        });
+      case 'lReturnNew':
+        await run(() async {
+          damagedHeld = await repository.damagedHeldBy(scopedOrg);
+        });
+      case 'aReports':
+        await run(() async {
+          salesChart = await repository.salesByMonth(
+            orgId: scopedOrg,
+            role: scopedRole,
+          );
+        });
+      case 'aNotif' || 'lNotif':
+        await run(() async {
+          notifications = await repository.notificationsFor(
+            orgId: scopedOrg,
+            role: scopedRole,
+          );
+        });
+    }
+  }
 
   @override
   void dispose() {

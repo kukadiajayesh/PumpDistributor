@@ -61,9 +61,11 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
                     onChanged: s.setRSerial,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Must be a unit you sold and still under warranty. Try 06251884.',
-                    style: TextStyle(
+                  Text(
+                    s.rChecking
+                        ? 'Checking the sale record…'
+                        : 'Must be a unit you sold and still under warranty.',
+                    style: const TextStyle(
                       fontSize: 11,
                       color: AppColors.textSecondary,
                       height: 1.5,
@@ -82,19 +84,19 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
                         children: [
                           const EyebrowLabel('Original sale'),
                           const SizedBox(height: 9),
-                          _kv('Farmer', 'Ramesh Patil'),
+                          _kv('Farmer', s.rTrace!.sale!.farmerName),
                           const SizedBox(height: 8),
-                          _kv('Sold on', 'Mar 14, 2026'),
+                          _kv('Sold on', s.rTrace!.sale!.soldOnLabel),
                           const SizedBox(height: 8),
                           _kv(
                             'Warranty ends',
-                            'Mar 14, 2027',
+                            s.rTrace!.sale!.warrantyEndLabel,
                             valueColor: AppColors.navy,
                           ),
                           const SizedBox(height: 8),
                           _kv(
                             'Days left',
-                            '226 days',
+                            '${s.rTrace!.daysRemaining} days',
                             valueColor: AppColors.green,
                           ),
                         ],
@@ -126,10 +128,10 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
                   const SizedBox(height: 20),
                   PrimaryPillButton(
                     label: 'Pick replacement',
-                    background: s.rSerial == '06251884'
+                    background: s.rFound
                         ? AppColors.navy
                         : const Color(0xFFC4C4C4),
-                    onPressed: s.toRep2,
+                    onPressed: s.rFound ? s.toRep2 : null,
                   ),
                 ],
               ),

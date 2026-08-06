@@ -5,7 +5,6 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/radio_option_tile.dart';
-import '../../data/mock_data.dart';
 
 class DealerRep2Screen extends StatelessWidget {
   const DealerRep2Screen({super.key, required this.state});
@@ -69,9 +68,17 @@ class DealerRep2Screen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const EyebrowLabel('Available in your stock · 46'),
+                  EyebrowLabel('Available in your stock · ${s.stockCount}'),
                   const SizedBox(height: 9),
-                  for (final o in kRepStock) ...[
+                  if (s.replacementOptions.isEmpty)
+                    const Text(
+                      'You have no units in stock to swap in.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  for (final o in s.replacementOptions) ...[
                     RadioOptionTile(
                       title: o.serial,
                       subtitle: o.note,
@@ -96,29 +103,31 @@ class DealerRep2Screen extends StatelessWidget {
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        EyebrowLabel(
+                      children: [
+                        const EyebrowLabel(
                           'Warranty carried over',
                           color: AppColors.greenDark,
                         ),
-                        SizedBox(height: 6),
+                        const SizedBox(height: 6),
                         Text.rich(
                           TextSpan(
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 13,
                               color: AppColors.greenDark,
                               height: 1.5,
                             ),
                             children: [
-                              TextSpan(
+                              const TextSpan(
                                 text:
                                     'The new unit keeps the original end date — ',
                               ),
                               TextSpan(
-                                text: 'Mar 14, 2027',
-                                style: TextStyle(fontWeight: FontWeight.w700),
+                                text: s.rWarrantyEndShown,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                              TextSpan(
+                              const TextSpan(
                                 text: '. No new warranty period starts.',
                               ),
                             ],
@@ -140,8 +149,9 @@ class DealerRep2Screen extends StatelessWidget {
                   ],
                   const SizedBox(height: 20),
                   PrimaryPillButton(
-                    label: 'Confirm swap',
-                    onPressed: s.doReplace,
+                    label: s.replacing ? 'Swapping…' : 'Confirm swap',
+                    loading: s.replacing,
+                    onPressed: s.replacing ? null : s.doReplace,
                   ),
                 ],
               ),

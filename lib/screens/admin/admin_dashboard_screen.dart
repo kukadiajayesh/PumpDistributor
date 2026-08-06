@@ -5,7 +5,9 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
-import '../../data/mock_data.dart';
+import '../../theme/status_styles.dart';
+import '../../models/transfer.dart';
+import '../../util/format.dart';
 
 class AdminDashboardScreen extends StatelessWidget {
   const AdminDashboardScreen({super.key, required this.state});
@@ -13,7 +15,8 @@ class AdminDashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final topTransfers = kTransfers.take(3).toList();
+    final metrics = state.metrics;
+    final topTransfers = state.transfers.take(3).toList();
     return Column(
       children: [
         NavyHeader(
@@ -61,9 +64,9 @@ class AdminDashboardScreen extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text(
-                      '7',
-                      style: TextStyle(
+                    Text(
+                      '${metrics.pendingReturns}',
+                      style: const TextStyle(
                         fontSize: 40,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -75,7 +78,7 @@ class AdminDashboardScreen extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 7),
                         child: Text(
-                          'from 4 dealers · oldest 6 days',
+                          metrics.returnsSummary,
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.white.withValues(alpha: 0.75),
@@ -107,16 +110,16 @@ class AdminDashboardScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const StatCard(
+                      StatCard(
                         label: 'Sales this month',
-                        value: '1,248',
-                        delta: '▲ 12% vs June',
+                        value: thousands(metrics.salesThisMonth),
+                        delta: metrics.salesDeltaLabel,
                       ),
                       const SizedBox(width: 12),
-                      const StatCard(
+                      StatCard(
                         label: 'Stock in network',
-                        value: '3,410',
-                        delta: 'across 18 distributors',
+                        value: thousands(metrics.networkStock),
+                        delta: 'across ${metrics.distributorCount} distributors',
                         deltaColor: AppColors.textSecondary,
                       ),
                     ],
@@ -194,19 +197,25 @@ class AdminDashboardScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < topTransfers.length; i++)
-                          CardListRow(
-                            showDivider: i != topTransfers.length - 1,
-                            onTap: () => state.go('aTransferDetail'),
-                            child: _transferRow(topTransfers[i]),
-                          ),
-                      ],
+                  if (topTransfers.isEmpty)
+                    const EmptyState(
+                      title: 'No transfers yet',
+                      body: 'Stock you send to distributors will appear here.',
+                    )
+                  else
+                    AppCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < topTransfers.length; i++)
+                            CardListRow(
+                              showDivider: i != topTransfers.length - 1,
+                              onTap: () => state.openTransfer(topTransfers[i]),
+                              child: _transferRow(topTransfers[i]),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -216,18 +225,18 @@ class AdminDashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _transferRow(Transfer t) {
-    final style = kStatusStyle[t.status]!;
+  Widget _transferRow(TransferRecord t) {
+    final style = kStatusStyle[t.status.wire]!;
     return Row(
       children: [
-        StatusPill(label: t.status, tint: style.tint, color: style.color),
+        StatusPill(label: t.status.wire, tint: style.tint, color: style.color),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                t.to,
+                t.toName ?? t.toOrgId,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -238,7 +247,7 @@ class AdminDashboardScreen extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                '${t.range} · ${t.date}',
+                '${t.rangeLabel} · ${t.dateLabel}',
                 style: const TextStyle(
                   fontSize: 11,
                   color: AppColors.textSecondary,

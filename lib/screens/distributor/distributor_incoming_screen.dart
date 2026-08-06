@@ -3,7 +3,8 @@ import '../../state/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
-import '../../data/mock_data.dart';
+import '../../theme/status_styles.dart';
+import '../../models/transfer.dart';
 
 class DistributorIncomingScreen extends StatelessWidget {
   const DistributorIncomingScreen({super.key, required this.state});
@@ -15,28 +16,33 @@ class DistributorIncomingScreen extends StatelessWidget {
       children: [
         const NavyHeader(eyebrow: 'Distributor', title: 'Incoming from Admin'),
         Expanded(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final t in kIncoming) ...[
-                    _IncomingCard(
-                      transfer: t,
-                      done: state.confirmed[t.id] == true,
-                      onConfirm: () => state.confirmDelivery(t.id),
+          child: state.incoming.isEmpty
+              ? const EmptyState(
+                  title: 'Nothing incoming',
+                  body: 'Stock sent to you by Admin will appear here to confirm.',
+                )
+              : SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final t in state.incoming) ...[
+                          _IncomingCard(
+                            transfer: t,
+                            busy: state.confirming.contains(t.id),
+                            onConfirm: () => state.confirmDelivery(t.id),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        if (state.toast.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          ToastBanner(message: state.toast),
+                        ],
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                  ],
-                  if (state.toast.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    ToastBanner(message: state.toast),
-                  ],
-                ],
-              ),
-            ),
-          ),
+                  ),
+                ),
         ),
       ],
     );
@@ -46,22 +52,26 @@ class DistributorIncomingScreen extends StatelessWidget {
 class _IncomingCard extends StatelessWidget {
   const _IncomingCard({
     required this.transfer,
-    required this.done,
+    required this.busy,
     required this.onConfirm,
   });
-  final IncomingTransfer transfer;
-  final bool done;
+  final TransferRecord transfer;
+
+  /// True while this card's confirmation is in flight.
+  final bool busy;
   final VoidCallback onConfirm;
 
   @override
   Widget build(BuildContext context) {
-    final waiting = transfer.status == 'created';
-    final status = done ? 'delivered' : transfer.status;
-    final style = kStatusStyle[status]!;
+    final done = transfer.isDelivered;
+    final waiting = transfer.isAwaitingShipment;
+    final style = kStatusStyle[transfer.status.wire]!;
     final ctaLabel = done
         ? 'Delivered · ${transfer.qty} units added to your stock'
         : waiting
         ? 'Not shipped yet — you can confirm once Admin marks it shipped.'
+        : busy
+        ? 'Confirming…'
         : 'Confirm delivery';
     return AppCard(
       child: Column(
@@ -79,12 +89,16 @@ class _IncomingCard extends StatelessWidget {
                   color: AppColors.navy,
                 ),
               ),
-              StatusPill(label: status, tint: style.tint, color: style.color),
+              StatusPill(
+                label: transfer.status.wire,
+                tint: style.tint,
+                color: style.color,
+              ),
             ],
           ),
           const SizedBox(height: 9),
           Text(
-            transfer.range,
+            transfer.rangeLabel,
             style: monoStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 7),
@@ -98,11 +112,17 @@ class _IncomingCard extends StatelessWidget {
                   color: AppColors.textSecondary,
                 ),
               ),
-              Text(
-                'Shipped ${transfer.date}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
+              // Flexible so a longer status ("Not shipped yet") shortens
+              // instead of overflowing the card.
+              Flexible(
+                child: Text(
+                  transfer.shippedSummary,
+                  textAlign: TextAlign.right,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
             ],
@@ -134,7 +154,11 @@ class _IncomingCard extends StatelessWidget {
                       ),
                     ),
                   )
-                : PrimaryPillButton(label: ctaLabel, onPressed: onConfirm),
+                : PrimaryPillButton(
+                    label: ctaLabel,
+                    loading: busy,
+                    onPressed: busy ? null : onConfirm,
+                  ),
           ),
         ],
       ),
