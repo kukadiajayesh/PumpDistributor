@@ -74,6 +74,7 @@ class DistributorStockScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (ranges.isEmpty)
                     const EmptyState(

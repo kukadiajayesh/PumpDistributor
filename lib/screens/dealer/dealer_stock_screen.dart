@@ -125,6 +125,7 @@ class DealerStockScreen extends StatelessWidget {
     }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final range in s.stockRanges) ...[
           _rangeCard(s, range),
