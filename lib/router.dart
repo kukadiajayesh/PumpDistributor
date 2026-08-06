@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'state/app_state.dart';
 import 'theme/app_icons.dart';
 import 'theme/app_theme.dart';
@@ -55,27 +56,68 @@ const _adminTabScreens = ['aDash', 'aTransfers', 'aDist', 'aReturns', 'aSales'];
 const _distTabScreens = ['dDash', 'dIncoming', 'dStock', 'dDealers', 'dSales'];
 const _dealerTabScreens = ['lDash', 'lSales', 'lStock', 'lLookup'];
 
-List<NavTabItem> _adminTabs() => const [
-  NavTabItem(icon: AppIcons.house, label: 'HOME', screen: 'aDash'),
-  NavTabItem(icon: AppIcons.send, label: 'TRANSFERS', screen: 'aTransfers'),
-  NavTabItem(icon: AppIcons.package, label: 'NETWORK', screen: 'aDist'),
-  NavTabItem(icon: AppIcons.rotateCcw, label: 'RETURNS', screen: 'aReturns'),
-  NavTabItem(icon: AppIcons.indianRupee, label: 'SALES', screen: 'aSales'),
+// Only the tabs that actually own a queue carry an alert dot. Admin has no
+// "ship" action, so TRANSFERS is a log rather than a to-do list, and the
+// distributor's escalations sit with Admin — showing a dot for work someone
+// else has to do is how a badge stops meaning anything.
+
+List<NavTabItem> _adminTabs(AppState state) => [
+  const NavTabItem(icon: AppIcons.house, label: 'HOME', screen: 'aDash'),
+  const NavTabItem(
+    icon: AppIcons.send,
+    label: 'TRANSFERS',
+    screen: 'aTransfers',
+  ),
+  const NavTabItem(icon: AppIcons.package, label: 'NETWORK', screen: 'aDist'),
+  NavTabItem(
+    icon: AppIcons.rotateCcw,
+    label: 'RETURNS',
+    screen: 'aReturns',
+    // Escalations only Admin can resolve.
+    alertCount: state.metrics.pendingReturns,
+  ),
+  const NavTabItem(
+    icon: AppIcons.indianRupee,
+    label: 'SALES',
+    screen: 'aSales',
+  ),
 ];
 
-List<NavTabItem> _distTabs() => const [
-  NavTabItem(icon: AppIcons.house, label: 'HOME', screen: 'dDash'),
-  NavTabItem(icon: AppIcons.inbox, label: 'INCOMING', screen: 'dIncoming'),
-  NavTabItem(icon: AppIcons.package, label: 'STOCK', screen: 'dStock'),
-  NavTabItem(icon: AppIcons.users, label: 'DEALERS', screen: 'dDealers'),
-  NavTabItem(icon: AppIcons.indianRupee, label: 'SALES', screen: 'dSales'),
+List<NavTabItem> _distTabs(AppState state) => [
+  const NavTabItem(icon: AppIcons.house, label: 'HOME', screen: 'dDash'),
+  NavTabItem(
+    icon: AppIcons.inbox,
+    label: 'INCOMING',
+    screen: 'dIncoming',
+    // Stock in transit stays in transit until it is confirmed here.
+    alertCount: state.metrics.incomingCount,
+  ),
+  const NavTabItem(icon: AppIcons.package, label: 'STOCK', screen: 'dStock'),
+  const NavTabItem(icon: AppIcons.users, label: 'DEALERS', screen: 'dDealers'),
+  const NavTabItem(
+    icon: AppIcons.indianRupee,
+    label: 'SALES',
+    screen: 'dSales',
+  ),
 ];
 
-List<NavTabItem> _dealerTabs() => const [
-  NavTabItem(icon: AppIcons.house, label: 'HOME', screen: 'lDash'),
-  NavTabItem(icon: AppIcons.indianRupee, label: 'SALES', screen: 'lSales'),
-  NavTabItem(icon: AppIcons.package, label: 'STOCK', screen: 'lStock'),
-  NavTabItem(icon: AppIcons.search, label: 'CHECK', screen: 'lLookup'),
+List<NavTabItem> _dealerTabs(AppState state) => [
+  NavTabItem(
+    icon: AppIcons.house,
+    label: 'HOME',
+    screen: 'lDash',
+    // Faulty units still to escalate. The dealer has no tab of its own for
+    // these — the card on the dashboard is the way in — so the count goes on
+    // HOME to call them back to it.
+    alertCount: state.damagedHeld.where((u) => !u.escalated).length,
+  ),
+  const NavTabItem(
+    icon: AppIcons.indianRupee,
+    label: 'SALES',
+    screen: 'lSales',
+  ),
+  const NavTabItem(icon: AppIcons.package, label: 'STOCK', screen: 'lStock'),
+  const NavTabItem(icon: AppIcons.search, label: 'CHECK', screen: 'lLookup'),
 ];
 
 /// Builds the widget for the current `state.screen`, plus the bottom nav
@@ -104,25 +146,33 @@ class AppRouter extends StatelessWidget {
 
     final bottomNav = switch (tabRole) {
       'admin' => RoleBottomNav(
-        items: _adminTabs(),
+        items: _adminTabs(state),
         current: screen,
         onSelect: (s) => state.go(s, asRoot: true),
       ),
       'dist' => RoleBottomNav(
-        items: _distTabs(),
+        items: _distTabs(state),
         current: screen,
         onSelect: (s) => state.go(s, asRoot: true),
       ),
       'dealer' => RoleBottomNav(
-        items: _dealerTabs(),
+        items: _dealerTabs(state),
         current: screen,
         onSelect: (s) => state.go(s, asRoot: true),
       ),
       _ => null,
     };
 
-    return Scaffold(
-      backgroundColor: AppColors.pageBackground,
+    // Sign-in is the only screen whose background runs to the device edges.
+    // `SafeArea` still keeps the form clear of the status bar and the gesture
+    // bar, but the insets it carves out are painted by the Scaffold — so
+    // leaving that light banded the forest artwork top and bottom on a device
+    // with system bars. Every other screen keeps the light page background,
+    // including the white `forgot` and `sent` screens.
+    final isSignIn = screen == 'login';
+
+    final scaffold = Scaffold(
+      backgroundColor: isSignIn ? AppColors.forest : AppColors.pageBackground,
       body: SafeArea(
         child: Stack(
           children: [
@@ -141,6 +191,20 @@ class AppRouter extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: bottomNav,
+    );
+
+    // Dark forest behind the system bars needs light icons, or the clock and
+    // the gesture pill disappear into it.
+    if (!isSignIn) return scaffold;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: AppColors.forest,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+      child: scaffold,
     );
   }
 

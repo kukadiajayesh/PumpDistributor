@@ -7,10 +7,15 @@ class NavTabItem {
     required this.icon,
     required this.label,
     required this.screen,
+    this.alertCount = 0,
   });
   final LucideGlyph icon;
   final String label;
   final String screen;
+
+  /// How many items in that section are waiting on this user — transfers to
+  /// confirm, escalations to resolve. Zero shows nothing.
+  final int alertCount;
 }
 
 /// Shared bottom tab bar shape for all three roles — 5 tabs, highlighted by
@@ -50,7 +55,54 @@ class RoleBottomNav extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppIcon(item.icon, size: 20, color: color),
+                    Semantics(
+                      label: item.alertCount > 0
+                          ? '${item.label}, ${item.alertCount} waiting'
+                          : null,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          AppIcon(item.icon, size: 20, color: color),
+                          if (item.alertCount > 0)
+                            Positioned(
+                              top: -7,
+                              right: -11,
+                              child: Container(
+                                // Grows for two digits, stays a circle at one.
+                                // Past 9 the exact number stops mattering more
+                                // than the tab bar staying legible.
+                                constraints: const BoxConstraints(minWidth: 16),
+                                height: 16,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: AppColors.red,
+                                  borderRadius: BorderRadius.circular(8),
+                                  // Ringed in the bar's own white so the badge
+                                  // stays legible against the icon.
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Text(
+                                  item.alertCount > 9
+                                      ? '9+'
+                                      : '${item.alertCount}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       item.label,
