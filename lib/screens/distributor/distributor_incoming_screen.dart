@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
@@ -19,7 +20,8 @@ class DistributorIncomingScreen extends StatelessWidget {
           child: state.incoming.isEmpty
               ? const EmptyState(
                   title: 'Nothing incoming',
-                  body: 'Stock sent to you by Admin will appear here to confirm.',
+                  body:
+                      'Stock sent to you by Admin will appear here to confirm.',
                 )
               : SingleChildScrollView(
                   child: Padding(
@@ -27,11 +29,14 @@ class DistributorIncomingScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        for (final t in state.incoming) ...[
-                          _IncomingCard(
-                            transfer: t,
-                            busy: state.confirming.contains(t.id),
-                            onConfirm: () => state.confirmDelivery(t.id),
+                        for (final (i, t) in state.incoming.indexed) ...[
+                          EntranceIn(
+                            index: i,
+                            child: _IncomingCard(
+                              transfer: t,
+                              busy: state.confirming.contains(t.id),
+                              onConfirm: () => state.confirmDelivery(t.id),
+                            ),
                           ),
                           const SizedBox(height: 12),
                         ],

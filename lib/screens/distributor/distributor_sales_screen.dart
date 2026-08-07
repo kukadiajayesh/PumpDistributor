@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
@@ -45,10 +46,14 @@ class DistributorSalesScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       for (var i = 0; i < state.networkSales.length; i++)
-                        CardListRow(
-                          showDivider: i != state.networkSales.length - 1,
-                          onTap: () => state.openSale(state.networkSales[i]),
-                          child: _row(state.networkSales[i]),
+                        EntranceIn(
+                          index: i,
+                          offset: 8,
+                          child: CardListRow(
+                            showDivider: i != state.networkSales.length - 1,
+                            onTap: () => state.openSale(state.networkSales[i]),
+                            child: _row(state.networkSales[i]),
+                          ),
                         ),
                     ],
                   ),

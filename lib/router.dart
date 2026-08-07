@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'state/app_state.dart';
 import 'theme/app_icons.dart';
+import 'theme/app_motion.dart';
 import 'theme/app_theme.dart';
 import 'widgets/bottom_nav.dart';
 import 'widgets/common.dart';
@@ -149,16 +150,19 @@ class AppRouter extends StatelessWidget {
 
     final bottomNav = switch (tabRole) {
       'admin' => RoleBottomNav(
+        key: const ValueKey('nav-admin'),
         items: _adminTabs(state),
         current: screen,
         onSelect: (s) => state.go(s, asRoot: true),
       ),
       'dist' => RoleBottomNav(
+        key: const ValueKey('nav-dist'),
         items: _distTabs(state),
         current: screen,
         onSelect: (s) => state.go(s, asRoot: true),
       ),
       'dealer' => RoleBottomNav(
+        key: const ValueKey('nav-dealer'),
         items: _dealerTabs(state),
         current: screen,
         onSelect: (s) => state.go(s, asRoot: true),
@@ -179,45 +183,115 @@ class AppRouter extends StatelessWidget {
       body: SafeArea(
         child: Stack(
           children: [
-            Positioned.fill(child: _buildScreen(screen)),
+            // Screens are swapped by id rather than pushed, so the transition
+            // between them is explicit. Its direction comes from the state:
+            // pushes come in from the trailing edge, a back press reverses it,
+            // and tab hops fade through — tabs are siblings, not a stack.
+            Positioned.fill(
+              child: ScreenTransition(
+                screenId: screen,
+                direction: NavDirection.fromSign(state.navDirection),
+                child: _buildScreen(screen),
+              ),
+            ),
             // Sheets sit over the screen they were opened from, above it but
             // below the toast so a confirmation is never hidden by the sheet
             // that produced it. Keyed by org id so switching rows rebuilds the
             // fields rather than reusing the previous row's controllers.
-            if (state.manageOrg != null)
-              Positioned.fill(
-                child: OrgManageSheet(
-                  key: ValueKey(state.manageOrg!.id),
-                  state: state,
-                ),
+            //
+            // The host stays mounted with a null child once the sheet closes:
+            // `manageOrg` is already gone by then, so without something holding
+            // the last panel there would be nothing left to animate out.
+            Positioned.fill(
+              child: BottomSheetPresence(
+                onDismiss: state.closeManage,
+                dismissible: !state.busyManagingOrg,
+                child: state.manageOrg == null
+                    ? null
+                    : OrgManageSheet(
+                        key: ValueKey(state.manageOrg!.id),
+                        state: state,
+                      ),
               ),
+            ),
             // Flash messages float above whatever screen is showing. They used
             // to be rendered inline by four screens only, so half the app's
             // confirmations and error messages were raised and never seen.
-            if (state.toast.isNotEmpty)
-              Positioned(
-                left: 20,
-                right: 20,
-                bottom: 20,
-                child: IgnorePointer(child: ToastBanner(message: state.toast)),
+            Positioned(
+              left: 20,
+              right: 20,
+              bottom: 20,
+              child: IgnorePointer(
+                child: AnimatedPresence(
+                  duration: AppDurations.base,
+                  transitionBuilder: (context, animation, child) {
+                    final eased = animation.drive(
+                      CurveTween(curve: AppCurves.standard),
+                    );
+                    return FadeTransition(
+                      opacity: eased,
+                      child: SlideTransition(
+                        position: eased.drive(
+                          Tween(begin: const Offset(0, 0.6), end: Offset.zero),
+                        ),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: state.toast.isEmpty
+                      ? null
+                      : ToastBanner(message: state.toast),
+                ),
               ),
+            ),
           ],
         ),
       ),
-      bottomNavigationBar: bottomNav,
+      // The bar itself comes and goes as the user moves between tabbed screens
+      // and the forms opened from them, so that swap is animated too rather
+      // than snapping a 60px block in and out of the layout.
+      bottomNavigationBar: AnimatedSwitcher(
+        duration: AppDurations.base,
+        switchInCurve: AppCurves.enter,
+        switchOutCurve: AppCurves.exit,
+        transitionBuilder: (child, animation) => SizeTransition(
+          sizeFactor: animation,
+          alignment: Alignment.topCenter,
+          child: FadeTransition(opacity: animation, child: child),
+        ),
+        child: bottomNav ?? const SizedBox.shrink(key: ValueKey('nav-none')),
+      ),
     );
 
-    // Dark forest behind the system bars needs light icons, or the clock and
-    // the gesture pill disappear into it.
-    if (!isSignIn) return scaffold;
+    // The overlay style has to be declared on *every* screen, not just the
+    // dark one. It is a single global setting, so a screen that declares
+    // nothing simply keeps whatever the last one asked for — which left the
+    // whole app wearing sign-in's white icons, invisible on the light
+    // backgrounds behind them from the first screen after login onwards.
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: AppColors.forest,
-        systemNavigationBarIconBrightness: Brightness.light,
-      ),
+      value: isSignIn
+          // Dark forest behind the system bars needs light icons, or the clock
+          // and the gesture pill disappear into it.
+          ? SystemUiOverlayStyle.light.copyWith(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
+              systemNavigationBarColor: AppColors.forest,
+              systemNavigationBarIconBrightness: Brightness.light,
+            )
+          // Everywhere else the bars sit on the light page background, so the
+          // icons have to be dark. The gesture bar takes the colour of what
+          // actually paints behind it: the white tab bar where there is one,
+          // the scaffold otherwise.
+          : SystemUiOverlayStyle.dark.copyWith(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.dark,
+              statusBarBrightness: Brightness.light,
+              systemNavigationBarColor: bottomNav != null
+                  ? Colors.white
+                  : AppColors.pageBackground,
+              systemNavigationBarIconBrightness: Brightness.dark,
+            ),
       child: scaffold,
     );
   }

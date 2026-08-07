@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/organization.dart';
 import '../state/app_state.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 import 'inputs.dart';
@@ -51,121 +52,139 @@ class _OrgManageSheetState extends State<OrgManageSheet> {
 
     final isDistributor = target.org.role == OrgRole.distributor;
     final noun = isDistributor ? 'distributor' : 'dealer';
-    final busy = s.savingOrgEdit || s.deletingOrg || s.resendingInvite;
+    final busy = s.busyManagingOrg;
 
-    return Stack(
-      children: [
-        // Tapping the scrim is the same as pressing back.
-        Positioned.fill(
-          child: GestureDetector(
-            onTap: busy ? null : s.closeManage,
-            child: Container(color: Colors.black.withValues(alpha: 0.42)),
+    // The scrim, the bottom alignment and the slide are the presentation's job
+    // (`BottomSheetPresence` in the router) — this builds the panel only, so
+    // that it can still be animated out after `manageOrg` has been cleared.
+    return Material(
+      color: Colors.white,
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(AppRadii.md),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          // Lifts the sheet clear of the keyboard when a field has focus.
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
           ),
-        ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Material(
-            color: Colors.white,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(AppRadii.md),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.85,
             ),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                // Lifts the sheet clear of the keyboard when a field has focus.
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.viewInsetsOf(context).bottom,
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _DragHandle(),
+                  const SizedBox(height: 14),
+                  _Header(target: target),
+                  const SizedBox(height: 18),
+                  LabeledField(
+                    label: 'Mobile number',
+                    controller: _mobile,
+                    placeholder: '99700 12238',
+                    keyboardType: TextInputType.phone,
+                    error: s.moMobileError,
+                    onChanged: s.setMoMobile,
                   ),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const _DragHandle(),
-                        const SizedBox(height: 14),
-                        _Header(target: target),
-                        const SizedBox(height: 18),
-                        LabeledField(
-                          label: 'Mobile number',
-                          controller: _mobile,
-                          placeholder: '99700 12238',
-                          keyboardType: TextInputType.phone,
-                          error: s.moMobileError,
-                          onChanged: s.setMoMobile,
-                        ),
-                        const SizedBox(height: 14),
-                        LabeledField(
-                          label: 'Place',
-                          controller: _place,
-                          placeholder: 'Sinnar, Nashik',
-                          onChanged: s.setMoPlace,
-                        ),
-                        const SizedBox(height: 14),
-                        LabeledField(
-                          label: isDistributor
-                              ? 'GST number'
-                              : 'GST number · optional',
-                          controller: _gst,
-                          placeholder: isDistributor
-                              ? '27AABCK1234M1Z5'
-                              : 'Leave blank if unregistered',
-                          textCapitalization: TextCapitalization.characters,
-                          onChanged: s.setMoGst,
-                        ),
-                        if (s.moErr.isNotEmpty) ...[
-                          const SizedBox(height: 14),
-                          ErrorBanner(message: s.moErr),
-                        ],
-                        const SizedBox(height: 18),
-                        PrimaryPillButton(
-                          label: s.savingOrgEdit ? 'Saving…' : 'Save changes',
-                          loading: s.savingOrgEdit,
-                          onPressed: busy ? null : s.saveOrgEdits,
-                        ),
-                        const SizedBox(height: 12),
-                        // Set-password links are single-use and expire within
-                        // the hour, so re-issuing one is routine rather than
-                        // exceptional — it belongs next to the everyday edit,
-                        // not down with the destructive action.
-                        IgnorePointer(
-                          ignoring: busy,
-                          child: OutlinePillButton(
-                            label: s.resendingInvite
-                                ? 'Sending…'
-                                : 'Resend password link',
-                            height: 48,
-                            onPressed: s.resendOrgInvite,
+                  const SizedBox(height: 14),
+                  LabeledField(
+                    label: 'Place',
+                    controller: _place,
+                    placeholder: 'Sinnar, Nashik',
+                    onChanged: s.setMoPlace,
+                  ),
+                  const SizedBox(height: 14),
+                  LabeledField(
+                    label: isDistributor
+                        ? 'GST number'
+                        : 'GST number · optional',
+                    controller: _gst,
+                    placeholder: isDistributor
+                        ? '27AABCK1234M1Z5'
+                        : 'Leave blank if unregistered',
+                    textCapitalization: TextCapitalization.characters,
+                    onChanged: s.setMoGst,
+                  ),
+                  // The error arrives mid-sheet, so the fields below it have to
+                  // move down to make room. Animating the gap rather than
+                  // snapping it keeps the button under the user's thumb from
+                  // jumping out from under it.
+                  AnimatedSize(
+                    duration: AppDurations.fast,
+                    curve: AppCurves.standard,
+                    alignment: Alignment.topCenter,
+                    child: s.moErr.isEmpty
+                        ? const SizedBox(width: double.infinity)
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 14),
+                            child: ErrorBanner(message: s.moErr),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Emails ${target.org.email ?? 'their address'} a new '
-                          'link to set a password. Any earlier link stops '
-                          'working.',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textFaint,
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        const Divider(height: 1, color: AppColors.divider),
-                        const SizedBox(height: 16),
-                        _DeleteSection(state: s, noun: noun),
-                      ],
+                  ),
+                  const SizedBox(height: 18),
+                  PrimaryPillButton(
+                    label: s.savingOrgEdit ? 'Saving…' : 'Save changes',
+                    loading: s.savingOrgEdit,
+                    onPressed: busy ? null : s.saveOrgEdits,
+                  ),
+                  const SizedBox(height: 12),
+                  // Set-password links are single-use and expire within the
+                  // hour, so re-issuing one is routine rather than exceptional
+                  // — it belongs next to the everyday edit, not down with the
+                  // destructive action.
+                  IgnorePointer(
+                    ignoring: busy,
+                    child: OutlinePillButton(
+                      label: s.resendingInvite
+                          ? 'Sending…'
+                          : 'Resend password link',
+                      height: 48,
+                      onPressed: s.resendOrgInvite,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Emails ${target.org.email ?? 'their address'} a new '
+                    'link to set a password. Any earlier link stops '
+                    'working.',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textFaint,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Divider(height: 1, color: AppColors.divider),
+                  const SizedBox(height: 16),
+                  // What is blocking a delete lands a moment after the sheet
+                  // opens, once the usage counts come back.
+                  AnimatedSize(
+                    duration: AppDurations.base,
+                    curve: AppCurves.standard,
+                    alignment: Alignment.topCenter,
+                    child: AnimatedSwitcher(
+                      duration: AppDurations.fast,
+                      layoutBuilder: (current, previous) => Stack(
+                        alignment: Alignment.topLeft,
+                        children: [...previous, ?current],
+                      ),
+                      child: _DeleteSection(
+                        key: ValueKey(s.loadingUsage),
+                        state: s,
+                        noun: noun,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -227,7 +246,7 @@ class _Header extends StatelessWidget {
 }
 
 class _DeleteSection extends StatelessWidget {
-  const _DeleteSection({required this.state, required this.noun});
+  const _DeleteSection({super.key, required this.state, required this.noun});
   final AppState state;
   final String noun;
 

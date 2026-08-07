@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
@@ -65,10 +66,15 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
                     child: Column(
                       children: [
                         for (var i = 0; i < sales.length; i++)
-                          CardListRow(
-                            showDivider: i != sales.length - 1,
-                            onTap: () => s.openSale(sales[i]),
-                            child: _saleRow(sales[i]),
+                          EntranceIn(
+                            key: ValueKey(sales[i].id),
+                            index: i,
+                            offset: 8,
+                            child: CardListRow(
+                              showDivider: i != sales.length - 1,
+                              onTap: () => s.openSale(sales[i]),
+                              child: _saleRow(sales[i]),
+                            ),
                           ),
                       ],
                     ),

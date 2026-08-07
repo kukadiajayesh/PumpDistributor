@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/stock.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 
@@ -127,8 +128,8 @@ class DealerStockScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final range in s.stockRanges) ...[
-          _rangeCard(s, range),
+        for (final (i, range) in s.stockRanges.indexed) ...[
+          EntranceIn(index: i, child: _rangeCard(s, range)),
           const SizedBox(height: 12),
         ],
       ],
@@ -138,7 +139,9 @@ class DealerStockScreen extends StatelessWidget {
   Widget _rangeCard(AppState s, StockRange range) {
     // Only the serials that fall inside this block get chips under it.
     final serials = s.stockSerials
-        .where((x) => x.compareTo(range.start) >= 0 && x.compareTo(range.end) <= 0)
+        .where(
+          (x) => x.compareTo(range.start) >= 0 && x.compareTo(range.end) <= 0,
+        )
         .toList();
     final remaining = range.count - serials.length;
 

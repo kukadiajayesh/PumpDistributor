@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
@@ -108,99 +109,117 @@ class AdminDashboardScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      StatCard(
-                        label: 'Sales this month',
-                        value: thousands(metrics.salesThisMonth),
-                        delta: metrics.salesDeltaLabel,
-                      ),
-                      const SizedBox(width: 12),
-                      StatCard(
-                        label: 'Stock in network',
-                        value: thousands(metrics.networkStock),
-                        delta: 'across ${metrics.distributorCount} distributors',
-                        deltaColor: AppColors.textSecondary,
-                      ),
-                    ],
+                  // The dashboard reveals itself top to bottom on arrival:
+                  // figures first, then what to do about them, then the log.
+                  EntranceIn(
+                    child: Row(
+                      children: [
+                        StatCard(
+                          label: 'Sales this month',
+                          value: thousands(metrics.salesThisMonth),
+                          delta: metrics.salesDeltaLabel,
+                        ),
+                        const SizedBox(width: 12),
+                        StatCard(
+                          label: 'Stock in network',
+                          value: thousands(metrics.networkStock),
+                          delta:
+                              'across ${metrics.distributorCount} distributors',
+                          deltaColor: AppColors.textSecondary,
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 22),
-                  const Text(
-                    'Quick actions',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                  const EntranceIn(
+                    index: 1,
+                    child: Text(
+                      'Quick actions',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
-                  QuickActionGrid(
-                    cards: [
-                      QuickActionCard(
-                        icon: const AppIcon(AppIcons.send, size: 18),
-                        iconColor: AppColors.gold,
-                        iconBg: AppColors.gold.withValues(alpha: 0.12),
-                        title: 'New transfer',
-                        subtitle: 'Serial range to distributor',
-                        onTap: () => state.go('aTransferNew'),
-                      ),
-                      QuickActionCard(
-                        icon: const AppIcon(AppIcons.plus, size: 18),
-                        iconColor: AppColors.green,
-                        iconBg: AppColors.green.withValues(alpha: 0.16),
-                        title: 'Add distributor',
-                        subtitle: 'GST, place, mobile',
-                        onTap: () => state.go('aDistNew'),
-                      ),
-                      QuickActionCard(
-                        icon: const AppIcon(AppIcons.search, size: 18),
-                        iconColor: AppColors.gold,
-                        iconBg: const Color(0x57F1B353),
-                        title: 'Trace a serial',
-                        subtitle: 'Full chain of custody',
-                        onTap: () => state.go('aLookup'),
-                      ),
-                      QuickActionCard(
-                        icon: const AppIcon(AppIcons.chartColumn, size: 18),
-                        iconColor: AppColors.orange,
-                        iconBg: AppColors.orange.withValues(alpha: 0.16),
-                        title: 'Reports',
-                        subtitle: 'Export CSV',
-                        onTap: () => state.go('aReports'),
-                      ),
-                    ],
+                  EntranceIn(
+                    index: 2,
+                    child: QuickActionGrid(
+                      cards: [
+                        QuickActionCard(
+                          icon: const AppIcon(AppIcons.send, size: 18),
+                          iconColor: AppColors.gold,
+                          iconBg: AppColors.gold.withValues(alpha: 0.12),
+                          title: 'New transfer',
+                          subtitle: 'Serial range to distributor',
+                          onTap: () => state.go('aTransferNew'),
+                        ),
+                        QuickActionCard(
+                          icon: const AppIcon(AppIcons.plus, size: 18),
+                          iconColor: AppColors.green,
+                          iconBg: AppColors.green.withValues(alpha: 0.16),
+                          title: 'Add distributor',
+                          subtitle: 'GST, place, mobile',
+                          onTap: () => state.go('aDistNew'),
+                        ),
+                        QuickActionCard(
+                          icon: const AppIcon(AppIcons.search, size: 18),
+                          iconColor: AppColors.gold,
+                          iconBg: const Color(0x57F1B353),
+                          title: 'Trace a serial',
+                          subtitle: 'Full chain of custody',
+                          onTap: () => state.go('aLookup'),
+                        ),
+                        QuickActionCard(
+                          icon: const AppIcon(AppIcons.chartColumn, size: 18),
+                          iconColor: AppColors.orange,
+                          iconBg: AppColors.orange.withValues(alpha: 0.16),
+                          title: 'Reports',
+                          subtitle: 'Export CSV',
+                          onTap: () => state.go('aReports'),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 22),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      const Text(
-                        'Recent transfers',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => state.go('aTransfers'),
-                        child: const Text(
-                          'SEE ALL',
+                  EntranceIn(
+                    index: 3,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Text(
+                          'Recent transfers',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: 1,
-                            color: AppColors.gold,
+                            color: AppColors.textPrimary,
                           ),
                         ),
-                      ),
-                    ],
+                        TextButton(
+                          onPressed: () => state.go('aTransfers'),
+                          child: const Text(
+                            'SEE ALL',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1,
+                              color: AppColors.gold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   if (topTransfers.isEmpty)
-                    const EmptyState(
-                      title: 'No transfers yet',
-                      body: 'Stock you send to distributors will appear here.',
+                    const EntranceIn(
+                      index: 4,
+                      child: EmptyState(
+                        title: 'No transfers yet',
+                        body:
+                            'Stock you send to distributors will appear here.',
+                      ),
                     )
                   else
                     AppCard(
@@ -208,10 +227,15 @@ class AdminDashboardScreen extends StatelessWidget {
                       child: Column(
                         children: [
                           for (var i = 0; i < topTransfers.length; i++)
-                            CardListRow(
-                              showDivider: i != topTransfers.length - 1,
-                              onTap: () => state.openTransfer(topTransfers[i]),
-                              child: _transferRow(topTransfers[i]),
+                            EntranceIn(
+                              index: 4 + i,
+                              offset: 8,
+                              child: CardListRow(
+                                showDivider: i != topTransfers.length - 1,
+                                onTap: () =>
+                                    state.openTransfer(topTransfers[i]),
+                                child: _transferRow(topTransfers[i]),
+                              ),
                             ),
                         ],
                       ),

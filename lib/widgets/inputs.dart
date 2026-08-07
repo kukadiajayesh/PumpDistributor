@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_icons.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 
@@ -218,19 +219,22 @@ class SerialLookupField extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        SizedBox(
-          width: height,
-          height: height,
-          child: Material(
-            color: AppColors.forest,
-            borderRadius: BorderRadius.circular(AppRadii.sm),
-            child: InkWell(
+        TapScale(
+          scale: 0.92,
+          child: SizedBox(
+            width: height,
+            height: height,
+            child: Material(
+              color: AppColors.forest,
               borderRadius: BorderRadius.circular(AppRadii.sm),
-              onTap: onSearch,
-              child: const AppIcon(
-                AppIcons.search,
-                size: 22,
-                color: Colors.white,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+                onTap: onSearch,
+                child: const AppIcon(
+                  AppIcons.search,
+                  size: 22,
+                  color: Colors.white,
+                ),
               ),
             ),
           ),

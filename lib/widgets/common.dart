@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 
 /// Small uppercase, wide-tracked label used as a section eyebrow.
@@ -75,45 +76,54 @@ class CircleIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Material(
-            color: background,
-            shape: CircleBorder(
-              side: border != null
-                  ? BorderSide(color: border!)
-                  : BorderSide.none,
-            ),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              child: Center(
-                child: IconTheme(
-                  data: IconThemeData(color: foreground),
-                  child: icon,
+    return TapScale(
+      scale: 0.9,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Material(
+              color: background,
+              shape: CircleBorder(
+                side: border != null
+                    ? BorderSide(color: border!)
+                    : BorderSide.none,
+              ),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onTap,
+                child: Center(
+                  child: IconTheme(
+                    data: IconThemeData(color: foreground),
+                    child: icon,
+                  ),
                 ),
               ),
             ),
-          ),
-          if (badge)
+            // The unread dot pops in when the first notification lands rather
+            // than materialising between frames.
             Positioned(
               top: 0,
               right: 1,
-              child: Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: AppColors.red,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: background, width: 1.5),
+              child: AnimatedScale(
+                scale: badge ? 1 : 0,
+                duration: AppDurations.base,
+                curve: Curves.easeOutBack,
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: AppColors.red,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: background, width: 1.5),
+                  ),
                 ),
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -134,25 +144,28 @@ class HeaderAvatarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Material(
-        color: Colors.white.withValues(alpha: 0.14),
-        shape: CircleBorder(
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
-        ),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: Center(
-            child: Text(
-              initials,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-                color: Colors.white,
+    return TapScale(
+      scale: 0.9,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.14),
+          shape: CircleBorder(
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+          ),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: Center(
+              child: Text(
+                initials,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                  color: Colors.white,
+                ),
               ),
             ),
           ),
@@ -185,43 +198,70 @@ class PrimaryPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: Material(
-        color: onPressed == null
-            ? background.withValues(alpha: 0.55)
-            : background,
-        borderRadius: BorderRadius.circular(AppRadii.pill),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-          onTap: onPressed,
-          child: Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (loading) ...[
-                  SizedBox(
-                    width: 15,
-                    height: 15,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation(foreground),
-                      backgroundColor: foreground.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: actionLabelStyle(color: foreground, size: fontSize),
+    final enabled = onPressed != null;
+    return TapScale(
+      enabled: enabled,
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        // The fill fades between its live and disabled shades as a form
+        // becomes valid, so a button turning on is something the user sees
+        // happen rather than something they find already done.
+        child: TweenAnimationBuilder<Color?>(
+          tween: ColorTween(
+            end: enabled ? background : background.withValues(alpha: 0.55),
+          ),
+          duration: AppDurations.base,
+          curve: AppCurves.standard,
+          builder: (context, color, child) => Material(
+            color: color ?? background,
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            child: child,
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            onTap: onPressed,
+            child: Center(
+              // "Save changes" → spinner + "Saving…" is the app's most common
+              // state change. Cross-fading the whole row, and letting its width
+              // ease, keeps that from reading as two different buttons.
+              child: AnimatedSize(
+                duration: AppDurations.fast,
+                curve: AppCurves.standard,
+                child: AnimatedSwitcher(
+                  duration: AppDurations.fast,
+                  child: Row(
+                    key: ValueKey('$label|$loading'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (loading) ...[
+                        SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation(foreground),
+                            backgroundColor: foreground.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: actionLabelStyle(
+                            color: foreground,
+                            size: fontSize,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -263,35 +303,55 @@ class OutlinePillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: background,
-          side: BorderSide(color: borderColor),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadii.pill),
+    return TapScale(
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            backgroundColor: background,
+            side: BorderSide(color: borderColor),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+            ),
+            // The delete button switches between red and grey as the usage
+            // counts decide whether it can be pressed; ease that rather than
+            // repainting it between one frame and the next.
+            animationDuration: AppDurations.base,
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              IconTheme(data: IconThemeData(color: foreground), child: icon!),
-              const SizedBox(width: 9),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: actionLabelStyle(color: foreground, size: fontSize),
+          child: AnimatedSize(
+            duration: AppDurations.fast,
+            curve: AppCurves.standard,
+            child: AnimatedSwitcher(
+              duration: AppDurations.fast,
+              child: Row(
+                key: ValueKey(label),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    IconTheme(
+                      data: IconThemeData(color: foreground),
+                      child: icon!,
+                    ),
+                    const SizedBox(width: 9),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: actionLabelStyle(
+                        color: foreground,
+                        size: fontSize,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -341,52 +401,60 @@ class ErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-      decoration: BoxDecoration(
-        color: solid
-            ? AppColors.red.withValues(alpha: 0.2)
-            : AppColors.red.withValues(alpha: 0.08),
-        border: Border.all(
-          color: AppColors.red.withValues(alpha: solid ? 0.5 : 0.35),
+    // Validation banners are built conditionally by two dozen screens, so the
+    // entrance lives here rather than at every call site: an error that fades
+    // and rises into place is far easier to notice than one that was simply
+    // always there by the time you looked.
+    return EntranceIn(
+      offset: 8,
+      duration: AppDurations.base,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        decoration: BoxDecoration(
+          color: solid
+              ? AppColors.red.withValues(alpha: 0.2)
+              : AppColors.red.withValues(alpha: 0.08),
+          border: Border.all(
+            color: AppColors.red.withValues(alpha: solid ? 0.5 : 0.35),
+          ),
+          borderRadius: BorderRadius.circular(AppRadii.sm),
         ),
-        borderRadius: BorderRadius.circular(AppRadii.sm),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            margin: const EdgeInsets.only(top: 1),
-            width: 16,
-            height: 16,
-            decoration: const BoxDecoration(
-              color: AppColors.red,
-              shape: BoxShape.circle,
-            ),
-            child: const Center(
-              child: Text(
-                '!',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 1),
+              width: 16,
+              height: 16,
+              decoration: const BoxDecoration(
+                color: AppColors.red,
+                shape: BoxShape.circle,
+              ),
+              child: const Center(
+                child: Text(
+                  '!',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.45,
-                fontWeight: solid ? FontWeight.w400 : FontWeight.w600,
-                color: solid ? Colors.white : AppColors.red,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  fontWeight: solid ? FontWeight.w400 : FontWeight.w600,
+                  color: solid ? Colors.white : AppColors.red,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -620,15 +688,22 @@ class SerialChip extends StatelessWidget {
       ),
     );
     if (onTap == null) return chip;
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadii.pill),
-      onTap: onTap,
-      child: chip,
+    return TapScale(
+      scale: 0.94,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+        onTap: onTap,
+        child: chip,
+      ),
     );
   }
 }
 
 /// Thin 3-step progress bar used on the sell/replace flows.
+///
+/// The fill travels to its new width when the step changes, which is the one
+/// piece of feedback that ties step 2 to the step 1 it came from — each step
+/// is a separate screen, so without it the bar just re-renders longer.
 class StepProgressBar extends StatelessWidget {
   const StepProgressBar({super.key, required this.fraction});
   final double fraction;
@@ -637,15 +712,22 @@ class StepProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 3,
-      child: Row(
+      child: Stack(
         children: [
-          Expanded(
-            flex: (fraction * 1000).round().clamp(1, 999),
+          Positioned.fill(child: Container(color: const Color(0xFFEDEDED))),
+          TweenAnimationBuilder<double>(
+            // Non-null begin, so the fill also sweeps out on the first build —
+            // each step of the flow is a separate screen, so that first build
+            // is what the user sees when they arrive on it.
+            tween: Tween(begin: 0.0, end: fraction.clamp(0.0, 1.0)),
+            duration: AppDurations.entrance,
+            curve: AppCurves.enter,
+            builder: (context, value, child) => FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: value,
+              child: child,
+            ),
             child: Container(color: AppColors.gold),
-          ),
-          Expanded(
-            flex: (1000 - (fraction * 1000).round()).clamp(1, 999),
-            child: Container(color: const Color(0xFFEDEDED)),
           ),
         ],
       ),

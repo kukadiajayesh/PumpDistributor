@@ -163,8 +163,9 @@ void main() {
     ) async {
       final s = await pumpScreen(tester, 'dDealers');
       await tester.tap(find.text('Sai Pump Center'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      // The sheet slides up, so it has to arrive before anything in it can be
+      // aimed at — a tap dispatched mid-animation lands wherever it was.
+      await tester.pumpAndSettle();
 
       expect(s.canDeleteManagedOrg, isFalse);
       expect(find.textContaining('cannot be deleted yet'), findsOneWidget);
@@ -183,13 +184,13 @@ void main() {
     ) async {
       final s = await pumpScreen(tester, 'dDealers');
       await tester.tap(find.text('Balaji Borewell'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
 
       expect(s.canDeleteManagedOrg, isTrue);
       await tester.tap(find.text('Delete dealer'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      // ...and it has to finish sliding back down before it is really gone.
+      await tester.pumpAndSettle();
 
       expect(s.manageOrg, isNull);
       expect(find.byType(OrgManageSheet), findsNothing);
@@ -202,7 +203,7 @@ void main() {
     testWidgets('editing writes through and refreshes the row', (tester) async {
       final s = await pumpScreen(tester, 'dDealers');
       await tester.tap(find.text('Sai Pump Center'));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       await tester.enterText(
         find.widgetWithText(TextField, 'Sinnar'),
@@ -210,7 +211,7 @@ void main() {
       );
       await tester.tap(find.text('Save changes'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
 
       expect(s.manageOrg, isNull);
       final dealer = await s.repository.organization(DemoOrgs.dealer);
@@ -226,7 +227,7 @@ void main() {
     ) async {
       final s = await pumpScreen(tester, 'dDealers');
       await tester.tap(find.text('Sai Pump Center'));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       await tester.enterText(
         find.widgetWithText(TextField, '99700 12238'),

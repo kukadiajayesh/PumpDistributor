@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
@@ -77,62 +78,69 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                       height: 1.5,
                     ),
                   ),
+                  // The verdict on the typed serial lands a moment after the
+                  // eighth digit, so it fades in rather than snapping into the
+                  // space under the field.
                   if (s.sIn) ...[
                     const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.green.withValues(alpha: 0.10),
-                        border: Border.all(
-                          color: AppColors.green.withValues(alpha: 0.35),
+                    EntranceIn(
+                      key: ValueKey('ok-${s.sSerial}'),
+                      offset: 10,
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.green.withValues(alpha: 0.10),
+                          border: Border.all(
+                            color: AppColors.green.withValues(alpha: 0.35),
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadii.md),
                         ),
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 20,
-                                height: 20,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.green,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const AppIcon(
-                                  AppIcons.check,
-                                  size: 12,
-                                  strokeWidth: 2.4,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              const Expanded(
-                                child: Text(
-                                  'In your stock · not yet sold',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.greenDark,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.green,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const AppIcon(
+                                    AppIcons.check,
+                                    size: 12,
+                                    strokeWidth: 2.4,
+                                    color: Colors.white,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Divider(
-                              height: 1,
-                              color: AppColors.green.withValues(alpha: 0.25),
+                                const SizedBox(width: 10),
+                                const Expanded(
+                                  child: Text(
+                                    'In your stock · not yet sold',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.greenDark,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          _kv('Model', s.sModelLabel),
-                          const SizedBox(height: 7),
-                          _kv('Batch', s.sBatchLabel),
-                          const SizedBox(height: 7),
-                          _kv('Received', s.sReceivedLabel),
-                        ],
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Divider(
+                                height: 1,
+                                color: AppColors.green.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            _kv('Model', s.sModelLabel),
+                            const SizedBox(height: 7),
+                            _kv('Batch', s.sBatchLabel),
+                            const SizedBox(height: 7),
+                            _kv('Received', s.sReceivedLabel),
+                          ],
+                        ),
                       ),
                     ),
                   ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_icons.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 
@@ -148,19 +149,22 @@ class HeaderPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.goldFill,
-      borderRadius: BorderRadius.circular(AppRadii.pill),
-      child: InkWell(
+    return TapScale(
+      scale: 0.93,
+      child: Material(
+        color: AppColors.goldFill,
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        onTap: onTap,
-        child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: actionLabelStyle(color: AppColors.forest, size: 10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+          onTap: onTap,
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: actionLabelStyle(color: AppColors.forest, size: 10),
+            ),
           ),
         ),
       ),

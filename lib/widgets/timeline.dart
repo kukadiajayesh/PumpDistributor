@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_icons.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 
 class TimelineStepData {
@@ -23,8 +24,15 @@ class TimelineList extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
+        // Steps arrive in the order they happened, which is the point of a
+        // timeline — it reads as the chain being walked rather than a list
+        // that was already sitting there.
         for (var i = 0; i < steps.length; i++)
-          _buildStep(steps[i], isLast: i == steps.length - 1),
+          EntranceIn(
+            index: i,
+            offset: 10,
+            child: _buildStep(steps[i], isLast: i == steps.length - 1),
+          ),
       ],
     );
   }
@@ -110,8 +118,15 @@ class ChainTimeline extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
+        // Steps arrive in the order they happened, which is the point of a
+        // timeline — it reads as the chain being walked rather than a list
+        // that was already sitting there.
         for (var i = 0; i < steps.length; i++)
-          _buildStep(steps[i], isLast: i == steps.length - 1),
+          EntranceIn(
+            index: i,
+            offset: 10,
+            child: _buildStep(steps[i], isLast: i == steps.length - 1),
+          ),
       ],
     );
   }

@@ -68,6 +68,15 @@ class AppState extends ChangeNotifier {
   String screen = 'login';
   final List<String> history = [];
 
+  /// Which way the last navigation went, so the router can animate the screen
+  /// change in a direction that matches it: 1 deeper into a flow, -1 back out
+  /// of one, 0 for a tab hop or a root swap (siblings, not a stack).
+  ///
+  /// Read once per navigation by the transition and otherwise inert — it is
+  /// deliberately not restored, because a restored session arrives on its
+  /// screen rather than travelling to it.
+  int navDirection = 0;
+
   /// Which role's shell the app is in — drives the profile record and the
   /// bottom tab bar shown on role-neutral screens (`sysProfile`). Ported from
   /// the prototype's `role` state + `SECTION_ROLE(screen)`.
@@ -132,8 +141,10 @@ class AppState extends ChangeNotifier {
   void go(String next, {bool asRoot = false}) {
     _dismissSheets();
     if (asRoot || rootScreens.contains(next)) {
+      navDirection = 0;
       history.clear();
     } else {
+      navDirection = 1;
       history.add(screen);
       if (history.length > 12) history.removeAt(0);
     }
@@ -151,6 +162,7 @@ class AppState extends ChangeNotifier {
   /// the app in the wrong shell.
   void back() {
     _dismissSheets();
+    navDirection = -1;
     screen = history.isNotEmpty ? history.removeLast() : homeScreen;
     role = sectionRole(screen) ?? role;
     _expireToast();
@@ -837,6 +849,11 @@ class AppState extends ChangeNotifier {
 
   /// True once the counts are in and every one of them is zero.
   bool get canDeleteManagedOrg => manageUsage?.isEmpty ?? false;
+
+  /// A write raised from the sheet is in flight. Everything in it goes inert
+  /// while this is true, including the tap-the-scrim-to-close gesture — a save
+  /// that is already on its way should not be dismissed out from under itself.
+  bool get busyManagingOrg => savingOrgEdit || deletingOrg || resendingInvite;
 
   /// Whether the org in the sheet is a distributor — GST is mandatory for those
   /// and optional for dealers, matching [saveDist] and [saveDealer].

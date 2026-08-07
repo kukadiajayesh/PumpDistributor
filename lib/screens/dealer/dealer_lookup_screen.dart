@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
@@ -85,174 +86,188 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                     onChanged: s.setLookup,
                     onSearch: s.doLookup,
                   ),
+                  // The verdict on a warranty check is what the dealer is
+                  // standing there waiting for, so it arrives rather than
+                  // appears. Keyed on the serial so a second check plays again.
                   if (s.lookupFound) ...[
                     const SizedBox(height: 20),
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppColors.green.withValues(alpha: 0.12),
-                        border: Border.all(
-                          color: AppColors.green.withValues(alpha: 0.3),
+                    EntranceIn(
+                      key: ValueKey('covered-${s.trace!.serial}'),
+                      child: Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: AppColors.green.withValues(alpha: 0.12),
+                          border: Border.all(
+                            color: AppColors.green.withValues(alpha: 0.3),
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadii.md),
                         ),
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 32,
-                                height: 32,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.green,
-                                  shape: BoxShape.circle,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.green,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const AppIcon(
+                                    AppIcons.check,
+                                    size: 18,
+                                    strokeWidth: 2.4,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                                child: const AppIcon(
-                                  AppIcons.check,
-                                  size: 18,
-                                  strokeWidth: 2.4,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const EyebrowLabel(
-                                      'Covered',
-                                      color: AppColors.greenDark,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${s.trace!.daysRemaining} days remaining',
-                                      style: const TextStyle(
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w700,
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const EyebrowLabel(
+                                        'Covered',
                                         color: AppColors.greenDark,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${s.trace!.daysRemaining} days remaining',
+                                        style: const TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.greenDark,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            child: Divider(
-                              height: 1,
-                              color: AppColors.green.withValues(alpha: 0.25),
+                              ],
                             ),
-                          ),
-                          _kv(
-                            'Farmer',
-                            '${s.trace!.sale!.farmerName} · '
-                                '${s.trace!.sale!.farmerMobile}',
-                          ),
-                          const SizedBox(height: 8),
-                          _kv(
-                            'Sold by',
-                            '${s.trace!.sale!.dealerName ?? s.orgId} · you',
-                          ),
-                          const SizedBox(height: 8),
-                          _kv(
-                            'Cover',
-                            '${s.trace!.sale!.warrantyMonths} months · '
-                                'to ${s.trace!.sale!.warrantyEndLabel}',
-                          ),
-                        ],
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              child: Divider(
+                                height: 1,
+                                color: AppColors.green.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            _kv(
+                              'Farmer',
+                              '${s.trace!.sale!.farmerName} · '
+                                  '${s.trace!.sale!.farmerMobile}',
+                            ),
+                            const SizedBox(height: 8),
+                            _kv(
+                              'Sold by',
+                              '${s.trace!.sale!.dealerName ?? s.orgId} · you',
+                            ),
+                            const SizedBox(height: 8),
+                            _kv(
+                              'Cover',
+                              '${s.trace!.sale!.warrantyMonths} months · '
+                                  'to ${s.trace!.sale!.warrantyEndLabel}',
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: PrimaryPillButton(
-                            label: 'Replace this unit',
-                            height: 50,
-                            onPressed: () => s.startReplace(s.trace!.serial),
+                    EntranceIn(
+                      key: ValueKey('covered-actions-${s.trace!.serial}'),
+                      index: 1,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: PrimaryPillButton(
+                              label: 'Replace this unit',
+                              height: 50,
+                              onPressed: () => s.startReplace(s.trace!.serial),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        SizedBox(
-                          height: 50,
-                          child: OutlinedButton(
-                            onPressed: () => s.openSale(s.trace!.sale!),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: AppColors.goldFill,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
+                          const SizedBox(width: 12),
+                          SizedBox(
+                            height: 50,
+                            child: OutlinedButton(
+                              onPressed: () => s.openSale(s.trace!.sale!),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: AppColors.goldFill,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                ),
+                                side: const BorderSide(color: AppColors.border),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadii.pill,
+                                  ),
+                                ),
                               ),
-                              side: const BorderSide(color: AppColors.border),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadii.pill,
+                              child: Text(
+                                'Sale',
+                                style: actionLabelStyle(
+                                  color: AppColors.forest,
+                                  size: 11,
                                 ),
                               ),
                             ),
-                            child: Text(
-                              'Sale',
-                              style: actionLabelStyle(
-                                color: AppColors.forest,
-                                size: 11,
-                              ),
-                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                   if (s.lookupMissing) ...[
                     const SizedBox(height: 20),
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppColors.red.withValues(alpha: 0.06),
-                        border: Border.all(
-                          color: AppColors.red.withValues(alpha: 0.28),
+                    EntranceIn(
+                      key: ValueKey('uncovered-${s.trace!.serial}'),
+                      child: Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: AppColors.red.withValues(alpha: 0.06),
+                          border: Border.all(
+                            color: AppColors.red.withValues(alpha: 0.28),
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadii.md),
                         ),
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                      ),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: AppColors.red.withValues(alpha: 0.18),
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: const Text(
-                              '!',
-                              style: TextStyle(
-                                color: AppColors.red,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: AppColors.red.withValues(alpha: 0.18),
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: const Text(
+                                '!',
+                                style: TextStyle(
+                                  color: AppColors.red,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                          const Text(
-                            'Not covered',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.redDark,
+                            const SizedBox(height: 14),
+                            const Text(
+                              'Not covered',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.redDark,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'This serial has no sale record under your shop — it may have been sold by another dealer, or the digits are wrong.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF8A3A38),
-                              height: 1.55,
+                            const SizedBox(height: 6),
+                            const Text(
+                              'This serial has no sale record under your shop — it may have been sold by another dealer, or the digits are wrong.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF8A3A38),
+                                height: 1.55,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],

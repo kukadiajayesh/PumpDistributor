@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../state/app_state.dart';
 import '../theme/app_icons.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_bits.dart';
@@ -59,17 +60,21 @@ class NotificationsScreen extends StatelessWidget {
           child: state.notifications.isEmpty
               ? const EmptyState(
                   title: 'Nothing new',
-                  body: 'Deliveries, escalations and warranty alerts show up here.',
+                  body:
+                      'Deliveries, escalations and warranty alerts show up here.',
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                   children: [
-                    for (final n in state.notifications) ...[
-                      NotifRow(
-                        title: n.title,
-                        body: n.body,
-                        when: n.whenLabel,
-                        dot: _dotFor(n.kind),
+                    for (final (i, n) in state.notifications.indexed) ...[
+                      EntranceIn(
+                        index: i,
+                        child: NotifRow(
+                          title: n.title,
+                          body: n.body,
+                          when: n.whenLabel,
+                          dot: _dotFor(n.kind),
+                        ),
                       ),
                       const SizedBox(height: 10),
                     ],

@@ -396,7 +396,9 @@ void main() {
       state.toSell3();
       state.attachPhoto();
       await state.completeSale();
-      await tester.pump(const Duration(milliseconds: 50));
+      // Screens cross-fade now, so step 1 — serial field and all — is still on
+      // its way out until the transition finishes.
+      await tester.pumpAndSettle();
 
       expect(state.screen, 'lSellDone');
       expect(find.text('Sale recorded'), findsOneWidget);

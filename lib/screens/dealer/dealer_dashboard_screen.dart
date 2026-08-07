@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
@@ -136,145 +137,167 @@ class DealerDashboardScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      StatCard(
-                        label: 'Sales this month',
-                        value: '${metrics.salesThisMonth}',
-                        delta: metrics.salesDeltaLabel,
-                      ),
-                      const SizedBox(width: 12),
-                      StatCard(
-                        label: 'Stock on hand',
-                        value: '${state.stockCount}',
-                        delta: 'ready to sell',
-                        deltaColor: AppColors.textSecondary,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.gold,
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.gold.withValues(alpha: 0.28),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
+                  // Reveals top to bottom on arrival, in the order the screen
+                  // wants to be read.
+                  EntranceIn(
+                    child: Row(
+                      children: [
+                        StatCard(
+                          label: 'Sales this month',
+                          value: '${metrics.salesThisMonth}',
+                          delta: metrics.salesDeltaLabel,
+                        ),
+                        const SizedBox(width: 12),
+                        StatCard(
+                          label: 'Stock on hand',
+                          value: '${state.stockCount}',
+                          delta: 'ready to sell',
+                          deltaColor: AppColors.textSecondary,
                         ),
                       ],
                     ),
-                    child: Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        onTap: () => state.go('lSell1'),
-                        child: Padding(
-                          padding: const EdgeInsets.all(18),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const AppIcon(
-                                  AppIcons.plus,
-                                  size: 24,
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              const Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Record a sale',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
+                  ),
+                  const SizedBox(height: 18),
+                  EntranceIn(
+                    index: 1,
+                    child: TapScale(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.gold,
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.gold.withValues(alpha: 0.28),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(AppRadii.md),
+                            onTap: () => state.go('lSell1'),
+                            child: Padding(
+                              padding: const EdgeInsets.all(18),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.18,
                                       ),
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
-                                    SizedBox(height: 3),
-                                    Text(
-                                      'Serial · farmer · warranty · invoice',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Color(0xCCFFFFFF),
-                                      ),
+                                    child: const AppIcon(
+                                      AppIcons.plus,
+                                      size: 24,
+                                      strokeWidth: 2,
+                                      color: Colors.white,
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  const Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Record a sale',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        SizedBox(height: 3),
+                                        Text(
+                                          'Serial · farmer · warranty · invoice',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xCCFFFFFF),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const AppIcon(
+                                    AppIcons.chevronRight,
+                                    size: 20,
+                                    color: Colors.white,
+                                  ),
+                                ],
                               ),
-                              const AppIcon(
-                                AppIcons.chevronRight,
-                                size: 20,
-                                color: Colors.white,
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 18),
-                  QuickActionGrid(
-                    cards: [
-                      QuickActionCard(
-                        icon: const AppIcon(AppIcons.search, size: 18),
-                        iconColor: AppColors.gold,
-                        iconBg: const Color(0x57F1B353),
-                        title: 'Warranty check',
-                        subtitle: 'For a walk-in farmer',
-                        onTap: () => state.go('lLookup'),
-                      ),
-                      QuickActionCard(
-                        icon: const AppIcon(AppIcons.package, size: 18),
-                        iconColor: AppColors.gold,
-                        iconBg: AppColors.gold.withValues(alpha: 0.12),
-                        title: 'My stock',
-                        subtitle: '${state.stockCount} serials',
-                        onTap: () => state.go('lStock'),
-                      ),
-                    ],
+                  EntranceIn(
+                    index: 2,
+                    child: QuickActionGrid(
+                      cards: [
+                        QuickActionCard(
+                          icon: const AppIcon(AppIcons.search, size: 18),
+                          iconColor: AppColors.gold,
+                          iconBg: const Color(0x57F1B353),
+                          title: 'Warranty check',
+                          subtitle: 'For a walk-in farmer',
+                          onTap: () => state.go('lLookup'),
+                        ),
+                        QuickActionCard(
+                          icon: const AppIcon(AppIcons.package, size: 18),
+                          iconColor: AppColors.gold,
+                          iconBg: AppColors.gold.withValues(alpha: 0.12),
+                          title: 'My stock',
+                          subtitle: '${state.stockCount} serials',
+                          onTap: () => state.go('lStock'),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 22),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Recent sales',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => state.go('lSales'),
-                        child: const Text(
-                          'SEE ALL',
+                  EntranceIn(
+                    index: 3,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Recent sales',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: 1,
-                            color: AppColors.gold,
+                            color: AppColors.textPrimary,
                           ),
                         ),
-                      ),
-                    ],
+                        TextButton(
+                          onPressed: () => state.go('lSales'),
+                          child: const Text(
+                            'SEE ALL',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1,
+                              color: AppColors.gold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   if (topSales.isEmpty)
-                    const EmptyState(
-                      title: 'No sales yet',
-                      body: 'Record your first sale and it will show up here.',
+                    const EntranceIn(
+                      index: 4,
+                      child: EmptyState(
+                        title: 'No sales yet',
+                        body:
+                            'Record your first sale and it will show up here.',
+                      ),
                     )
                   else
                     AppCard(
@@ -282,46 +305,51 @@ class DealerDashboardScreen extends StatelessWidget {
                       child: Column(
                         children: [
                           for (var i = 0; i < topSales.length; i++)
-                            CardListRow(
-                              showDivider: i != topSales.length - 1,
-                              onTap: () => state.openSale(topSales[i]),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          topSales[i].serial,
-                                          style: monoStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.forest,
+                            EntranceIn(
+                              index: 4 + i,
+                              offset: 8,
+                              child: CardListRow(
+                                showDivider: i != topSales.length - 1,
+                                onTap: () => state.openSale(topSales[i]),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            topSales[i].serial,
+                                            style: monoStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.forest,
+                                            ),
                                           ),
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          '${topSales[i].farmerName} · '
-                                          '${topSales[i].soldOnLabel}',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.textPrimary,
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            '${topSales[i].farmerName} · '
+                                            '${topSales[i].soldOnLabel}',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textPrimary,
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  StatusPill(
-                                    label: '${topSales[i].warrantyMonths} MONTHS',
-                                    tint: warrantyTint(
-                                      topSales[i].warrantyMonths,
-                                    ).tint,
-                                    color: warrantyTint(
-                                      topSales[i].warrantyMonths,
-                                    ).color,
-                                  ),
-                                ],
+                                    StatusPill(
+                                      label:
+                                          '${topSales[i].warrantyMonths} MONTHS',
+                                      tint: warrantyTint(
+                                        topSales[i].warrantyMonths,
+                                      ).tint,
+                                      color: warrantyTint(
+                                        topSales[i].warrantyMonths,
+                                      ).color,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                         ],

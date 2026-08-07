@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 
@@ -82,30 +83,33 @@ class DistributorStockScreen extends StatelessWidget {
                       body:
                           'Confirm an incoming transfer from Admin to add serials to your stock.',
                     ),
-                  for (final r in ranges) ...[
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            r.rangeLabel,
-                            style: monoStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                  for (final (i, r) in ranges.indexed) ...[
+                    EntranceIn(
+                      index: i,
+                      child: AppCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              r.rangeLabel,
+                              style: monoStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            [
-                              '${r.count} units',
-                              if (r.sourceLabel.isNotEmpty) r.sourceLabel,
-                            ].join(' · '),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
+                            const SizedBox(height: 6),
+                            Text(
+                              [
+                                '${r.count} units',
+                                if (r.sourceLabel.isNotEmpty) r.sourceLabel,
+                              ].join(' · '),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),

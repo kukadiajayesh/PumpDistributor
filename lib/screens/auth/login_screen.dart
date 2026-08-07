@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
@@ -55,65 +56,84 @@ class _LoginScreenState extends State<LoginScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Transparent-background wordmark, sized to the design's 216px
-              // and centred above the form.
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 30),
-                  child: Image.asset(
-                    'assets/vedarya-logo-alpha.png',
-                    width: 216,
-                    fit: BoxFit.contain,
-                    semanticLabel: 'Vedarya Submersible Pumps',
+              // Sign-in is the first thing anyone sees, and it is reached from
+              // a cold start rather than from another screen — so it settles
+              // in on its own, wordmark first, instead of being there already.
+              const EntranceIn(
+                offset: 18,
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: 30),
+                    child: Image(
+                      image: AssetImage('assets/vedarya-logo-alpha.png'),
+                      width: 216,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Vedarya Submersible Pumps',
+                    ),
                   ),
                 ),
               ),
-              const Text(
-                'Sign in',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  height: 1.25,
+              const EntranceIn(
+                index: 1,
+                child: Text(
+                  'Sign in',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    height: 1.25,
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                'Use the email registered to your account.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.white.withValues(alpha: 0.72),
-                  height: 1.5,
+              EntranceIn(
+                index: 2,
+                child: Text(
+                  'Use the email registered to your account.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.white.withValues(alpha: 0.72),
+                    height: 1.5,
+                  ),
                 ),
               ),
               const SizedBox(height: 28),
-              DarkLabeledField(
-                label: 'Email address',
-                controller: _email,
-                placeholder: 'dealer@example.com',
-                error: s.authErr.isNotEmpty,
-                onChanged: s.setEmail,
+              EntranceIn(
+                index: 3,
+                child: DarkLabeledField(
+                  label: 'Email address',
+                  controller: _email,
+                  placeholder: 'dealer@example.com',
+                  error: s.authErr.isNotEmpty,
+                  onChanged: s.setEmail,
+                ),
               ),
               const SizedBox(height: 14),
-              DarkLabeledField(
-                label: 'Password',
-                controller: _pw,
-                placeholder: '••••••••',
-                obscure: true,
-                error: s.authErr.isNotEmpty,
-                onChanged: s.setPw,
+              EntranceIn(
+                index: 4,
+                child: DarkLabeledField(
+                  label: 'Password',
+                  controller: _pw,
+                  placeholder: '••••••••',
+                  obscure: true,
+                  error: s.authErr.isNotEmpty,
+                  onChanged: s.setPw,
+                ),
               ),
               if (s.authErr.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 ErrorBanner(message: s.authErr, solid: true),
               ],
               const SizedBox(height: 24),
-              PrimaryPillButton(
-                label: s.busy ? 'Signing in…' : 'Sign in',
-                background: AppColors.goldFill,
-                foreground: AppColors.forest,
-                loading: s.busy,
-                onPressed: s.busy ? null : s.doLogin,
+              EntranceIn(
+                index: 5,
+                child: PrimaryPillButton(
+                  label: s.busy ? 'Signing in…' : 'Sign in',
+                  background: AppColors.goldFill,
+                  foreground: AppColors.forest,
+                  loading: s.busy,
+                  onPressed: s.busy ? null : s.doLogin,
+                ),
               ),
               if (s.bioOn) ...[
                 const SizedBox(height: 20),

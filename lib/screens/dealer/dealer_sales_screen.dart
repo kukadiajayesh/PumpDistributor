@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
@@ -64,67 +65,74 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
                     child: Column(
                       children: [
                         for (var i = 0; i < sales.length; i++)
-                          CardListRow(
-                            showDivider: i != sales.length - 1,
-                            onTap: () => s.openSale(sales[i]),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                          EntranceIn(
+                            key: ValueKey(sales[i].id),
+                            index: i,
+                            offset: 8,
+                            child: CardListRow(
+                              showDivider: i != sales.length - 1,
+                              onTap: () => s.openSale(sales[i]),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          sales[i].serial,
+                                          style: monoStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.forest,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          sales[i].farmerName,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          sales[i].invoicePath == null
+                                              ? 'no invoice'
+                                              : 'invoice attached',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
-                                      Text(
-                                        sales[i].serial,
-                                        style: monoStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.forest,
-                                        ),
+                                      StatusPill(
+                                        label:
+                                            '${sales[i].warrantyMonths} MONTHS',
+                                        tint: warrantyTint(
+                                          sales[i].warrantyMonths,
+                                        ).tint,
+                                        color: warrantyTint(
+                                          sales[i].warrantyMonths,
+                                        ).color,
                                       ),
-                                      const SizedBox(height: 3),
+                                      const SizedBox(height: 5),
                                       Text(
-                                        sales[i].farmerName,
+                                        'to ${sales[i].warrantyEndLabel}',
                                         style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textPrimary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        sales[i].invoicePath == null
-                                            ? 'no invoice'
-                                            : 'invoice attached',
-                                        style: const TextStyle(
-                                          fontSize: 11,
+                                          fontSize: 10,
                                           color: AppColors.textSecondary,
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    StatusPill(
-                                      label: '${sales[i].warrantyMonths} MONTHS',
-                                      tint: warrantyTint(
-                                        sales[i].warrantyMonths,
-                                      ).tint,
-                                      color: warrantyTint(
-                                        sales[i].warrantyMonths,
-                                      ).color,
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      'to ${sales[i].warrantyEndLabel}',
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                       ],
