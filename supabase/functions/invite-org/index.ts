@@ -1,0 +1,539 @@
+/**
+ * invite-org — onboard an organization and mail it a link to set a password.
+ *
+ * Nobody's password is ever chosen for them. Creating an org creates a login
+ * with *no* password at all; what goes out by mail is a single-use link that
+ * opens the app on its set-password screen. A GoTrue user with no password
+ * cannot complete `signInWithPassword`, so the account is inert until its owner
+ * has chosen one.
+ *
+ * Three modes, one mailer:
+ *
+ *   create — the full onboarding: org row + auth user + profile, then the link.
+ *            Admin can create a distributor or a dealer; a distributor can
+ *            create a dealer.
+ *
+ *   resend — re-issues the link for an org that already exists, for when the
+ *            first one expired or was never received.
+ *
+ *   reset  — "forgot password", and the only mode that is not authenticated.
+ *            See the uniform-response note on `handleReset`.
+ *
+ * Two clients, deliberately:
+ *
+ *   caller — built from the request's own Authorization header. The
+ *            `create_organization` RPC goes through this one, so its ADMIN_ONLY
+ *            / NOT_ALLOWED checks still see the real caller. This function adds
+ *            no new way to create an org you could not create before.
+ *
+ *   admin  — service role. Touches `auth.admin` and `profiles` only.
+ *
+ * On the link itself: `generateLink` hands back both an `action_link` (a URL on
+ * the GoTrue domain that verifies and then redirects) and a `hashed_token`.
+ * Only the second is used. Going through `action_link` would mean GoTrue
+ * redirecting to the app, which requires the app's URL to be on the project's
+ * redirect allow-list and — because the app runs the PKCE flow — a code
+ * verifier that only the client that *started* the flow could hold. An
+ * admin-minted link has no such client. Mailing the `hashed_token` directly
+ * sidesteps both problems: the app calls `verifyOtp` with it and gets a
+ * session, with no browser round-trip and nothing to allow-list.
+ */
+
+import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
+const INVITE_FROM_EMAIL = Deno.env.get("INVITE_FROM_EMAIL") ?? "";
+const APP_NAME = Deno.env.get("INVITE_APP_NAME") ?? "Sai Pumps";
+
+/** Where the mailed link points. Must match the scheme/host registered in
+ *  AndroidManifest.xml and Info.plist, or the link opens nothing. */
+const LINK_BASE = Deno.env.get("INVITE_LINK_SCHEME") ??
+  "pumpwarranty://auth-callback";
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, "Content-Type": "application/json" },
+  });
+}
+
+function fail(code: string, message: string, status: number): Response {
+  return json({ code, message }, status);
+}
+
+interface Payload {
+  mode?: string;
+  type?: string;
+  name?: string;
+  place?: string;
+  mobile?: string;
+  email?: string;
+  gst?: string | null;
+  orgId?: string;
+}
+
+/** Matches the client's own check (`AppState.isValidEmail`) — deliberately
+ *  permissive; the delivery attempt is the real validation. */
+const EMAIL_RE = /^[^@\s]+@[^@\s.]+\.[^@\s]+$/;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") {
+    return fail("METHOD_NOT_ALLOWED", "Use POST.", 405);
+  }
+
+  let payload: Payload;
+  try {
+    payload = await req.json();
+  } catch {
+    return fail("INVALID_INPUT", "Malformed request body.", 400);
+  }
+
+  // Defaulting to "create" keeps the original single-purpose call shape working
+  // for any client that has not been rebuilt.
+  const mode = (payload.mode ?? "create").trim();
+
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  // `reset` is reachable without a session — it is the recovery path for
+  // someone who by definition cannot sign in. It branches before any of the
+  // role machinery below.
+  if (mode === "reset") {
+    return await handleReset(admin, payload);
+  }
+
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!authHeader) {
+    return fail("NOT_AUTHENTICATED", "Sign in and try again.", 401);
+  }
+
+  const caller = createClient(SUPABASE_URL, ANON_KEY, {
+    global: { headers: { Authorization: authHeader } },
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  const { data: callerRole, error: roleError } = await caller.rpc(
+    "app_org_role",
+  );
+  if (roleError || !callerRole) {
+    console.error("app_org_role failed", roleError?.message);
+    return fail("NOT_AUTHENTICATED", "Sign in and try again.", 401);
+  }
+
+  switch (mode) {
+    case "create":
+      return await handleCreate(admin, caller, String(callerRole), payload);
+    case "resend":
+      return await handleResend(admin, caller, String(callerRole), payload);
+    default:
+      return fail("INVALID_INPUT", "Unknown mode.", 400);
+  }
+});
+
+// ---------------------------------------------------------------- create ---
+
+async function handleCreate(
+  admin: SupabaseClient,
+  caller: SupabaseClient,
+  callerRole: string,
+  payload: Payload,
+): Promise<Response> {
+  const type = (payload.type ?? "").trim();
+  const name = (payload.name ?? "").trim();
+  const place = (payload.place ?? "").trim();
+  const mobile = (payload.mobile ?? "").trim();
+  const email = (payload.email ?? "").trim().toLowerCase();
+  const gst = String(payload.gst ?? "").trim() || null;
+
+  if (type !== "distributor" && type !== "dealer") {
+    return fail("INVALID_INPUT", "Unknown organization type.", 400);
+  }
+  if (!name || !place || !mobile) {
+    return fail("INVALID_INPUT", "Name, place and mobile are required.", 400);
+  }
+  if (!EMAIL_RE.test(email)) {
+    return fail("INVALID_INPUT", "That email address is not valid.", 400);
+  }
+
+  // 1. Refuse early if the caller could not create this org anyway. The
+  //    authoritative check is still inside create_organization at step 3 — this
+  //    one exists so an unauthorized request cannot get as far as minting an
+  //    auth user that then has to be cleaned up.
+  const allowed = type === "distributor"
+    ? callerRole === "admin"
+    : callerRole === "admin" || callerRole === "distributor";
+  if (!allowed) {
+    return fail("NOT_ALLOWED", "Your account is not allowed to do that.", 403);
+  }
+
+  // 2. The login, with no password on it. Deliberately before the org row:
+  //    `auth.users.email` is the unique index that actually decides whether
+  //    this address is free, so letting it be the thing that rejects a
+  //    duplicate means a clash costs no rollback at all. There is no way to ask
+  //    GoTrue "is this taken?" without paging every user, so the insert *is*
+  //    the check.
+  //
+  //    `email_confirm: true` marks the address usable without a separate
+  //    confirmation round-trip; the set-password link is what proves the
+  //    recipient actually holds it.
+  const { data: created, error: userError } = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    user_metadata: { full_name: name },
+  });
+
+  if (userError || !created?.user) {
+    const raw = `${userError?.message ?? ""} ${
+      (userError as { code?: string })?.code ?? ""
+    }`;
+    if (/already|exists|registered/i.test(raw)) {
+      return fail(
+        "EMAIL_TAKEN",
+        "That email already has an account. Use a different address.",
+        409,
+      );
+    }
+    console.error("createUser failed", userError?.message);
+    return fail("UNAVAILABLE", "Could not create the login account.", 500);
+  }
+
+  const userId = created.user.id;
+  const rollbackUser = async () => {
+    const { error } = await admin.auth.admin.deleteUser(userId);
+    if (error) {
+      // An auth user with no org holds its address hostage — nothing can be
+      // onboarded on it again until someone removes it by hand.
+      console.error(`orphaned auth user ${userId}:`, error.message);
+    }
+  };
+
+  // 3. The org row, as the caller — role rules enforced in Postgres.
+  const { data: orgRow, error: orgError } = await caller.rpc(
+    "create_organization",
+    {
+      p_type: type,
+      p_name: name,
+      p_place: place,
+      p_mobile: mobile,
+      p_email: email,
+      p_gst: gst,
+    },
+  );
+
+  const org = Array.isArray(orgRow) ? orgRow[0] : orgRow;
+
+  if (orgError || !org?.id) {
+    await rollbackUser();
+    const raw = `${orgError?.message ?? ""} ${orgError?.details ?? ""}`;
+    if (raw.includes("ADMIN_ONLY") || raw.includes("NOT_ALLOWED")) {
+      return fail("NOT_ALLOWED", "Your account is not allowed to do that.", 403);
+    }
+    // A seeded org can hold an address that has no auth user behind it, so the
+    // unique index catches what step 2 could not.
+    if (raw.includes("organizations_email_idx")) {
+      return fail(
+        "EMAIL_TAKEN",
+        "That email is already on another organization.",
+        409,
+      );
+    }
+    console.error("create_organization failed", raw);
+    return fail("UNAVAILABLE", "Could not create the organization.", 500);
+  }
+
+  // 4. The profile row is what every RLS policy resolves through — without it
+  //    the account signs in and then sees nothing.
+  const { error: profileError } = await admin.from("profiles").insert({
+    id: userId,
+    org_id: org.id,
+    role: type,
+    full_name: name,
+  });
+
+  if (profileError) {
+    await rollbackUser();
+    const { error: orgCleanup } = await admin
+      .from("organizations")
+      .delete()
+      .eq("id", org.id);
+    if (orgCleanup) {
+      console.error(`orphaned organization ${org.id}:`, orgCleanup.message);
+    }
+    console.error("profile insert failed", profileError.message);
+    return fail("UNAVAILABLE", "Could not link the login to the account.", 500);
+  }
+
+  // 5. Mail. Past this point the account is real, so a failure here is reported
+  //    rather than thrown — the org exists and the link can be re-issued from
+  //    the app's own "Resend password link" action.
+  const link = await mintLink(admin, email, "invite");
+  const delivery = link.url
+    ? await sendInviteLink({ email, name, orgId: org.id, url: link.url, isNew: true })
+    : { sent: false, note: link.note };
+
+  return json({
+    org,
+    email,
+    emailSent: delivery.sent,
+    note: delivery.note,
+  });
+}
+
+// ---------------------------------------------------------------- resend ---
+
+async function handleResend(
+  admin: SupabaseClient,
+  caller: SupabaseClient,
+  callerRole: string,
+  payload: Payload,
+): Promise<Response> {
+  const orgId = (payload.orgId ?? "").trim();
+  if (!orgId) {
+    return fail("INVALID_INPUT", "Which organization?", 400);
+  }
+
+  // Read through the *caller* client so RLS decides what is visible, and take
+  // the address off the row rather than from the request body — otherwise this
+  // would be an authenticated "mail a login link to any address I name".
+  const { data: org, error: orgError } = await caller
+    .from("organizations")
+    .select("id, name, email, type, parent_id")
+    .eq("id", orgId)
+    .maybeSingle();
+
+  if (orgError) {
+    console.error("org lookup failed", orgError.message);
+    return fail("UNAVAILABLE", "Could not read that organization.", 500);
+  }
+  if (!org) {
+    return fail("NOT_ALLOWED", "Your account is not allowed to do that.", 403);
+  }
+
+  // Visibility is not authority: a dealer can see its parent distributor, and a
+  // distributor can see the admin org. Re-issuing someone's login link is a
+  // management action, so state who may do it rather than inferring it from the
+  // select having succeeded.
+  let permitted = false;
+  if (callerRole === "admin") {
+    permitted = true;
+  } else if (callerRole === "distributor" && org.type === "dealer") {
+    const { data: mine } = await caller.rpc("app_org_id");
+    permitted = !!mine && org.parent_id === mine;
+  }
+  if (!permitted) {
+    return fail("NOT_ALLOWED", "Your account is not allowed to do that.", 403);
+  }
+
+  const email = String(org.email ?? "").trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) {
+    return fail(
+      "NO_EMAIL",
+      "That organization has no email address on it. Add one first.",
+      400,
+    );
+  }
+
+  // "invite" rather than "reset": a resend is nearly always for someone who
+  // never got in at all, and there is no way to ask GoTrue whether an account
+  // has a password yet. Worst case the screen says "Create your password" to
+  // someone replacing one, which is not wrong so much as slightly formal.
+  const link = await mintLink(admin, email, "invite");
+  if (!link.url) {
+    // The commonest cause by far is a seeded org whose address never had an
+    // auth user behind it. Saying that is more use than "could not send".
+    if (link.missingUser) {
+      return fail(
+        "NO_ACCOUNT",
+        "That organization has no login account behind it yet.",
+        409,
+      );
+    }
+    return fail("UNAVAILABLE", link.note ?? "Could not issue a link.", 500);
+  }
+
+  const delivery = await sendInviteLink({
+    email,
+    name: String(org.name ?? ""),
+    orgId: String(org.id),
+    url: link.url,
+    isNew: false,
+  });
+
+  return json({ email, emailSent: delivery.sent, note: delivery.note });
+}
+
+// ----------------------------------------------------------------- reset ---
+
+/**
+ * "Forgot password". Unauthenticated by necessity.
+ *
+ * The reply is identical whether or not the address exists, whether or not it
+ * has an auth user, and whether or not the mail provider accepted the message.
+ * That uniformity is the whole defence: anything that varied with the outcome
+ * would turn this into an account-enumeration oracle, and it is reachable by
+ * anyone holding the anon key — which ships inside the app.
+ *
+ * It is therefore also an open trigger for outbound mail. There is no per-IP
+ * limit available here; the ceiling is whatever the Resend account enforces. If
+ * that becomes a problem the fix is a counter keyed by address, not a more
+ * talkative response.
+ */
+async function handleReset(
+  admin: SupabaseClient,
+  payload: Payload,
+): Promise<Response> {
+  const uniform = () => json({ ok: true });
+
+  const email = (payload.email ?? "").trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return uniform();
+
+  const link = await mintLink(admin, email, "reset");
+  if (!link.url) return uniform();
+
+  await sendInviteLink({ email, name: "", orgId: "", url: link.url, isNew: false });
+  return uniform();
+}
+
+// ------------------------------------------------------------------ link ---
+
+interface MintedLink {
+  url: string | null;
+  note: string | null;
+  /** True when the address has no auth user — worth distinguishing, because it
+   *  is a fixable data problem rather than an outage. */
+  missingUser: boolean;
+}
+
+/**
+ * Mints a single-use set-password link for [email].
+ *
+ * [flow] rides along in the URL purely so the app can word its heading
+ * correctly — "Create your password" for someone who has never had one,
+ * "Set a new password" for a reset. It carries no authority and is not checked
+ * anywhere: the `hashed_token` is the only thing that grants a session.
+ */
+async function mintLink(
+  admin: SupabaseClient,
+  email: string,
+  flow: "invite" | "reset",
+): Promise<MintedLink> {
+  // `recovery` rather than `invite` on purpose: it works for an account that
+  // has never had a password *and* for one resetting an existing one, so the
+  // invite path and the forgot-password path stay a single code path all the
+  // way to the app's set-password screen.
+  //
+  // No `redirectTo` is passed — see the note at the top of the file. Nothing
+  // reads `properties.action_link`.
+  const { data, error } = await admin.auth.admin.generateLink({
+    type: "recovery",
+    email,
+  });
+
+  if (error || !data?.properties?.hashed_token) {
+    const raw = `${error?.message ?? ""} ${
+      (error as { code?: string })?.code ?? ""
+    }`;
+    const missingUser = /not found|no user|missing/i.test(raw);
+    if (!missingUser) console.error("generateLink failed", error?.message);
+    return {
+      url: null,
+      note: "Could not issue a set-password link.",
+      missingUser,
+    };
+  }
+
+  const token = encodeURIComponent(data.properties.hashed_token);
+  return {
+    url: `${LINK_BASE}?token_hash=${token}&type=recovery&flow=${flow}`,
+    note: null,
+    missingUser: false,
+  };
+}
+
+// ------------------------------------------------------------------ mail ---
+
+interface Delivery {
+  sent: boolean;
+  note: string | null;
+}
+
+async function sendInviteLink(args: {
+  email: string;
+  name: string;
+  orgId: string;
+  url: string;
+  isNew: boolean;
+}): Promise<Delivery> {
+  if (!RESEND_API_KEY || !INVITE_FROM_EMAIL) {
+    // Not an error — a project can be stood up before its mail provider is.
+    // Saying so plainly stops the app claiming a send that never happened.
+    return { sent: false, note: "Email delivery is not configured yet." };
+  }
+
+  const greeting = args.name ? `Hello ${args.name},` : "Hello,";
+  const opening = args.isNew
+    ? `An account has been created for you on ${APP_NAME}.`
+    : `Here is a new link to set your ${APP_NAME} password.`;
+
+  const text = [
+    greeting,
+    ``,
+    opening,
+    ``,
+    ...(args.orgId ? [`  Organization ID: ${args.orgId}`, ``] : []),
+    `Open this link on the device with the app installed to choose your`,
+    `password:`,
+    ``,
+    `  ${args.url}`,
+    ``,
+    `The link works once and expires within the hour. If it has already`,
+    `expired, use "Forgot password" on the sign-in screen to get another.`,
+    ``,
+    `No password has been set for you — you choose your own, and nobody`,
+    `else ever sees it.`,
+    ``,
+    `— ${APP_NAME}`,
+  ].join("\n");
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: INVITE_FROM_EMAIL,
+        to: [args.email],
+        subject: args.isNew
+          ? `Set your ${APP_NAME} password`
+          : `Your new ${APP_NAME} password link`,
+        text,
+      }),
+    });
+
+    if (!response.ok) {
+      // The body can quote the request back, single-use token included, so log
+      // the status only.
+      console.error(`mail provider returned ${response.status}`);
+      return { sent: false, note: "The mail provider rejected the message." };
+    }
+    return { sent: true, note: null };
+  } catch (error) {
+    console.error("mail send threw", error instanceof Error ? error.message : "");
+    return { sent: false, note: "The mail provider could not be reached." };
+  }
+}

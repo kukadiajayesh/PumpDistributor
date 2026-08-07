@@ -39,52 +39,58 @@ class DistributorDealersScreen extends StatelessWidget {
                   body: 'Add a dealer to start sending them stock.',
                 )
               : ListView(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-            children: [
-              for (final d in state.dealers) ...[
-                AppCard(
-                  child: Row(
-                    children: [
-                      InitialsBadge(text: d.initials),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              d.name,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                  children: [
+                    for (final d in state.dealers) ...[
+                      // The cards were inert; tapping one now opens the manage sheet
+                      // for that dealer.
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => state.openManage(d),
+                        child: AppCard(
+                          child: Row(
+                            children: [
+                              InitialsBadge(text: d.initials),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      d.name,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '${d.id} · ${d.place} · ${d.mobile}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '${d.stockCount} in stock · ${d.soldCount} sold',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.gold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${d.id} · ${d.place} · ${d.mobile}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${d.stockCount} in stock · ${d.soldCount} sold',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.gold,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
+                      const SizedBox(height: 12),
                     ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-            ],
+                  ],
                 ),
         ),
       ],

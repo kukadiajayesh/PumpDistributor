@@ -51,6 +51,95 @@ flutter run \
 source control, and if either define is missing the app silently falls back to
 the in-memory data — check the console for the `Supabase not configured` line.
 
+## 4. Deploy the onboarding function
+
+Creating a distributor or dealer creates a login for it **with no password** and
+emails a single-use link for choosing one. That is three writes — the
+`organizations` row, an auth user, and the `profiles` row joining them — and the
+middle one needs a service-role key, which must never reach the client. So it
+lives in an edge function:
+
+```bash
+supabase functions deploy invite-org
+```
+
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected
+by the platform. The mail provider is not — set it yourself:
+
+```bash
+supabase secrets set \
+  RESEND_API_KEY=re_xxxxxxxx \
+  INVITE_FROM_EMAIL='Sai Pumps <no-reply@yourdomain.in>'
+```
+
+`INVITE_APP_NAME` is optional and defaults to `Sai Pumps`. `INVITE_LINK_SCHEME`
+is optional too and defaults to `pumpwarranty://auth-callback` — if you change
+it, change the intent-filter in `android/app/src/main/AndroidManifest.xml` and
+`CFBundleURLTypes` in `ios/Runner/Info.plist` to match, or the mailed link will
+open nothing.
+
+Note what is *not* required: nothing goes in the dashboard's **Redirect URLs**
+allow-list. The function mails the link's `hashed_token` rather than GoTrue's
+`action_link`, so no browser ever hits `/auth/v1/verify` and no redirect is
+involved. That is deliberate — the app runs the PKCE flow, and a link minted by
+an administrator has no code verifier on the recipient's device to pair with, so
+a redirect-based link could not be completed. The app calls `verifyOTP` with the
+token hash instead, which needs no verifier.
+
+**`INVITE_FROM_EMAIL` must be on a domain you have verified with the provider.**
+Resend's `onboarding@resend.dev` test sender needs no verification and is fine
+for a smoke test, but it delivers *only* to the address the Resend account is
+registered under. Verify a domain before this goes near production.
+
+Measured behaviour, against Resend as of August 2026: a send to any other
+recipient is refused with `403 validation_error` and the message *"You can only
+send testing emails to your own email address (…). To send emails to other
+recipients, please verify a domain at resend.com/domains…"* — **not** silently
+accepted with a `200`, as an earlier version of this file warned. The function
+therefore reports it correctly: `emailSent: false` with
+`"The mail provider rejected the message."`, and the app's confirmation screen
+says the invite did not go out. Onboarding against the test sender fails
+loudly, which is the good case; it just fails for every recipient but one.
+
+**Without those two secrets onboarding still works** — the organization and its
+login are created — but no mail goes out, and the function says so. The app
+surfaces that honestly: the confirmation screen reports the email as undelivered
+and points at *Resend password link* on the organization's own record. It does
+not claim a send that did not happen.
+
+### No password is ever generated
+
+Nothing derives, stores, or mails a password. `createUser` is called without a
+`password` field at all, so until the recipient opens their link and chooses
+one, `signInWithPassword` cannot succeed against that account — there is no
+credential to guess, intercept from an inbox, or recompute from the
+organization's public details.
+
+The function has three modes, all reaching the same Resend template:
+
+| Mode | Caller | What it does |
+|---|---|---|
+| `create` | admin, or distributor for a dealer | Onboards the org and mails its first link |
+| `resend` | admin, or distributor for its own dealers | Re-issues the link, to the address on the record |
+| `reset` | anyone | *Forgot password* — mails a link if the address has an account |
+
+`resend` takes an org id, never an address: it reads the email off the row it
+just authorized, so it cannot be used to mail a login link somewhere of the
+caller's choosing. Visibility is checked separately from authority, because a
+dealer can *see* its parent distributor without being allowed to re-issue its
+login.
+
+`reset` is unauthenticated by necessity — the caller is someone who cannot sign
+in. It answers identically whether or not the address exists, which is the only
+thing standing between it and being an account-enumeration oracle. It is also
+therefore an open trigger for outbound mail, bounded only by the Resend
+account's own limits; if that needs tightening, the fix is a counter keyed by
+address, not a more talkative response.
+
+Links are single-use and expire within the hour. A mail scanner that prefetches
+URLs can consume one before the recipient clicks it — *Resend password link* is
+the remedy.
+
 ## Demo accounts
 
 All use password `pump1234`, matching the three demo buttons on the sign-in
@@ -94,6 +183,14 @@ The point of moving this off mock data is that the rules stop being suggestions:
 | `schema.sql` | Tables, enums, indexes, sequences, and the functions: `sell_pump`, `create_transfer`, `confirm_transfer`, `replace_unit`, `raise_return`, `resolve_return`, `create_organization`, `stock_ranges`, `org_directory`, `dashboard_metrics`, `sales_by_month`, `serial_history` |
 | `policies.sql` | Row level security, plus function grants |
 | `seed.sql` | Organizations, demo auth users, 1,090 serials, transfers, twelve sales, swapped-out units, escalations and notifications |
+| `functions/invite-org/` | Edge function: creates an organization, its auth user and its profile together, then emails a single-use link for setting a password. Also serves *resend* and *forgot password* |
+
+Re-applying `schema.sql` over an existing database is safe, but note two
+statements that are not `if not exists`: `org_directory` and
+`create_organization` are **dropped and recreated**, because both changed
+signature when `email` was added and Postgres will not replace a function whose
+argument or OUT list moved. Their grants go with them, which is why
+`policies.sql` has to run afterwards — the order in step 2 is not optional.
 
 Seeded sales come in two sets: fixed July dates matching the designs, and a
 handful anchored inside the *current* month so the dashboards and the reports

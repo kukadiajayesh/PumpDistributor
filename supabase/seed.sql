@@ -23,18 +23,21 @@ delete from profiles;
 delete from organizations;
 
 -- -------------------------------------------------------- organizations ---
-insert into organizations (id, type, name, place, mobile, gst, initials, parent_id) values
-  ('ADM-001', 'admin',       'Sai Pumps Manufacturing', 'Kolhapur, MH',   '90000 00001', '27AAAPS0000A1Z1', 'SP', null),
+-- The first three addresses match the demo auth users created below, so those
+-- orgs point at accounts that really exist. The rest are placeholders — they
+-- have no login, which is also what makes them safe to re-onboard against.
+insert into organizations (id, type, name, place, mobile, email, gst, initials, parent_id) values
+  ('ADM-001', 'admin',       'Sai Pumps Manufacturing', 'Kolhapur, MH',   '90000 00001', 'admin@pumpco.in',            '27AAAPS0000A1Z1', 'SP', null),
 
-  ('DST-014', 'distributor', 'Krishna Agri Distributors', 'Nashik, MH',      '99000 14014', '27AABCK1111B1Z2', 'KA', 'ADM-001'),
-  ('DST-011', 'distributor', 'Godavari Pumps & Motors',   'Aurangabad, MH',  '99000 11011', '27AABCG2222C1Z3', 'GP', 'ADM-001'),
-  ('DST-009', 'distributor', 'Sahyadri Irrigation Co.',   'Satara, MH',      '99000 09009', '27AABCS3333D1Z4', 'SI', 'ADM-001'),
-  ('DST-006', 'distributor', 'Bhima Borewell Supply',     'Solapur, MH',     '99000 06006', '27AABCB4444E1Z5', 'BB', 'ADM-001'),
+  ('DST-014', 'distributor', 'Krishna Agri Distributors', 'Nashik, MH',      '99000 14014', 'distributor@krishnaagri.in',  '27AABCK1111B1Z2', 'KA', 'ADM-001'),
+  ('DST-011', 'distributor', 'Godavari Pumps & Motors',   'Aurangabad, MH',  '99000 11011', 'office@godavaripumps.in',     '27AABCG2222C1Z3', 'GP', 'ADM-001'),
+  ('DST-009', 'distributor', 'Sahyadri Irrigation Co.',   'Satara, MH',      '99000 09009', 'office@sahyadriirrigation.in','27AABCS3333D1Z4', 'SI', 'ADM-001'),
+  ('DST-006', 'distributor', 'Bhima Borewell Supply',     'Solapur, MH',     '99000 06006', 'office@bhimaborewell.in',     '27AABCB4444E1Z5', 'BB', 'ADM-001'),
 
-  ('DLR-108', 'dealer', 'Sai Pump Center',    'Sinnar',  '99700 12238', null, 'SP', 'DST-014'),
-  ('DLR-102', 'dealer', 'Jai Kisan Traders',  'Niphad',  '98815 40092', null, 'JK', 'DST-014'),
-  ('DLR-096', 'dealer', 'Annapurna Agro',     'Dindori', '97640 71155', null, 'AA', 'DST-014'),
-  ('DLR-091', 'dealer', 'Balaji Borewell',    'Yeola',   '90280 33471', null, 'BB', 'DST-014');
+  ('DLR-108', 'dealer', 'Sai Pump Center',    'Sinnar',  '99700 12238', 'dealer@saipump.in',         null, 'SP', 'DST-014'),
+  ('DLR-102', 'dealer', 'Jai Kisan Traders',  'Niphad',  '98815 40092', 'owner@jaikisantraders.in',  null, 'JK', 'DST-014'),
+  ('DLR-096', 'dealer', 'Annapurna Agro',     'Dindori', '97640 71155', 'owner@annapurnaagro.in',    null, 'AA', 'DST-014'),
+  ('DLR-091', 'dealer', 'Balaji Borewell',    'Yeola',   '90280 33471', 'owner@balajiborewell.in',   null, 'BB', 'DST-014');
 
 -- ------------------------------------------------------- demo auth users ---
 -- Creates the auth.users + auth.identities pair Supabase's email provider

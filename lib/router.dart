@@ -9,6 +9,7 @@ import 'widgets/common.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/forgot_screen.dart';
 import 'screens/auth/sent_screen.dart';
+import 'screens/auth/set_password_screen.dart';
 
 import 'screens/admin/admin_dashboard_screen.dart';
 import 'screens/admin/admin_distributors_screen.dart';
@@ -46,9 +47,11 @@ import 'screens/dealer/dealer_stock_screen.dart';
 import 'screens/dealer/dealer_lookup_screen.dart';
 
 import 'screens/notifications_screen.dart';
+import 'screens/org_created_screen.dart';
 import 'screens/system/profile_screen.dart';
 import 'screens/system/loading_screen.dart';
 import 'screens/system/offline_screen.dart';
+import 'widgets/org_manage_sheet.dart';
 
 /// Screens that show the Admin bottom tab bar, and the tab list itself —
 /// ported 1:1 from the prototype's `tabsAdmin`/`tabC` sets.
@@ -177,6 +180,17 @@ class AppRouter extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(child: _buildScreen(screen)),
+            // Sheets sit over the screen they were opened from, above it but
+            // below the toast so a confirmation is never hidden by the sheet
+            // that produced it. Keyed by org id so switching rows rebuilds the
+            // fields rather than reusing the previous row's controllers.
+            if (state.manageOrg != null)
+              Positioned.fill(
+                child: OrgManageSheet(
+                  key: ValueKey(state.manageOrg!.id),
+                  state: state,
+                ),
+              ),
             // Flash messages float above whatever screen is showing. They used
             // to be rendered inline by four screens only, so half the app's
             // confirmations and error messages were raised and never seen.
@@ -216,6 +230,8 @@ class AppRouter extends StatelessWidget {
         return ForgotScreen(state: state);
       case 'sent':
         return SentScreen(state: state);
+      case 'setPw':
+        return SetPasswordScreen(state: state);
 
       case 'aDash':
         return AdminDashboardScreen(state: state);
@@ -223,6 +239,10 @@ class AppRouter extends StatelessWidget {
         return AdminDistributorsScreen(state: state);
       case 'aDistNew':
         return AdminDistributorNewScreen(state: state);
+      // Shared with 'dDealerDone' — the screen reads which noun to use from
+      // the state, and the id prefix picks the surrounding shell.
+      case 'aDistDone':
+        return OrgCreatedScreen(state: state);
       case 'aDistDetail':
         return AdminDistributorDetailScreen(state: state);
       case 'aTransfers':
@@ -252,6 +272,8 @@ class AppRouter extends StatelessWidget {
         return DistributorDealersScreen(state: state);
       case 'dDealerNew':
         return DistributorDealerNewScreen(state: state);
+      case 'dDealerDone':
+        return OrgCreatedScreen(state: state);
       case 'dTransferNew':
         return DistributorTransferNewScreen(state: state);
       case 'dStock':

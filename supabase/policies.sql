@@ -150,7 +150,9 @@ grant execute on function raise_return(text, text, text)
                                                      to authenticated;
 grant execute on function resolve_return(text, boolean)
                                                      to authenticated;
-grant execute on function create_organization(org_type, text, text, text, text)
+-- Six arguments since onboarding started collecting an email; schema.sql drops
+-- the old five-argument overload, which takes its grant with it.
+grant execute on function create_organization(org_type, text, text, text, text, text)
                                                      to authenticated;
 
 -- The id sequences are only advanced from inside those SECURITY DEFINER

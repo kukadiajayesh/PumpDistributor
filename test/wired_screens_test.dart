@@ -86,7 +86,9 @@ void main() {
   }
 
   group('dealer stock screen', () {
-    testWidgets('shows the count and range from the repository', (tester) async {
+    testWidgets('shows the count and range from the repository', (
+      tester,
+    ) async {
       await pumpScreen(tester, 'lStock');
 
       expect(find.text('46'), findsOneWidget);
@@ -194,7 +196,11 @@ void main() {
       state.setTFilter('created');
       await tester.pump();
 
-      expect(find.text('TRF-2261'), findsNothing, reason: 'that one is delivered');
+      expect(
+        find.text('TRF-2261'),
+        findsNothing,
+        reason: 'that one is delivered',
+      );
       expect(find.text('TRF-2259'), findsOneWidget);
     });
 
@@ -205,7 +211,10 @@ void main() {
 
       expect(find.text('06259901'), findsOneWidget);
       expect(find.text('Motor winding burnt'), findsOneWidget);
-      expect(find.textContaining('Sai Pump Center · 6 days ago'), findsOneWidget);
+      expect(
+        find.textContaining('Sai Pump Center · 6 days ago'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('accepting an escalation updates the detail screen', (
@@ -293,7 +302,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(state.stockCount, before + 150);
-      expect(find.textContaining('150 units added to your stock'), findsWidgets);
+      expect(
+        find.textContaining('150 units added to your stock'),
+        findsWidgets,
+      );
 
       // Let the confirmation toast expire so teardown sees no pending timer.
       await tester.pump(const Duration(seconds: 3));
@@ -307,6 +319,67 @@ void main() {
       expect(find.text('Sai Pump Center'), findsOneWidget);
       expect(find.textContaining('46 in stock'), findsOneWidget);
       expect(find.textContaining('0 in stock'), findsOneWidget);
+    });
+  });
+
+  group('onboarding confirmation', () {
+    testWidgets('a new dealer card shows the id and where the password went', (
+      tester,
+    ) async {
+      final state = await pumpAs(
+        tester,
+        'distributor@krishnaagri.in',
+        'dDealerNew',
+      );
+
+      state
+        ..setDdName('Shivneri Agro')
+        ..setDdPlace('Junnar')
+        ..setDdMobile('9860422317')
+        ..setDdEmail('owner@shivneriagro.in');
+      await state.saveDealer();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(state.screen, 'dDealerDone');
+      expect(find.text('Dealer created'), findsOneWidget);
+      expect(find.text('DEALER ID'), findsOneWidget);
+      expect(find.text(state.orgDoneId), findsOneWidget);
+      expect(find.text('Shivneri Agro'), findsOneWidget);
+
+      // The whole point of the screen: say the invite went somewhere, and say
+      // where. No password is shown because none exists — the recipient sets
+      // their own from the mailed link.
+      expect(find.text('INVITE SENT TO'), findsOneWidget);
+      expect(find.text('owner@shivneriagro.in'), findsOneWidget);
+    });
+
+    testWidgets('an undelivered invite says so instead of claiming success', (
+      tester,
+    ) async {
+      final state = await pumpAs(
+        tester,
+        'distributor@krishnaagri.in',
+        'dDealerNew',
+      );
+
+      state
+        ..setDdName('Shivneri Agro')
+        ..setDdPlace('Junnar')
+        ..setDdMobile('9860422317')
+        ..setDdEmail('owner@shivneriagro.in');
+      await state.saveDealer();
+
+      // Stand in for the mail provider refusing the message after the account
+      // was already created — the one path where the record exists but nobody
+      // can get into it, since there is no password to fall back on.
+      state.orgDoneSent = false;
+      state.orgDoneNote = 'The mail provider rejected the message.';
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('EMAIL NOT DELIVERED'), findsOneWidget);
+      expect(find.text('INVITE SENT TO'), findsNothing);
+      // Points at the remedy that is actually reachable from here.
+      expect(find.textContaining('Resend password link'), findsOneWidget);
     });
   });
 

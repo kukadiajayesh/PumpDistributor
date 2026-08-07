@@ -6,14 +6,49 @@ import 'package:pump_warranty_app/theme/app_theme.dart';
 
 /// Every screen id in the prototype's SCREENS index.
 const screens = [
-  'login', 'forgot', 'sent',
-  'aDash', 'aDist', 'aDistNew', 'aDistDetail', 'aTransfers', 'aTransferNew',
-  'aTransferDetail', 'aReturns', 'aReturnDetail', 'aSales', 'aReports',
-  'aNotif', 'aLookup',
-  'dDash', 'dIncoming', 'dDealers', 'dDealerNew', 'dTransferNew', 'dStock', 'dSales',
-  'lDash', 'lSell1', 'lSell2', 'lSell3', 'lSellDone', 'lSales', 'lSaleDetail',
-  'lRep1', 'lRep2', 'lRepDone', 'lReturnNew', 'lStock', 'lLookup', 'lNotif',
-  'sysLoading', 'sysOffline', 'sysProfile',
+  'login',
+  'forgot',
+  'sent',
+  'setPw',
+  'aDash',
+  'aDist',
+  'aDistNew',
+  'aDistDone',
+  'aDistDetail',
+  'aTransfers',
+  'aTransferNew',
+  'aTransferDetail',
+  'aReturns',
+  'aReturnDetail',
+  'aSales',
+  'aReports',
+  'aNotif',
+  'aLookup',
+  'dDash',
+  'dIncoming',
+  'dDealers',
+  'dDealerNew',
+  'dDealerDone',
+  'dTransferNew',
+  'dStock',
+  'dSales',
+  'lDash',
+  'lSell1',
+  'lSell2',
+  'lSell3',
+  'lSellDone',
+  'lSales',
+  'lSaleDetail',
+  'lRep1',
+  'lRep2',
+  'lRepDone',
+  'lReturnNew',
+  'lStock',
+  'lLookup',
+  'lNotif',
+  'sysLoading',
+  'sysOffline',
+  'sysProfile',
 ];
 
 void main() {
@@ -31,11 +66,18 @@ void main() {
       state.role = AppState.sectionRole(id) ?? 'dealer';
 
       await tester.pumpWidget(
-        MaterialApp(theme: buildAppTheme(), home: AppRouter(state: state)),
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: AppRouter(state: state),
+        ),
       );
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(tester.takeException(), isNull, reason: '$id threw during layout/paint');
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: '$id threw during layout/paint',
+      );
     });
   }
 
@@ -47,12 +89,16 @@ void main() {
     final failures = <String>[];
     Future<void> show(AppState s, String id) async {
       await tester.pumpWidget(
-        MaterialApp(theme: buildAppTheme(), home: AppRouter(state: s)),
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: AppRouter(state: s),
+        ),
       );
       await tester.pump(const Duration(milliseconds: 50));
       final e = tester.takeException();
       if (e != null) failures.add('$id → $e');
     }
+
     addTearDown(() => expect(failures, isEmpty, reason: failures.join('\n')));
 
     // transfers empty state

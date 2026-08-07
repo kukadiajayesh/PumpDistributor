@@ -108,6 +108,7 @@ class InMemoryPumpRepository implements PumpRepository {
       String name, {
       String? place,
       String? mobile,
+      String? email,
       String? gst,
       String? initials,
       String? parent,
@@ -118,41 +119,111 @@ class InMemoryPumpRepository implements PumpRepository {
         name: name,
         place: place,
         mobile: mobile,
+        email: email,
         gst: gst,
         initials: initials,
         parentId: parent,
       );
     }
 
-    add(DemoOrgs.admin, OrgRole.admin, 'Sai Pumps Manufacturing',
-        place: 'Kolhapur, MH', mobile: '90000 00001',
-        gst: '27AAAPS0000A1Z1', initials: 'SP');
+    // The three addresses that match seed.sql's demo auth users come first;
+    // the rest are plausible stand-ins so no directory row renders blank.
+    add(
+      DemoOrgs.admin,
+      OrgRole.admin,
+      'Sai Pumps Manufacturing',
+      place: 'Kolhapur, MH',
+      mobile: '90000 00001',
+      email: 'admin@pumpco.in',
+      gst: '27AAAPS0000A1Z1',
+      initials: 'SP',
+    );
 
-    add(DemoOrgs.distributor, OrgRole.distributor, 'Krishna Agri Distributors',
-        place: 'Nashik, MH', mobile: '99000 14014',
-        gst: '27AABCK1111B1Z2', initials: 'KA', parent: DemoOrgs.admin);
-    add('DST-011', OrgRole.distributor, 'Godavari Pumps & Motors',
-        place: 'Aurangabad, MH', mobile: '99000 11011',
-        gst: '27AABCG2222C1Z3', initials: 'GP', parent: DemoOrgs.admin);
-    add('DST-009', OrgRole.distributor, 'Sahyadri Irrigation Co.',
-        place: 'Satara, MH', mobile: '99000 09009',
-        gst: '27AABCS3333D1Z4', initials: 'SI', parent: DemoOrgs.admin);
-    add('DST-006', OrgRole.distributor, 'Bhima Borewell Supply',
-        place: 'Solapur, MH', mobile: '99000 06006',
-        gst: '27AABCB4444E1Z5', initials: 'BB', parent: DemoOrgs.admin);
+    add(
+      DemoOrgs.distributor,
+      OrgRole.distributor,
+      'Krishna Agri Distributors',
+      place: 'Nashik, MH',
+      mobile: '99000 14014',
+      email: 'distributor@krishnaagri.in',
+      gst: '27AABCK1111B1Z2',
+      initials: 'KA',
+      parent: DemoOrgs.admin,
+    );
+    add(
+      'DST-011',
+      OrgRole.distributor,
+      'Godavari Pumps & Motors',
+      place: 'Aurangabad, MH',
+      mobile: '99000 11011',
+      email: 'office@godavaripumps.in',
+      gst: '27AABCG2222C1Z3',
+      initials: 'GP',
+      parent: DemoOrgs.admin,
+    );
+    add(
+      'DST-009',
+      OrgRole.distributor,
+      'Sahyadri Irrigation Co.',
+      place: 'Satara, MH',
+      mobile: '99000 09009',
+      email: 'office@sahyadriirrigation.in',
+      gst: '27AABCS3333D1Z4',
+      initials: 'SI',
+      parent: DemoOrgs.admin,
+    );
+    add(
+      'DST-006',
+      OrgRole.distributor,
+      'Bhima Borewell Supply',
+      place: 'Solapur, MH',
+      mobile: '99000 06006',
+      email: 'office@bhimaborewell.in',
+      gst: '27AABCB4444E1Z5',
+      initials: 'BB',
+      parent: DemoOrgs.admin,
+    );
 
-    add(DemoOrgs.dealer, OrgRole.dealer, 'Sai Pump Center',
-        place: 'Sinnar', mobile: '99700 12238',
-        initials: 'SP', parent: DemoOrgs.distributor);
-    add(DemoOrgs.dealerJaiKisan, OrgRole.dealer, 'Jai Kisan Traders',
-        place: 'Niphad', mobile: '98815 40092',
-        initials: 'JK', parent: DemoOrgs.distributor);
-    add(DemoOrgs.dealerAnnapurna, OrgRole.dealer, 'Annapurna Agro',
-        place: 'Dindori', mobile: '97640 71155',
-        initials: 'AA', parent: DemoOrgs.distributor);
-    add(DemoOrgs.dealerEmpty, OrgRole.dealer, 'Balaji Borewell',
-        place: 'Yeola', mobile: '90280 33471',
-        initials: 'BB', parent: DemoOrgs.distributor);
+    add(
+      DemoOrgs.dealer,
+      OrgRole.dealer,
+      'Sai Pump Center',
+      place: 'Sinnar',
+      mobile: '99700 12238',
+      email: 'dealer@saipump.in',
+      initials: 'SP',
+      parent: DemoOrgs.distributor,
+    );
+    add(
+      DemoOrgs.dealerJaiKisan,
+      OrgRole.dealer,
+      'Jai Kisan Traders',
+      place: 'Niphad',
+      mobile: '98815 40092',
+      email: 'owner@jaikisantraders.in',
+      initials: 'JK',
+      parent: DemoOrgs.distributor,
+    );
+    add(
+      DemoOrgs.dealerAnnapurna,
+      OrgRole.dealer,
+      'Annapurna Agro',
+      place: 'Dindori',
+      mobile: '97640 71155',
+      email: 'owner@annapurnaagro.in',
+      initials: 'AA',
+      parent: DemoOrgs.distributor,
+    );
+    add(
+      DemoOrgs.dealerEmpty,
+      OrgRole.dealer,
+      'Balaji Borewell',
+      place: 'Yeola',
+      mobile: '90280 33471',
+      email: 'owner@balajiborewell.in',
+      initials: 'BB',
+      parent: DemoOrgs.distributor,
+    );
   }
 
   void _seedTransfers() {
@@ -184,44 +255,134 @@ class InMemoryPumpRepository implements PumpRepository {
       );
     }
 
-    add('TRF-2240', DemoOrgs.admin, DemoOrgs.distributor, '06259851', '06259950',
-        TransferStatus.delivered,
-        created: DateTime(2026, 6, 28), shipped: DateTime(2026, 6, 29), delivered: DateTime(2026, 7, 1));
-    add('TRF-2258', DemoOrgs.admin, DemoOrgs.distributor, '06259451', '06259650',
-        TransferStatus.delivered,
-        created: DateTime(2026, 7, 15), shipped: DateTime(2026, 7, 16), delivered: DateTime(2026, 7, 18));
-    add('TRF-2261', DemoOrgs.admin, DemoOrgs.distributor, '06260001', '06260100',
-        TransferStatus.delivered,
-        created: DateTime(2026, 7, 24), shipped: DateTime(2026, 7, 25), delivered: DateTime(2026, 7, 26));
-    add('TRF-2262', DemoOrgs.admin, DemoOrgs.distributor, '06260101', '06260340',
-        TransferStatus.delivered,
-        created: DateTime(2026, 7, 26), shipped: DateTime(2026, 7, 26), delivered: DateTime(2026, 7, 27));
+    add(
+      'TRF-2240',
+      DemoOrgs.admin,
+      DemoOrgs.distributor,
+      '06259851',
+      '06259950',
+      TransferStatus.delivered,
+      created: DateTime(2026, 6, 28),
+      shipped: DateTime(2026, 6, 29),
+      delivered: DateTime(2026, 7, 1),
+    );
+    add(
+      'TRF-2258',
+      DemoOrgs.admin,
+      DemoOrgs.distributor,
+      '06259451',
+      '06259650',
+      TransferStatus.delivered,
+      created: DateTime(2026, 7, 15),
+      shipped: DateTime(2026, 7, 16),
+      delivered: DateTime(2026, 7, 18),
+    );
+    add(
+      'TRF-2261',
+      DemoOrgs.admin,
+      DemoOrgs.distributor,
+      '06260001',
+      '06260100',
+      TransferStatus.delivered,
+      created: DateTime(2026, 7, 24),
+      shipped: DateTime(2026, 7, 25),
+      delivered: DateTime(2026, 7, 26),
+    );
+    add(
+      'TRF-2262',
+      DemoOrgs.admin,
+      DemoOrgs.distributor,
+      '06260101',
+      '06260340',
+      TransferStatus.delivered,
+      created: DateTime(2026, 7, 26),
+      shipped: DateTime(2026, 7, 26),
+      delivered: DateTime(2026, 7, 27),
+    );
 
-    add('TRF-2260', DemoOrgs.admin, 'DST-011', '06259801', '06259900',
-        TransferStatus.shipped,
-        created: DateTime(2026, 7, 22), shipped: DateTime(2026, 7, 23));
-    add('TRF-2264', DemoOrgs.admin, DemoOrgs.distributor, '06260341', '06260490',
-        TransferStatus.shipped,
-        created: DateTime(2026, 7, 29), shipped: DateTime(2026, 7, 29));
+    add(
+      'TRF-2260',
+      DemoOrgs.admin,
+      'DST-011',
+      '06259801',
+      '06259900',
+      TransferStatus.shipped,
+      created: DateTime(2026, 7, 22),
+      shipped: DateTime(2026, 7, 23),
+    );
+    add(
+      'TRF-2264',
+      DemoOrgs.admin,
+      DemoOrgs.distributor,
+      '06260341',
+      '06260490',
+      TransferStatus.shipped,
+      created: DateTime(2026, 7, 29),
+      shipped: DateTime(2026, 7, 29),
+    );
 
-    add('TRF-2259', DemoOrgs.admin, 'DST-009', '06259651', '06259800',
-        TransferStatus.created, created: DateTime(2026, 7, 21));
-    add('TRF-2266', DemoOrgs.admin, DemoOrgs.distributor, '06260491', '06260540',
-        TransferStatus.created, created: DateTime(2026, 7, 30));
+    add(
+      'TRF-2259',
+      DemoOrgs.admin,
+      'DST-009',
+      '06259651',
+      '06259800',
+      TransferStatus.created,
+      created: DateTime(2026, 7, 21),
+    );
+    add(
+      'TRF-2266',
+      DemoOrgs.admin,
+      DemoOrgs.distributor,
+      '06260491',
+      '06260540',
+      TransferStatus.created,
+      created: DateTime(2026, 7, 30),
+    );
 
-    add('TRF-D-0883', DemoOrgs.distributor, DemoOrgs.dealerAnnapurna, '06260175', '06260186',
-        TransferStatus.delivered,
-        created: DateTime(2026, 7, 23), shipped: DateTime(2026, 7, 23), delivered: DateTime(2026, 7, 24));
-    add('TRF-D-0882', DemoOrgs.distributor, DemoOrgs.dealerJaiKisan, '06260147', '06260174',
-        TransferStatus.delivered,
-        created: DateTime(2026, 7, 25), shipped: DateTime(2026, 7, 25), delivered: DateTime(2026, 7, 26));
-    add('TRF-D-0881', DemoOrgs.distributor, DemoOrgs.dealer, '06260101', '06260146',
-        TransferStatus.delivered,
-        created: DateTime(2026, 7, 27), shipped: DateTime(2026, 7, 27), delivered: DateTime(2026, 7, 28));
+    add(
+      'TRF-D-0883',
+      DemoOrgs.distributor,
+      DemoOrgs.dealerAnnapurna,
+      '06260175',
+      '06260186',
+      TransferStatus.delivered,
+      created: DateTime(2026, 7, 23),
+      shipped: DateTime(2026, 7, 23),
+      delivered: DateTime(2026, 7, 24),
+    );
+    add(
+      'TRF-D-0882',
+      DemoOrgs.distributor,
+      DemoOrgs.dealerJaiKisan,
+      '06260147',
+      '06260174',
+      TransferStatus.delivered,
+      created: DateTime(2026, 7, 25),
+      shipped: DateTime(2026, 7, 25),
+      delivered: DateTime(2026, 7, 26),
+    );
+    add(
+      'TRF-D-0881',
+      DemoOrgs.distributor,
+      DemoOrgs.dealer,
+      '06260101',
+      '06260146',
+      TransferStatus.delivered,
+      created: DateTime(2026, 7, 27),
+      shipped: DateTime(2026, 7, 27),
+      delivered: DateTime(2026, 7, 28),
+    );
   }
 
   void _seedHoldings() {
-    void assign(int from, int to, String org, String transferId, DateTime received) {
+    void assign(
+      int from,
+      int to,
+      String org,
+      String transferId,
+      DateTime received,
+    ) {
       for (var n = from; n <= to; n++) {
         final row = _rows[_fmt(n)];
         if (row == null) continue;
@@ -231,14 +392,56 @@ class InMemoryPumpRepository implements PumpRepository {
       }
     }
 
-    assign(6259451, 6259650, DemoOrgs.distributor, 'TRF-2258', DateTime(2026, 7, 18));
-    assign(6259851, 6259950, DemoOrgs.distributor, 'TRF-2240', DateTime(2026, 7, 1));
-    assign(6260001, 6260100, DemoOrgs.distributor, 'TRF-2261', DateTime(2026, 7, 26));
-    assign(6260101, 6260340, DemoOrgs.distributor, 'TRF-2262', DateTime(2026, 7, 27));
+    assign(
+      6259451,
+      6259650,
+      DemoOrgs.distributor,
+      'TRF-2258',
+      DateTime(2026, 7, 18),
+    );
+    assign(
+      6259851,
+      6259950,
+      DemoOrgs.distributor,
+      'TRF-2240',
+      DateTime(2026, 7, 1),
+    );
+    assign(
+      6260001,
+      6260100,
+      DemoOrgs.distributor,
+      'TRF-2261',
+      DateTime(2026, 7, 26),
+    );
+    assign(
+      6260101,
+      6260340,
+      DemoOrgs.distributor,
+      'TRF-2262',
+      DateTime(2026, 7, 27),
+    );
 
-    assign(6260101, 6260146, DemoOrgs.dealer, 'TRF-D-0881', DateTime(2026, 7, 28));
-    assign(6260147, 6260174, DemoOrgs.dealerJaiKisan, 'TRF-D-0882', DateTime(2026, 7, 26));
-    assign(6260175, 6260186, DemoOrgs.dealerAnnapurna, 'TRF-D-0883', DateTime(2026, 7, 24));
+    assign(
+      6260101,
+      6260146,
+      DemoOrgs.dealer,
+      'TRF-D-0881',
+      DateTime(2026, 7, 28),
+    );
+    assign(
+      6260147,
+      6260174,
+      DemoOrgs.dealerJaiKisan,
+      'TRF-D-0882',
+      DateTime(2026, 7, 26),
+    );
+    assign(
+      6260175,
+      6260186,
+      DemoOrgs.dealerAnnapurna,
+      'TRF-D-0883',
+      DateTime(2026, 7, 24),
+    );
 
     // Units swapped out under warranty and still held by the dealer.
     void replaced(String serial, String org, String by, int daysAgo) {
@@ -259,12 +462,54 @@ class InMemoryPumpRepository implements PumpRepository {
 
   void _seedSales() {
     // Fixed dates, matching what the designs show.
-    _seedSale('06260014', DemoOrgs.dealer, 'Ramesh Patil', '98604 22317', DateTime(2026, 7, 12), 12);
-    _seedSale('06260011', DemoOrgs.dealer, 'Sunita Jadhav', '97655 10298', DateTime(2026, 7, 10), 6);
-    _seedSale('06260008', DemoOrgs.dealerJaiKisan, 'Vikas Shinde', '99224 77410', DateTime(2026, 7, 8), 12);
-    _seedSale('06259912', DemoOrgs.dealerAnnapurna, 'Anil Deshmukh', '90495 66123', DateTime(2026, 7, 3), 3);
-    _seedSale('06259904', DemoOrgs.dealer, 'Mangal Kale', '98811 30945', DateTime(2026, 6, 28), 12);
-    _seedSale('06259877', DemoOrgs.dealerJaiKisan, 'Dattatray More', '97300 55218', DateTime(2026, 6, 24), 6);
+    _seedSale(
+      '06260014',
+      DemoOrgs.dealer,
+      'Ramesh Patil',
+      '98604 22317',
+      DateTime(2026, 7, 12),
+      12,
+    );
+    _seedSale(
+      '06260011',
+      DemoOrgs.dealer,
+      'Sunita Jadhav',
+      '97655 10298',
+      DateTime(2026, 7, 10),
+      6,
+    );
+    _seedSale(
+      '06260008',
+      DemoOrgs.dealerJaiKisan,
+      'Vikas Shinde',
+      '99224 77410',
+      DateTime(2026, 7, 8),
+      12,
+    );
+    _seedSale(
+      '06259912',
+      DemoOrgs.dealerAnnapurna,
+      'Anil Deshmukh',
+      '90495 66123',
+      DateTime(2026, 7, 3),
+      3,
+    );
+    _seedSale(
+      '06259904',
+      DemoOrgs.dealer,
+      'Mangal Kale',
+      '98811 30945',
+      DateTime(2026, 6, 28),
+      12,
+    );
+    _seedSale(
+      '06259877',
+      DemoOrgs.dealerJaiKisan,
+      'Dattatray More',
+      '97300 55218',
+      DateTime(2026, 6, 24),
+      6,
+    );
 
     // Anchored inside the current month rather than "N days ago", so the
     // dashboards read the same whether the app is opened on the 2nd or the
@@ -274,12 +519,54 @@ class InMemoryPumpRepository implements PumpRepository {
       return candidate.isAfter(_now) ? _now : candidate;
     }
 
-    _seedSale('06259905', DemoOrgs.dealer, 'Kavita Pawar', '98220 11934', thisMonth(0), 12);
-    _seedSale('06259906', DemoOrgs.dealer, 'Sachin Thorat', '97668 40021', thisMonth(1), 6);
-    _seedSale('06259907', DemoOrgs.dealer, 'Nitin Bhosale', '90110 87345', thisMonth(2), 12);
-    _seedSale('06259878', DemoOrgs.dealerJaiKisan, 'Prakash Sable', '99870 22415', thisMonth(1), 12);
-    _seedSale('06259879', DemoOrgs.dealerJaiKisan, 'Asha Gaikwad', '98330 55178', thisMonth(3), 3);
-    _seedSale('06259913', DemoOrgs.dealerAnnapurna, 'Ganesh Wagh', '97112 63390', thisMonth(2), 6);
+    _seedSale(
+      '06259905',
+      DemoOrgs.dealer,
+      'Kavita Pawar',
+      '98220 11934',
+      thisMonth(0),
+      12,
+    );
+    _seedSale(
+      '06259906',
+      DemoOrgs.dealer,
+      'Sachin Thorat',
+      '97668 40021',
+      thisMonth(1),
+      6,
+    );
+    _seedSale(
+      '06259907',
+      DemoOrgs.dealer,
+      'Nitin Bhosale',
+      '90110 87345',
+      thisMonth(2),
+      12,
+    );
+    _seedSale(
+      '06259878',
+      DemoOrgs.dealerJaiKisan,
+      'Prakash Sable',
+      '99870 22415',
+      thisMonth(1),
+      12,
+    );
+    _seedSale(
+      '06259879',
+      DemoOrgs.dealerJaiKisan,
+      'Asha Gaikwad',
+      '98330 55178',
+      thisMonth(3),
+      3,
+    );
+    _seedSale(
+      '06259913',
+      DemoOrgs.dealerAnnapurna,
+      'Ganesh Wagh',
+      '97112 63390',
+      thisMonth(2),
+      6,
+    );
   }
 
   void _seedSale(
@@ -310,7 +597,14 @@ class InMemoryPumpRepository implements PumpRepository {
   }
 
   void _seedReturns() {
-    void add(String id, String serial, String org, String reason, ReturnStatus status, int daysAgo) {
+    void add(
+      String id,
+      String serial,
+      String org,
+      String reason,
+      ReturnStatus status,
+      int daysAgo,
+    ) {
       _returns[id] = _buildReturn(
         id: id,
         serial: serial,
@@ -324,15 +618,50 @@ class InMemoryPumpRepository implements PumpRepository {
       );
     }
 
-    add('RTN-0042', '06259901', DemoOrgs.dealer, 'Motor winding burnt', ReturnStatus.pending, 6);
-    add('RTN-0041', '06259871', DemoOrgs.dealerJaiKisan, 'Impeller cracked on install', ReturnStatus.pending, 4);
-    add('RTN-0040', '06259902', DemoOrgs.dealer, 'Cable joint leaking', ReturnStatus.pending, 3);
-    add('RTN-0039', '06259911', DemoOrgs.dealerAnnapurna, 'No suction after 2 weeks', ReturnStatus.accepted, 2);
+    add(
+      'RTN-0042',
+      '06259901',
+      DemoOrgs.dealer,
+      'Motor winding burnt',
+      ReturnStatus.pending,
+      6,
+    );
+    add(
+      'RTN-0041',
+      '06259871',
+      DemoOrgs.dealerJaiKisan,
+      'Impeller cracked on install',
+      ReturnStatus.pending,
+      4,
+    );
+    add(
+      'RTN-0040',
+      '06259902',
+      DemoOrgs.dealer,
+      'Cable joint leaking',
+      ReturnStatus.pending,
+      3,
+    );
+    add(
+      'RTN-0039',
+      '06259911',
+      DemoOrgs.dealerAnnapurna,
+      'No suction after 2 weeks',
+      ReturnStatus.accepted,
+      2,
+    );
   }
 
   void _seedNotifications() {
     var seq = 0;
-    void add(String title, String body, String kind, int daysAgo, {String? orgId, OrgRole? audience}) {
+    void add(
+      String title,
+      String body,
+      String kind,
+      int daysAgo, {
+      String? orgId,
+      OrgRole? audience,
+    }) {
       _notifications.add(
         _Notification(
           NotificationRecord(
@@ -348,19 +677,85 @@ class InMemoryPumpRepository implements PumpRepository {
       );
     }
 
-    add('Damaged unit escalated', 'Sai Pump Center escalated 06259901 — motor winding burnt.', 'red', 0, audience: OrgRole.admin);
-    add('Delivery confirmed', 'Krishna Agri confirmed TRF-2261 · 100 units received.', 'green', 1, audience: OrgRole.admin);
-    add('Transfer awaiting shipment', 'TRF-2259 to Sahyadri Irrigation has been created for 2 days.', 'orange', 2, audience: OrgRole.admin);
-    add('18 warranties expiring', 'Units sold with 12-month cover expire this month.', 'cerulean', 3, audience: OrgRole.admin);
-    add('New dealer added', 'Godavari Pumps added Balaji Agro Agency · DLR-097.', 'muted', 10, audience: OrgRole.admin);
+    add(
+      'Damaged unit escalated',
+      'Sai Pump Center escalated 06259901 — motor winding burnt.',
+      'red',
+      0,
+      audience: OrgRole.admin,
+    );
+    add(
+      'Delivery confirmed',
+      'Krishna Agri confirmed TRF-2261 · 100 units received.',
+      'green',
+      1,
+      audience: OrgRole.admin,
+    );
+    add(
+      'Transfer awaiting shipment',
+      'TRF-2259 to Sahyadri Irrigation has been created for 2 days.',
+      'orange',
+      2,
+      audience: OrgRole.admin,
+    );
+    add(
+      '18 warranties expiring',
+      'Units sold with 12-month cover expire this month.',
+      'cerulean',
+      3,
+      audience: OrgRole.admin,
+    );
+    add(
+      'New dealer added',
+      'Godavari Pumps added Balaji Agro Agency · DLR-097.',
+      'muted',
+      10,
+      audience: OrgRole.admin,
+    );
 
-    add('Stock received', '46 units · 06260101 – 06260146 from Krishna Agri.', 'green', 8, orgId: DemoOrgs.dealer);
-    add('Escalation accepted', 'Admin accepted RTN-0039 · credit note issued.', 'green', 2, orgId: DemoOrgs.dealer);
-    add('4 warranties expire this month', 'Units sold with 12-month cover.', 'orange', 3, orgId: DemoOrgs.dealer);
-    add('Escalation rejected', 'RTN-0036 rejected — damage outside warranty terms.', 'red', 14, orgId: DemoOrgs.dealer);
+    add(
+      'Stock received',
+      '46 units · 06260101 – 06260146 from Krishna Agri.',
+      'green',
+      8,
+      orgId: DemoOrgs.dealer,
+    );
+    add(
+      'Escalation accepted',
+      'Admin accepted RTN-0039 · credit note issued.',
+      'green',
+      2,
+      orgId: DemoOrgs.dealer,
+    );
+    add(
+      '4 warranties expire this month',
+      'Units sold with 12-month cover.',
+      'orange',
+      3,
+      orgId: DemoOrgs.dealer,
+    );
+    add(
+      'Escalation rejected',
+      'RTN-0036 rejected — damage outside warranty terms.',
+      'red',
+      14,
+      orgId: DemoOrgs.dealer,
+    );
 
-    add('Incoming transfer shipped', 'TRF-2264 · 150 units are on their way from Admin.', 'cerulean', 1, orgId: DemoOrgs.distributor);
-    add('Dealer stock low', 'Balaji Borewell has no units left in stock.', 'orange', 4, orgId: DemoOrgs.distributor);
+    add(
+      'Incoming transfer shipped',
+      'TRF-2264 · 150 units are on their way from Admin.',
+      'cerulean',
+      1,
+      orgId: DemoOrgs.distributor,
+    );
+    add(
+      'Dealer stock low',
+      'Balaji Borewell has no units left in stock.',
+      'orange',
+      4,
+      orgId: DemoOrgs.distributor,
+    );
   }
 
   ReturnRecord _buildReturn({
@@ -375,10 +770,13 @@ class InMemoryPumpRepository implements PumpRepository {
   }) {
     final row = _rows[serial];
     final dealer = _orgs[dealerOrgId];
-    final distributor = dealer?.parentId == null ? null : _orgs[dealer!.parentId!];
+    final distributor = dealer?.parentId == null
+        ? null
+        : _orgs[dealer!.parentId!];
     // The sale moved to the replacement serial when the unit was swapped, so
     // the warranty details come from whichever serial now carries the cover.
-    final sale = _salesBySerial[serial] ??
+    final sale =
+        _salesBySerial[serial] ??
         (row?.replacedBy == null ? null : _salesBySerial[row!.replacedBy!]);
 
     return ReturnRecord(
@@ -407,7 +805,8 @@ class InMemoryPumpRepository implements PumpRepository {
 
   @override
   Future<StockSnapshot> stockFor(String orgId, {int serialSample = 8}) async {
-    final held = _inStockOf(orgId)..sort((a, b) => a.serial.compareTo(b.serial));
+    final held = _inStockOf(orgId)
+      ..sort((a, b) => a.serial.compareTo(b.serial));
     if (held.isEmpty) return const StockSnapshot.empty();
 
     final byDelivery = <String, List<_Row>>{};
@@ -443,7 +842,10 @@ class InMemoryPumpRepository implements PumpRepository {
       .toList();
 
   @override
-  Future<SerialCheck> checkSerial(String serial, {required String orgId}) async {
+  Future<SerialCheck> checkSerial(
+    String serial, {
+    required String orgId,
+  }) async {
     final row = _rows[serial];
     if (row == null) return SerialCheck.unknown(serial);
 
@@ -474,13 +876,15 @@ class InMemoryPumpRepository implements PumpRepository {
 
   @override
   Future<List<SaleRecord>> salesFor(String orgId, {int limit = 50}) async {
-    final sales = _salesBySerial.values.where((s) => s.dealerOrgId == orgId).toList()
-      ..sort((a, b) => b.soldOn.compareTo(a.soldOn));
+    final sales =
+        _salesBySerial.values.where((s) => s.dealerOrgId == orgId).toList()
+          ..sort((a, b) => b.soldOn.compareTo(a.soldOn));
     return sales.take(limit).toList();
   }
 
   @override
-  Future<SaleRecord?> saleForSerial(String serial) async => _salesBySerial[serial];
+  Future<SaleRecord?> saleForSerial(String serial) async =>
+      _salesBySerial[serial];
 
   @override
   Future<List<SaleRecord>> networkSales({
@@ -489,23 +893,23 @@ class InMemoryPumpRepository implements PumpRepository {
     int limit = 100,
   }) async {
     final scope = _dealerScope(orgId, role);
-    final sales = _salesBySerial.values
-        .where((s) => scope.contains(s.dealerOrgId))
-        .toList()
-      ..sort((a, b) => b.soldOn.compareTo(a.soldOn));
+    final sales =
+        _salesBySerial.values
+            .where((s) => scope.contains(s.dealerOrgId))
+            .toList()
+          ..sort((a, b) => b.soldOn.compareTo(a.soldOn));
     return sales.take(limit).toList();
   }
 
   /// Which dealers' activity a caller can see.
   Set<String> _dealerScope(String orgId, OrgRole role) => switch (role) {
-    OrgRole.admin => _orgs.values
-        .where((o) => o.role == OrgRole.dealer)
-        .map((o) => o.id)
-        .toSet(),
-    OrgRole.distributor => _orgs.values
-        .where((o) => o.parentId == orgId)
-        .map((o) => o.id)
-        .toSet(),
+    OrgRole.admin =>
+      _orgs.values
+          .where((o) => o.role == OrgRole.dealer)
+          .map((o) => o.id)
+          .toSet(),
+    OrgRole.distributor =>
+      _orgs.values.where((o) => o.parentId == orgId).map((o) => o.id).toSet(),
     OrgRole.dealer => {orgId},
   };
 
@@ -571,20 +975,28 @@ class InMemoryPumpRepository implements PumpRepository {
     final monthStart = DateTime(_now.year, _now.month);
     final prevStart = DateTime(_now.year, _now.month - 1);
 
-    final scopedSales =
-        _salesBySerial.values.where((s) => scope.contains(s.dealerOrgId));
-
-    final pending = _returns.values.where(
-      (r) => r.isPending && (role == OrgRole.admin || scope.contains(r.dealerOrgId)),
+    final scopedSales = _salesBySerial.values.where(
+      (s) => scope.contains(s.dealerOrgId),
     );
 
-    final incoming = _transfers.values
-        .where((t) => t.toOrgId == orgId && t.status == TransferStatus.shipped);
+    final pending = _returns.values.where(
+      (r) =>
+          r.isPending &&
+          (role == OrgRole.admin || scope.contains(r.dealerOrgId)),
+    );
+
+    final incoming = _transfers.values.where(
+      (t) => t.toOrgId == orgId && t.status == TransferStatus.shipped,
+    );
 
     final networkStock = role == OrgRole.admin
         ? _rows.values.where((r) => r.status == PumpStatus.inStock).length
         : _rows.values
-              .where((r) => r.status == PumpStatus.inStock && scope.contains(r.ownerOrgId))
+              .where(
+                (r) =>
+                    r.status == PumpStatus.inStock &&
+                    scope.contains(r.ownerOrgId),
+              )
               .length;
 
     final oldest = pending.isEmpty
@@ -594,9 +1006,14 @@ class InMemoryPumpRepository implements PumpRepository {
               .reduce((a, b) => a > b ? a : b);
 
     return DashboardMetrics(
-      salesThisMonth: scopedSales.where((s) => !s.soldOn.isBefore(monthStart)).length,
+      salesThisMonth: scopedSales
+          .where((s) => !s.soldOn.isBefore(monthStart))
+          .length,
       salesLastMonth: scopedSales
-          .where((s) => !s.soldOn.isBefore(prevStart) && s.soldOn.isBefore(monthStart))
+          .where(
+            (s) =>
+                !s.soldOn.isBefore(prevStart) && s.soldOn.isBefore(monthStart),
+          )
           .length,
       stockOnHand: _inStockOf(orgId).length,
       networkStock: networkStock,
@@ -608,8 +1025,9 @@ class InMemoryPumpRepository implements PumpRepository {
       dealerCount: role == OrgRole.admin
           ? _orgs.values.where((o) => o.role == OrgRole.dealer).length
           : _orgs.values.where((o) => o.parentId == orgId).length,
-      distributorCount:
-          _orgs.values.where((o) => o.role == OrgRole.distributor).length,
+      distributorCount: _orgs.values
+          .where((o) => o.role == OrgRole.distributor)
+          .length,
       stockRangeCount: (await stockFor(orgId)).ranges.length,
     );
   }
@@ -657,8 +1075,10 @@ class InMemoryPumpRepository implements PumpRepository {
       ..sort((a, b) => a.name.compareTo(b.name));
 
     return matches.map((org) {
-      final childIds =
-          _orgs.values.where((o) => o.parentId == org.id).map((o) => o.id).toSet();
+      final childIds = _orgs.values
+          .where((o) => o.parentId == org.id)
+          .map((o) => o.id)
+          .toSet();
       final soldScope = org.role == OrgRole.distributor ? childIds : {org.id};
 
       return OrgSummary(
@@ -673,13 +1093,27 @@ class InMemoryPumpRepository implements PumpRepository {
   }
 
   @override
-  Future<Organization> createOrganization({
+  Future<OrgCreation> createOrganization({
     required OrgRole type,
     required String name,
     required String place,
     required String mobile,
+    required String email,
     String? gst,
   }) async {
+    final address = email.trim().toLowerCase();
+
+    // The live backend leans on the unique index over auth.users; here the
+    // seeded orgs are the only addresses in play, so check them directly. The
+    // point is that the demo rejects a duplicate the same way production does,
+    // rather than quietly creating a second org on one address.
+    if (_orgs.values.any((o) => (o.email ?? '').toLowerCase() == address)) {
+      throw const RepositoryException(
+        RepoFailureKind.emailTaken,
+        'That email already has an account. Use a different address.',
+      );
+    }
+
     final id = type == OrgRole.distributor
         ? 'DST-${(_distributorSeq++).toString().padLeft(3, '0')}'
         : 'DLR-${(_dealerSeq++).toString().padLeft(3, '0')}';
@@ -690,31 +1124,124 @@ class InMemoryPumpRepository implements PumpRepository {
       name: name.trim(),
       place: place.trim(),
       mobile: mobile.trim(),
+      email: address,
       gst: gst?.trim(),
-      parentId: type == OrgRole.distributor ? DemoOrgs.admin : DemoOrgs.distributor,
+      parentId: type == OrgRole.distributor
+          ? DemoOrgs.admin
+          : DemoOrgs.distributor,
     );
     _orgs[id] = org;
-    return org;
+
+    // No account is created and no mail is sent — there is no backend to do
+    // either. `simulated` is what stops the confirmation screen claiming a
+    // delivery that never happened.
+    return OrgCreation(
+      org: org,
+      email: address,
+      inviteSent: true,
+      simulated: true,
+    );
+  }
+
+  @override
+  Future<void> resendInvite(String orgId) async {
+    // Still checks the org exists, so the demo reports a bad id the same way
+    // production does rather than silently succeeding on anything.
+    final org = _orgs[orgId];
+    if (org == null) {
+      throw const RepositoryException(
+        RepoFailureKind.notPermitted,
+        'Your account is not allowed to do that.',
+      );
+    }
+    if ((org.email ?? '').trim().isEmpty) {
+      throw const RepositoryException(
+        RepoFailureKind.unavailable,
+        'That organization has no email address on it. Add one first.',
+      );
+    }
+    // Nothing to send. The caller's confirmation is the honest limit of what
+    // the demo backend can promise.
+  }
+
+  @override
+  Future<Organization> updateOrganization({
+    required String orgId,
+    String? place,
+    String? mobile,
+    String? gst,
+  }) async {
+    final existing = _orgs[orgId];
+    if (existing == null) {
+      throw const RepositoryException(
+        RepoFailureKind.notPermitted,
+        'That organization no longer exists.',
+      );
+    }
+
+    final updated = existing.copyWith(place: place, mobile: mobile, gst: gst);
+    _orgs[orgId] = updated;
+    return updated;
+  }
+
+  @override
+  Future<OrgUsage> organizationUsage(String orgId) async => OrgUsage(
+    // Anything physically held: in stock, or swapped out and not yet cleared.
+    // Sold units are counted by `sales` instead, so nothing is counted twice.
+    stock: _rows.values
+        .where((r) => r.ownerOrgId == orgId && r.status != PumpStatus.sold)
+        .length,
+    sales: _salesBySerial.values.where((s) => s.dealerOrgId == orgId).length,
+    transfers: _transfers.values
+        .where((t) => t.fromOrgId == orgId || t.toOrgId == orgId)
+        .length,
+    returns: _returns.values.where((r) => r.dealerOrgId == orgId).length,
+    dealers: _orgs.values.where((o) => o.parentId == orgId).length,
+  );
+
+  @override
+  Future<void> deleteOrganization(String orgId) async {
+    if (!_orgs.containsKey(orgId)) return;
+
+    // Re-checked here rather than trusting the caller's earlier read. The role
+    // rules (who may delete whom) live in the database policy; this stand-in
+    // enforces the invariant that matters to the data — nothing left pointing
+    // at a row that is about to disappear.
+    final usage = await organizationUsage(orgId);
+    if (usage.isNotEmpty) {
+      throw RepositoryException(
+        RepoFailureKind.notEmpty,
+        'Cannot delete — ${usage.blockers.join(', ')} still on record.',
+      );
+    }
+    _orgs.remove(orgId);
   }
 
   // ============================================================ transfers ===
 
   @override
-  Future<List<TransferRecord>> transfersFrom(String orgId, {int limit = 50}) async {
+  Future<List<TransferRecord>> transfersFrom(
+    String orgId, {
+    int limit = 50,
+  }) async {
     final list = _transfers.values.where((t) => t.fromOrgId == orgId).toList()
       ..sort((a, b) => b.latestAt.compareTo(a.latestAt));
     return list.take(limit).toList();
   }
 
   @override
-  Future<List<TransferRecord>> incomingFor(String orgId, {int limit = 20}) async {
+  Future<List<TransferRecord>> incomingFor(
+    String orgId, {
+    int limit = 20,
+  }) async {
     final list = _transfers.values.where((t) => t.toOrgId == orgId).toList()
       ..sort((a, b) => b.latestAt.compareTo(a.latestAt));
     return list.take(limit).toList();
   }
 
   @override
-  Future<TransferRecord?> transfer(String transferId) async => _transfers[transferId];
+  Future<TransferRecord?> transfer(String transferId) async =>
+      _transfers[transferId];
 
   @override
   Future<TransferRecord> createTransfer({
@@ -742,7 +1269,7 @@ class InMemoryPumpRepository implements PumpRepository {
         throw const RepositoryException(
           RepoFailureKind.rangeNotOwned,
           'That range includes serials you do not hold. '
-              'Check your stock and try a narrower range.',
+          'Check your stock and try a narrower range.',
         );
       }
     }
@@ -825,10 +1352,13 @@ class InMemoryPumpRepository implements PumpRepository {
     int limit = 50,
   }) async {
     final scope = _dealerScope(orgId, role);
-    final list = _returns.values
-        .where((r) => role == OrgRole.admin || scope.contains(r.dealerOrgId))
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final list =
+        _returns.values
+            .where(
+              (r) => role == OrgRole.admin || scope.contains(r.dealerOrgId),
+            )
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return list.take(limit).toList();
   }
 
@@ -945,13 +1475,20 @@ class InMemoryPumpRepository implements PumpRepository {
 
   @override
   Future<List<HeldUnit>> damagedHeldBy(String orgId) async {
-    final held = _rows.values
-        .where((r) => r.ownerOrgId == orgId && r.status == PumpStatus.replaced)
-        .toList()
-      ..sort((a, b) => (b.replacedOn ?? _now).compareTo(a.replacedOn ?? _now));
+    final held =
+        _rows.values
+            .where(
+              (r) => r.ownerOrgId == orgId && r.status == PumpStatus.replaced,
+            )
+            .toList()
+          ..sort(
+            (a, b) => (b.replacedOn ?? _now).compareTo(a.replacedOn ?? _now),
+          );
 
     return held.map((row) {
-      final cover = row.replacedBy == null ? null : _salesBySerial[row.replacedBy!];
+      final cover = row.replacedBy == null
+          ? null
+          : _salesBySerial[row.replacedBy!];
       final swapped = row.replacedOn == null
           ? 'Swapped'
           : 'Swapped ${formatShortDate(row.replacedOn!)}';
@@ -962,14 +1499,20 @@ class InMemoryPumpRepository implements PumpRepository {
       return HeldUnit(
         serial: row.serial,
         note: note,
-        escalated: _returns.values.any((r) => r.serial == row.serial && r.isPending),
+        escalated: _returns.values.any(
+          (r) => r.serial == row.serial && r.isPending,
+        ),
       );
     }).toList();
   }
 
   @override
-  Future<List<HeldUnit>> replacementOptions(String orgId, {int limit = 4}) async {
-    final held = _inStockOf(orgId)..sort((a, b) => a.serial.compareTo(b.serial));
+  Future<List<HeldUnit>> replacementOptions(
+    String orgId, {
+    int limit = 4,
+  }) async {
+    final held = _inStockOf(orgId)
+      ..sort((a, b) => a.serial.compareTo(b.serial));
     if (held.isEmpty) return const [];
 
     // The first unit's model is treated as the like-for-like baseline, so the
@@ -989,19 +1532,22 @@ class InMemoryPumpRepository implements PumpRepository {
     if (row == null) return SerialTrace.notFound(serial);
 
     final steps = <TraceStep>[
-      const TraceStep(stage: 'Manufactured', who: 'Batch 0626 · week 26 line')
-          .withDate(DateTime(2026, 6, 25)),
+      const TraceStep(
+        stage: 'Manufactured',
+        who: 'Batch 0626 · week 26 line',
+      ).withDate(DateTime(2026, 6, 25)),
     ];
 
-    final movements = _transfers.values
-        .where(
-          (t) =>
-              t.isDelivered &&
-              serial.compareTo(t.serialStart) >= 0 &&
-              serial.compareTo(t.serialEnd) <= 0,
-        )
-        .toList()
-      ..sort((a, b) => a.latestAt.compareTo(b.latestAt));
+    final movements =
+        _transfers.values
+            .where(
+              (t) =>
+                  t.isDelivered &&
+                  serial.compareTo(t.serialStart) >= 0 &&
+                  serial.compareTo(t.serialEnd) <= 0,
+            )
+            .toList()
+          ..sort((a, b) => a.latestAt.compareTo(b.latestAt));
 
     for (final t in movements) {
       final fromAdmin = _orgs[t.fromOrgId]?.role == OrgRole.admin;

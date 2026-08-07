@@ -14,9 +14,8 @@ void main() {
 
   setUp(() => repo = InMemoryPumpRepository());
 
-  Matcher failsWith(RepoFailureKind kind) => throwsA(
-    isA<RepositoryException>().having((e) => e.kind, 'kind', kind),
-  );
+  Matcher failsWith(RepoFailureKind kind) =>
+      throwsA(isA<RepositoryException>().having((e) => e.kind, 'kind', kind));
 
   group('directory', () {
     test('distributors carry dealer and stock counts', () async {
@@ -76,17 +75,20 @@ void main() {
       expect(dist.networkStock, lessThan(admin.networkStock));
     });
 
-    test('the sales chart returns one column per month, oldest first', () async {
-      final chart = await repo.salesByMonth(
-        orgId: DemoOrgs.admin,
-        role: OrgRole.admin,
-      );
+    test(
+      'the sales chart returns one column per month, oldest first',
+      () async {
+        final chart = await repo.salesByMonth(
+          orgId: DemoOrgs.admin,
+          role: OrgRole.admin,
+        );
 
-      expect(chart, hasLength(6));
-      expect(chart.last.isCurrent, isTrue);
-      expect(chart.where((c) => c.isCurrent), hasLength(1));
-      expect(chart.last.value, 6, reason: 'six sales seeded this month');
-    });
+        expect(chart, hasLength(6));
+        expect(chart.last.isCurrent, isTrue);
+        expect(chart.where((c) => c.isCurrent), hasLength(1));
+        expect(chart.last.value, 6, reason: 'six sales seeded this month');
+      },
+    );
   });
 
   group('transfers', () {
@@ -116,25 +118,27 @@ void main() {
       );
     });
 
-    test('a valid range is recorded as shipped but does not move stock yet',
-        () async {
-      final before = await repo.stockFor(DemoOrgs.distributor);
+    test(
+      'a valid range is recorded as shipped but does not move stock yet',
+      () async {
+        final before = await repo.stockFor(DemoOrgs.distributor);
 
-      final transfer = await repo.createTransfer(
-        fromOrgId: DemoOrgs.distributor,
-        toOrgId: DemoOrgs.dealerEmpty,
-        serialStart: '06260200',
-        serialEnd: '06260209',
-      );
+        final transfer = await repo.createTransfer(
+          fromOrgId: DemoOrgs.distributor,
+          toOrgId: DemoOrgs.dealerEmpty,
+          serialStart: '06260200',
+          serialEnd: '06260209',
+        );
 
-      expect(transfer.qty, 10);
-      expect(transfer.status, TransferStatus.shipped);
-      expect(transfer.toOrgId, DemoOrgs.dealerEmpty);
+        expect(transfer.qty, 10);
+        expect(transfer.status, TransferStatus.shipped);
+        expect(transfer.toOrgId, DemoOrgs.dealerEmpty);
 
-      // Ownership only changes on confirmation.
-      expect((await repo.stockFor(DemoOrgs.distributor)).total, before.total);
-      expect((await repo.stockFor(DemoOrgs.dealerEmpty)).total, 0);
-    });
+        // Ownership only changes on confirmation.
+        expect((await repo.stockFor(DemoOrgs.distributor)).total, before.total);
+        expect((await repo.stockFor(DemoOrgs.dealerEmpty)).total, 0);
+      },
+    );
 
     test('confirming delivery moves every serial in the range', () async {
       final transfer = await repo.createTransfer(
@@ -152,7 +156,10 @@ void main() {
 
       expect(confirmed.status, TransferStatus.delivered);
       expect((await repo.stockFor(DemoOrgs.dealerEmpty)).total, 10);
-      expect((await repo.stockFor(DemoOrgs.distributor)).total, distBefore - 10);
+      expect(
+        (await repo.stockFor(DemoOrgs.distributor)).total,
+        distBefore - 10,
+      );
 
       // And the receiving dealer can now sell one of them.
       final check = await repo.checkSerial(
@@ -211,27 +218,33 @@ void main() {
 
       // The old serial no longer carries the sale, and the new one does.
       expect(await repo.saleForSerial('06260014'), isNull);
-      expect((await repo.saleForSerial('06260120'))!.farmerName,
-          original.farmerName);
-    });
-
-    test('the swapped-out unit stays with the dealer as damaged stock',
-        () async {
-      final heldBefore = (await repo.damagedHeldBy(DemoOrgs.dealer)).length;
-
-      await repo.replaceUnit(
-        orgId: DemoOrgs.dealer,
-        damagedSerial: '06260014',
-        replacementSerial: '06260120',
+      expect(
+        (await repo.saleForSerial('06260120'))!.farmerName,
+        original.farmerName,
       );
-
-      final held = await repo.damagedHeldBy(DemoOrgs.dealer);
-      expect(held, hasLength(heldBefore + 1));
-      expect(held.map((u) => u.serial), contains('06260014'));
-      // Its note names the date it carries cover until.
-      expect(held.firstWhere((u) => u.serial == '06260014').note,
-          contains('warranty to'));
     });
+
+    test(
+      'the swapped-out unit stays with the dealer as damaged stock',
+      () async {
+        final heldBefore = (await repo.damagedHeldBy(DemoOrgs.dealer)).length;
+
+        await repo.replaceUnit(
+          orgId: DemoOrgs.dealer,
+          damagedSerial: '06260014',
+          replacementSerial: '06260120',
+        );
+
+        final held = await repo.damagedHeldBy(DemoOrgs.dealer);
+        expect(held, hasLength(heldBefore + 1));
+        expect(held.map((u) => u.serial), contains('06260014'));
+        // Its note names the date it carries cover until.
+        expect(
+          held.firstWhere((u) => u.serial == '06260014').note,
+          contains('warranty to'),
+        );
+      },
+    );
 
     test('the replacement leaves sellable stock', () async {
       final before = (await repo.stockFor(DemoOrgs.dealer)).total;
@@ -369,26 +382,31 @@ void main() {
       expect(mine.every((s) => s.dealerOrgId == DemoOrgs.dealer), isTrue);
     });
 
-    test('a distributor sees its dealers sales, admin sees everything',
-        () async {
-      final dist = await repo.networkSales(
-        orgId: DemoOrgs.distributor,
-        role: OrgRole.distributor,
-      );
-      final admin = await repo.networkSales(
-        orgId: DemoOrgs.admin,
-        role: OrgRole.admin,
-      );
+    test(
+      'a distributor sees its dealers sales, admin sees everything',
+      () async {
+        final dist = await repo.networkSales(
+          orgId: DemoOrgs.distributor,
+          role: OrgRole.distributor,
+        );
+        final admin = await repo.networkSales(
+          orgId: DemoOrgs.admin,
+          role: OrgRole.admin,
+        );
 
-      expect(dist, isNotEmpty);
-      expect(dist.length, admin.length,
-          reason: 'every seeded dealer sits under this one distributor');
-      expect(
-        dist.map((s) => s.dealerOrgId).toSet().length,
-        greaterThan(1),
-        reason: 'spans more than one dealer',
-      );
-    });
+        expect(dist, isNotEmpty);
+        expect(
+          dist.length,
+          admin.length,
+          reason: 'every seeded dealer sits under this one distributor',
+        );
+        expect(
+          dist.map((s) => s.dealerOrgId).toSet().length,
+          greaterThan(1),
+          reason: 'spans more than one dealer',
+        );
+      },
+    );
 
     test('notifications are addressed by org or by role', () async {
       final adminFeed = await repo.notificationsFor(
@@ -444,7 +462,10 @@ void main() {
       expect(trace.exists, isTrue);
       expect(trace.isSold, isFalse);
       expect(trace.warrantyActive, isFalse);
-      expect(trace.steps.map((s) => s.stage), isNot(contains('Sold to farmer')));
+      expect(
+        trace.steps.map((s) => s.stage),
+        isNot(contains('Sold to farmer')),
+      );
     });
 
     test('a replaced serial records the swap', () async {
@@ -469,15 +490,16 @@ void main() {
         name: 'Deccan Pumps',
         place: 'Pune, MH',
         mobile: '90000 12345',
+        email: 'owner@deccanpumps.in',
         gst: '27AABCD9999Z1Z9',
       );
 
-      expect(created.id, startsWith('DST-'));
-      expect(created.role, OrgRole.distributor);
-      expect(created.badgeInitials, 'DP');
+      expect(created.org.id, startsWith('DST-'));
+      expect(created.org.role, OrgRole.distributor);
+      expect(created.org.badgeInitials, 'DP');
 
       final list = await repo.directory(OrgRole.distributor);
-      expect(list.map((o) => o.id), contains(created.id));
+      expect(list.map((o) => o.id), contains(created.org.id));
     });
 
     test('a distributor creates a dealer underneath itself', () async {
@@ -486,12 +508,77 @@ void main() {
         name: 'Shivneri Agro',
         place: 'Junnar',
         mobile: '90000 54321',
+        email: 'owner@shivneriagro.in',
       );
 
-      expect(created.id, startsWith('DLR-'));
-      expect(created.parentId, DemoOrgs.distributor);
-      expect((await repo.directory(OrgRole.dealer)).map((o) => o.id),
-          contains(created.id));
+      expect(created.org.id, startsWith('DLR-'));
+      expect(created.org.parentId, DemoOrgs.distributor);
+      expect(
+        (await repo.directory(OrgRole.dealer)).map((o) => o.id),
+        contains(created.org.id),
+      );
+    });
+
+    test(
+      'the email is stored, normalised, and visible in the directory',
+      () async {
+        final created = await repo.createOrganization(
+          type: OrgRole.dealer,
+          name: 'Ganesh Pump Works',
+          place: 'Wai',
+          mobile: '90000 11223',
+          email: '  Owner@GaneshPumpWorks.IN ',
+        );
+
+        expect(created.email, 'owner@ganeshpumpworks.in');
+        expect(created.org.email, 'owner@ganeshpumpworks.in');
+
+        final row = (await repo.directory(
+          OrgRole.dealer,
+        )).firstWhere((o) => o.id == created.org.id);
+        expect(row.email, 'owner@ganeshpumpworks.in');
+      },
+    );
+
+    test(
+      'an address already in use is refused, and nothing is created',
+      () async {
+        final before = (await repo.directory(OrgRole.dealer)).length;
+
+        await expectLater(
+          repo.createOrganization(
+            type: OrgRole.dealer,
+            name: 'Copycat Pumps',
+            place: 'Sinnar',
+            mobile: '90000 99887',
+            // Already on DLR-108 in the seed.
+            email: 'dealer@saipump.in',
+          ),
+          throwsA(
+            isA<RepositoryException>().having(
+              (e) => e.kind,
+              'kind',
+              RepoFailureKind.emailTaken,
+            ),
+          ),
+        );
+
+        expect((await repo.directory(OrgRole.dealer)).length, before);
+      },
+    );
+
+    test('the demo backend reports its invite as simulated', () async {
+      final created = await repo.createOrganization(
+        type: OrgRole.dealer,
+        name: 'Tulja Traders',
+        place: 'Yeola',
+        mobile: '90000 33445',
+        email: 'owner@tuljatraders.in',
+      );
+
+      // Nothing was actually mailed. The confirmation screen keys off this to
+      // avoid claiming a delivery that never happened.
+      expect(created.simulated, isTrue);
     });
   });
 }

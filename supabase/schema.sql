@@ -44,14 +44,26 @@ create table if not exists organizations (
   name        text     not null,
   place       text,
   mobile      text,
+  email       text,
   gst         text,
   initials    text,
   parent_id   text references organizations (id),
   created_at  timestamptz not null default now()
 );
 
+-- `email` post-dates the original table, and the `if not exists` above means
+-- editing the body alone would never reach a database that already has the
+-- table. Nullable because the rows created before onboarding sent credentials
+-- have no address to backfill.
+alter table organizations add column if not exists email text;
+
 create index if not exists organizations_parent_idx on organizations (parent_id);
 create index if not exists organizations_type_idx   on organizations (type);
+
+-- One organization per address: the email *is* the login, so a second org
+-- claiming it would be a second org sharing one account.
+create unique index if not exists organizations_email_idx
+  on organizations (lower(email)) where email is not null;
 
 -- -------------------------------------------------------------- profiles ---
 -- Bridges a Supabase auth user to the organization it acts for. Every RLS
@@ -422,6 +434,13 @@ create sequence if not exists dealer_id_seq          start 109;
 -- =============================================================================
 -- Backs the distributor and dealer list screens. Counting server-side keeps the
 -- client from paging through serials just to show "46 in stock".
+--
+-- Postgres will not `create or replace` a function whose OUT-parameter list
+-- changed, and adding `email` to the returned row is exactly that — hence the
+-- drop. The grant in policies.sql goes with the dropped function and is
+-- re-issued there.
+drop function if exists org_directory(org_type);
+
 create or replace function org_directory(p_type org_type)
 returns table (
   id            text,
@@ -429,6 +448,7 @@ returns table (
   name          text,
   place         text,
   mobile        text,
+  email         text,
   gst           text,
   initials      text,
   parent_id     text,
@@ -442,7 +462,8 @@ security definer
 set search_path = public
 as $$
   select
-    o.id, o.type, o.name, o.place, o.mobile, o.gst, o.initials, o.parent_id,
+    o.id, o.type, o.name, o.place, o.mobile, o.email, o.gst, o.initials,
+    o.parent_id,
     (select count(*) from pumps p
       where p.owner_org_id = o.id and p.status = 'in_stock')::int,
     -- A dealer's own sales; a distributor's is the sum across its dealers.
@@ -747,11 +768,18 @@ $$;
 -- =============================================================================
 -- create_organization — onboard a distributor (admin) or dealer (distributor)
 -- =============================================================================
+--
+-- Signature change (p_email), so the old five-argument overload has to go or
+-- both would resolve and PostgREST would pick one at random. Its grant is
+-- re-issued in policies.sql.
+drop function if exists create_organization(org_type, text, text, text, text);
+
 create or replace function create_organization(
   p_type   org_type,
   p_name   text,
   p_place  text,
   p_mobile text,
+  p_email  text,
   p_gst    text default null
 )
 returns organizations
@@ -781,15 +809,107 @@ begin
     v_parent := v_org;
   end if;
 
-  insert into organizations (id, type, name, place, mobile, gst, parent_id, initials)
+  if p_email is null or position('@' in p_email) = 0 then
+    raise exception 'EMAIL_REQUIRED' using errcode = '22023';
+  end if;
+
+  insert into organizations (id, type, name, place, mobile, email, gst, parent_id, initials)
   values (
-    v_id, p_type, p_name, p_place, p_mobile, p_gst, v_parent,
+    v_id, p_type, p_name, p_place, p_mobile, lower(trim(p_email)), p_gst, v_parent,
     upper(substr(regexp_replace(p_name, '[^a-zA-Z ]', '', 'g'), 1, 1)) ||
     upper(coalesce(substr(split_part(regexp_replace(p_name, '[^a-zA-Z ]', '', 'g'), ' ', 2), 1, 1), ''))
   )
   returning * into v_result;
 
   return v_result;
+end;
+$$;
+
+-- =============================================================================
+-- organization_usage — what still points at an organization
+-- =============================================================================
+-- Drives the delete control: all five counts zero means the row can go. Split
+-- by kind so the UI can say *why* a delete is refused rather than just refusing.
+--
+-- `stock` counts units the org physically holds — in stock, or returned and
+-- replaced but not yet cleared. Sold units are counted by `sales_count`, so no
+-- unit is counted twice.
+create or replace function organization_usage(p_org_id text)
+returns table (
+  stock_count     int,
+  sales_count     int,
+  transfer_count  int,
+  return_count    int,
+  dealer_count    int
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    (select count(*) from pumps p
+      where p.owner_org_id = p_org_id and p.status <> 'sold')::int,
+    (select count(*) from sales s where s.dealer_org_id = p_org_id)::int,
+    (select count(*) from transfers t
+      where t.from_org_id = p_org_id or t.to_org_id = p_org_id)::int,
+    (select count(*) from returns r where r.dealer_org_id = p_org_id)::int,
+    (select count(*) from organizations c where c.parent_id = p_org_id)::int
+  where app_can_see_org(p_org_id);
+$$;
+
+-- =============================================================================
+-- delete_organization — remove an organization nothing references
+-- =============================================================================
+-- Definer rights, so no delete policy is needed on the table: this function is
+-- the only way a row leaves `organizations`, and it will not do so while any
+-- record still names it. The emptiness check is repeated here rather than
+-- trusted from the client's earlier organization_usage call, so a sale landing
+-- in between cannot be orphaned.
+--
+-- Raises:
+--   NOT_ALLOWED    — caller is neither admin nor the dealer's own distributor
+--   ORG_NOT_EMPTY  — stock, sales, transfers, claims or dealers still exist
+create or replace function delete_organization(p_id text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role   org_type := app_org_role();
+  v_org    text     := app_org_id();
+  v_parent text;
+  v_usage  record;
+begin
+  select parent_id into v_parent from organizations where id = p_id;
+  if not found then
+    return;  -- already gone; nothing to do
+  end if;
+
+  -- An org may never delete itself, whatever its role: that would strand the
+  -- signed-in session's own profile.
+  if p_id = v_org then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  if v_role <> 'admin' and not (v_role = 'distributor' and v_parent = v_org) then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+
+  select * into v_usage from organization_usage(p_id);
+  if coalesce(v_usage.stock_count, 0) > 0
+     or coalesce(v_usage.sales_count, 0) > 0
+     or coalesce(v_usage.transfer_count, 0) > 0
+     or coalesce(v_usage.return_count, 0) > 0
+     or coalesce(v_usage.dealer_count, 0) > 0 then
+    raise exception 'ORG_NOT_EMPTY' using errcode = '23503';
+  end if;
+
+  -- Notifications are the one thing allowed to reference a deleted org: they
+  -- are transient UI chatter, not part of the audit trail, so they go with it.
+  delete from notifications where org_id = p_id;
+  delete from profiles      where org_id = p_id;
+  delete from organizations where id = p_id;
 end;
 $$;
 

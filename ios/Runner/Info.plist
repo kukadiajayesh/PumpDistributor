@@ -24,6 +24,22 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- Set-password links mailed by the invite-org edge function. Must stay in
+	     step with the intent-filter in android/app/src/main/AndroidManifest.xml
+	     and with INVITE_LINK_SCHEME on the function. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.pumpwarranty.pumpWarrantyApp.auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>pumpwarranty</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

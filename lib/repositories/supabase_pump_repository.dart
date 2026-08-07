@@ -77,11 +77,16 @@ class SupabasePumpRepository implements PumpRepository {
   }
 
   @override
-  Future<SerialCheck> checkSerial(String serial, {required String orgId}) async {
+  Future<SerialCheck> checkSerial(
+    String serial, {
+    required String orgId,
+  }) async {
     try {
       final pumpRow = await _client
           .from('pumps')
-          .select('serial, owner_org_id, status, batch, received_on, pump_models(label)')
+          .select(
+            'serial, owner_org_id, status, batch, received_on, pump_models(label)',
+          )
           .eq('serial', serial)
           .maybeSingle();
 
@@ -278,26 +283,138 @@ class SupabasePumpRepository implements PumpRepository {
     }
   }
 
+  /// Goes through the `invite-org` edge function rather than the
+  /// `create_organization` RPC directly, because onboarding is three writes
+  /// that have to succeed together: the organization row, its auth user, and
+  /// its profile. The function still calls that same RPC with the caller's own
+  /// JWT, so the admin/distributor role checks inside it continue to apply —
+  /// the service-role key only ever touches `auth.admin` and `profiles`.
+  ///
+  /// The account is created with no password at all; what the function mails is
+  /// a single-use link to set one.
   @override
-  Future<Organization> createOrganization({
+  Future<OrgCreation> createOrganization({
     required OrgRole type,
     required String name,
     required String place,
     required String mobile,
+    required String email,
     String? gst,
   }) async {
+    final address = email.trim().toLowerCase();
     try {
-      final row = await _client.rpc(
-        'create_organization',
-        params: {
-          'p_type': type.wire,
-          'p_name': name,
-          'p_place': place,
-          'p_mobile': mobile,
-          'p_gst': gst,
+      final response = await _client.functions.invoke(
+        'invite-org',
+        body: {
+          'mode': 'create',
+          'type': type.wire,
+          'name': name,
+          'place': place,
+          'mobile': mobile,
+          'email': address,
+          'gst': gst,
         },
       );
-      return Organization.fromJson(_single(row));
+
+      final data = (response.data as Map).cast<String, dynamic>();
+      return OrgCreation(
+        org: Organization.fromJson(
+          (data['org'] as Map).cast<String, dynamic>(),
+        ),
+        email: data['email'] as String? ?? address,
+        inviteSent: data['emailSent'] as bool? ?? false,
+        note: data['note'] as String?,
+      );
+    } on FunctionException catch (e) {
+      throw _translateFunction(e);
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  /// Same function, `resend` mode. Only the org id is sent: the function reads
+  /// the address off the record itself, so this cannot be used to mail a login
+  /// link somewhere of the caller's choosing.
+  ///
+  /// Unlike [createOrganization], a delivery failure here *is* an error — there
+  /// is no new record to report on, and the whole point of the call was the
+  /// mail.
+  @override
+  Future<void> resendInvite(String orgId) async {
+    try {
+      final response = await _client.functions.invoke(
+        'invite-org',
+        body: {'mode': 'resend', 'orgId': orgId},
+      );
+
+      final data = (response.data as Map?)?.cast<String, dynamic>();
+      if (data?['emailSent'] != true) {
+        throw RepositoryException(
+          RepoFailureKind.unavailable,
+          (data?['note'] as String?) ?? 'Could not send that invite.',
+        );
+      }
+    } on FunctionException catch (e) {
+      throw _translateFunction(e);
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<Organization> updateOrganization({
+    required String orgId,
+    String? place,
+    String? mobile,
+    String? gst,
+  }) async {
+    // No RPC needed: the `organizations_update` policy already scopes this to
+    // admin, the org itself, and the parent distributor. Only the three
+    // editable columns are sent, so the policy's breadth cannot be used to
+    // move an org to another parent or change its type.
+    final patch = <String, dynamic>{
+      if (place != null) 'place': place.trim(),
+      if (mobile != null) 'mobile': mobile.trim(),
+      if (gst != null) 'gst': gst.trim().isEmpty ? null : gst.trim(),
+    };
+
+    try {
+      final row = await _client
+          .from('organizations')
+          .update(patch)
+          .eq('id', orgId)
+          .select()
+          .maybeSingle();
+
+      if (row == null) {
+        throw const RepositoryException(
+          RepoFailureKind.notPermitted,
+          'You do not have permission to edit that organization.',
+        );
+      }
+      return Organization.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<OrgUsage> organizationUsage(String orgId) async {
+    try {
+      final row = await _client.rpc(
+        'organization_usage',
+        params: {'p_org_id': orgId},
+      );
+      return OrgUsage.fromJson(_single(row));
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<void> deleteOrganization(String orgId) async {
+    try {
+      await _client.rpc('delete_organization', params: {'p_id': orgId});
     } on PostgrestException catch (e) {
       throw _translate(e);
     }
@@ -310,7 +427,10 @@ class SupabasePumpRepository implements PumpRepository {
       'from_org:organizations!transfers_from_org_id_fkey(name)';
 
   @override
-  Future<List<TransferRecord>> transfersFrom(String orgId, {int limit = 50}) async {
+  Future<List<TransferRecord>> transfersFrom(
+    String orgId, {
+    int limit = 50,
+  }) async {
     try {
       final rows = await _client
           .from('transfers')
@@ -328,7 +448,10 @@ class SupabasePumpRepository implements PumpRepository {
   }
 
   @override
-  Future<List<TransferRecord>> incomingFor(String orgId, {int limit = 20}) async {
+  Future<List<TransferRecord>> incomingFor(
+    String orgId, {
+    int limit = 20,
+  }) async {
     try {
       final rows = await _client
           .from('transfers')
@@ -549,8 +672,10 @@ class SupabasePumpRepository implements PumpRepository {
 
       // One follow-up query resolves the warranty each swapped unit used to
       // carry, via the serial that took it over.
-      final replacements =
-          units.map((u) => u['replaced_by']).whereType<String>().toList();
+      final replacements = units
+          .map((u) => u['replaced_by'])
+          .whereType<String>()
+          .toList();
       final cover = <String, DateTime>{};
       if (replacements.isNotEmpty) {
         final saleRows = await _client
@@ -558,8 +683,9 @@ class SupabasePumpRepository implements PumpRepository {
             .select('serial, warranty_end')
             .inFilter('serial', replacements);
         for (final row in (saleRows as List).cast<Map<String, dynamic>>()) {
-          cover[row['serial'] as String] =
-              DateTime.parse(row['warranty_end'] as String);
+          cover[row['serial'] as String] = DateTime.parse(
+            row['warranty_end'] as String,
+          );
         }
       }
 
@@ -578,10 +704,14 @@ class SupabasePumpRepository implements PumpRepository {
             ? null
             : DateTime.parse(u['replaced_on'] as String);
         final end = cover[u['replaced_by']];
-        final swapped = on == null ? 'Swapped' : 'Swapped ${formatShortDate(on)}';
+        final swapped = on == null
+            ? 'Swapped'
+            : 'Swapped ${formatShortDate(on)}';
         return HeldUnit(
           serial: serial,
-          note: end == null ? swapped : '$swapped · warranty to ${formatLongDate(end)}',
+          note: end == null
+              ? swapped
+              : '$swapped · warranty to ${formatLongDate(end)}',
           escalated: escalated.contains(serial),
         );
       }).toList();
@@ -591,7 +721,10 @@ class SupabasePumpRepository implements PumpRepository {
   }
 
   @override
-  Future<List<HeldUnit>> replacementOptions(String orgId, {int limit = 4}) async {
+  Future<List<HeldUnit>> replacementOptions(
+    String orgId, {
+    int limit = 4,
+  }) async {
     try {
       final rows = await _client
           .from('pumps')
@@ -629,7 +762,9 @@ class SupabasePumpRepository implements PumpRepository {
     try {
       final pumpRow = await _client
           .from('pumps')
-          .select('serial, owner_org_id, status, batch, received_on, pump_models(label)')
+          .select(
+            'serial, owner_org_id, status, batch, received_on, pump_models(label)',
+          )
           .eq('serial', serial)
           .maybeSingle();
       if (pumpRow == null) return SerialTrace.notFound(serial);
@@ -755,10 +890,12 @@ class SupabasePumpRepository implements PumpRepository {
       return const RepositoryException(
         RepoFailureKind.rangeNotOwned,
         'That range includes serials you do not hold. '
-            'Check your stock and try a narrower range.',
+        'Check your stock and try a narrower range.',
       );
     }
-    if (raw.contains('ADMIN_ONLY') || raw.contains('NOT_ALLOWED') || e.code == '42501') {
+    if (raw.contains('ADMIN_ONLY') ||
+        raw.contains('NOT_ALLOWED') ||
+        e.code == '42501') {
       return const RepositoryException(
         RepoFailureKind.notPermitted,
         'Your account is not allowed to do that.',
@@ -783,6 +920,56 @@ class SupabasePumpRepository implements PumpRepository {
     return const RepositoryException(
       RepoFailureKind.unavailable,
       'Could not reach the server. Check your connection and try again.',
+    );
+  }
+
+  /// Edge functions signal failure with an HTTP status and a JSON body, not a
+  /// Postgres error code, so they need their own mapping. The `code` in the
+  /// body is authoritative; the status is the fallback for anything that fell
+  /// over before the handler could answer (a cold start timing out, the
+  /// function not being deployed).
+  RepositoryException _translateFunction(FunctionException e) {
+    final details = e.details;
+    final body = details is Map ? details.cast<String, dynamic>() : null;
+    final code = body?['code'] as String?;
+    final message = body?['message'] as String?;
+
+    // Ahead of the bare-status fallbacks below: these two also answer 409/400,
+    // and the status alone would file them under the wrong kind.
+    if (code == 'NO_ACCOUNT' || code == 'NO_EMAIL') {
+      return RepositoryException(
+        RepoFailureKind.unavailable,
+        message ?? 'That organization cannot be sent an invite.',
+      );
+    }
+    if (code == 'EMAIL_TAKEN' || e.status == 409) {
+      return RepositoryException(
+        RepoFailureKind.emailTaken,
+        message ??
+            'That email already has an account. Use a different address.',
+      );
+    }
+    if (code == 'NOT_ALLOWED' || code == 'ADMIN_ONLY' || e.status == 403) {
+      return const RepositoryException(
+        RepoFailureKind.notPermitted,
+        'Your account is not allowed to do that.',
+      );
+    }
+    if (code == 'NOT_AUTHENTICATED' || e.status == 401) {
+      return const RepositoryException(
+        RepoFailureKind.notAuthenticated,
+        'Your session has expired. Sign in again.',
+      );
+    }
+    if (code == 'INVALID_INPUT' || e.status == 400) {
+      return RepositoryException(
+        RepoFailureKind.unavailable,
+        message ?? 'Those details were rejected. Check them and try again.',
+      );
+    }
+    return const RepositoryException(
+      RepoFailureKind.unavailable,
+      'Could not complete that request. Check your connection and try again.',
     );
   }
 }

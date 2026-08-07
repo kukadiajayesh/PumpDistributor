@@ -71,10 +71,10 @@ class SentScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             TextButton(
-              onPressed: state.sendReset,
-              child: const Text(
-                'Resend link',
-                style: TextStyle(
+              onPressed: state.sendingReset ? null : state.sendReset,
+              child: Text(
+                state.sendingReset ? 'Sending…' : 'Resend link',
+                style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: AppColors.gold,

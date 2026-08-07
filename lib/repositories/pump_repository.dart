@@ -26,6 +26,12 @@ enum RepoFailureKind {
   /// The caller's role does not permit this write.
   notPermitted,
 
+  /// An organization was asked to be deleted while records still reference it.
+  notEmpty,
+
+  /// The email offered for a new organization already has a login account.
+  emailTaken,
+
   /// No session, or the session's profile has no organization.
   notAuthenticated,
 
@@ -102,14 +108,62 @@ abstract class PumpRepository {
   /// Every organization of [type] the caller can see, with stock/sales counts.
   Future<List<OrgSummary>> directory(OrgRole type);
 
-  /// Onboards a distributor (admin only) or a dealer (admin or distributor).
-  Future<Organization> createOrganization({
+  /// Onboards a distributor (admin only) or a dealer (admin or distributor),
+  /// creates a login account for it with **no password**, and emails that
+  /// account a single-use link for choosing one.
+  ///
+  /// [email] is required because it is the only channel the link goes out on.
+  /// No password is ever generated: until the recipient opens the link and
+  /// chooses one, the account cannot be signed into at all.
+  ///
+  /// Throws [RepoFailureKind.emailTaken] when the address already has an
+  /// account, in which case nothing is written. A delivery failure is *not* an
+  /// exception: the organization and its login still exist, and the result
+  /// comes back with [OrgCreation.inviteSent] false — recoverable with
+  /// [resendInvite].
+  Future<OrgCreation> createOrganization({
     required OrgRole type,
     required String name,
     required String place,
     required String mobile,
+    required String email,
     String? gst,
   });
+
+  /// Re-issues the set-password link for an organization that already exists,
+  /// to the address on its record.
+  ///
+  /// The links are single-use and short-lived, so this is the ordinary remedy
+  /// for one that expired, was never delivered, or was consumed by a mail
+  /// scanner. Admin may re-issue for any organization; a distributor only for
+  /// its own dealers — enforced server-side, and surfaced as
+  /// [RepoFailureKind.notPermitted].
+  ///
+  /// Throws [RepoFailureKind.unavailable] when the organization has no login
+  /// account behind it or no address to send to.
+  Future<void> resendInvite(String orgId);
+
+  /// Corrects an organization's contact details. Name, id, type and parent are
+  /// deliberately not editable: sales and transfers already reference the org
+  /// under those, so changing them would rewrite recorded history.
+  ///
+  /// Omitted arguments are left alone; an empty [gst] clears it.
+  Future<Organization> updateOrganization({
+    required String orgId,
+    String? place,
+    String? mobile,
+    String? gst,
+  });
+
+  /// What still references [orgId]. All-zero means it can be deleted.
+  Future<OrgUsage> organizationUsage(String orgId);
+
+  /// Removes an organization that nothing references.
+  ///
+  /// Throws [RepoFailureKind.notEmpty] when any record still points at it —
+  /// re-checked here rather than trusted from a prior [organizationUsage], so
+  /// a sale landing between the two cannot be orphaned.
+  Future<void> deleteOrganization(String orgId);
 
   // ------------------------------------------------------------ transfers ---
 
@@ -136,7 +190,10 @@ abstract class PumpRepository {
   });
 
   /// Receiver confirms delivery, which is what actually moves ownership.
-  Future<TransferRecord> confirmTransfer(String transferId, {required String orgId});
+  Future<TransferRecord> confirmTransfer(
+    String transferId, {
+    required String orgId,
+  });
 
   // -------------------------------------------------------------- returns ---
 

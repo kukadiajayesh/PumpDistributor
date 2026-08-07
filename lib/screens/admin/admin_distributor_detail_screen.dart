@@ -149,14 +149,15 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      // Deactivate distributor — inert in the prototype too.
-                      CircleIconButton(
-                        icon: const AppIcon(AppIcons.ban, size: 20),
-                        onTap: () {},
-                        size: 48,
-                        background: Colors.white,
-                        foreground: AppColors.red,
-                        border: AppColors.border,
+                      // Replaces the prototype's inert "deactivate" button:
+                      // edit the contact details, or delete the record when
+                      // nothing references it.
+                      Expanded(
+                        child: OutlinePillButton(
+                          label: 'Manage',
+                          height: 48,
+                          onPressed: () => state.openManage(org),
+                        ),
                       ),
                     ],
                   ),

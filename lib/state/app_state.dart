@@ -15,6 +15,7 @@ import '../repositories/in_memory_pump_repository.dart';
 import '../repositories/pump_repository.dart';
 import '../services/auth_service.dart';
 import '../util/dates.dart';
+import '../util/debug_fill.dart';
 import '../util/format.dart';
 
 /// Single flat app state + business logic, ported 1:1 from the prototype's
@@ -30,6 +31,12 @@ class AppState extends ChangeNotifier {
   AppState({PumpRepository? repository, AuthService? auth})
     : repository = repository ?? InMemoryPumpRepository(),
       auth = auth ?? InMemoryAuthService() {
+    // A mailed set-password link can land at any moment, including while the
+    // app is sitting on the sign-in screen or already inside a session.
+    // Subscribing here rather than in main.dart keeps the one piece of state
+    // that reacts to it — the screen — with everything else that owns screens.
+    _setupSub = this.auth.passwordSetupRequests.listen(_onPasswordSetup);
+
     // Warm everything the session can see straight away. Against the in-memory
     // repository this resolves in a microtask, so screens have real data by the
     // first frame; against Supabase the screens render their loading state
@@ -39,6 +46,8 @@ class AppState extends ChangeNotifier {
 
   final PumpRepository repository;
   final AuthService auth;
+
+  StreamSubscription<PasswordSetupRequest>? _setupSub;
 
   bool _disposed = false;
 
@@ -68,7 +77,9 @@ class AppState extends ChangeNotifier {
   /// Auth and `sys*` screens are role-neutral and keep the current role.
   static String? sectionRole(String screen) {
     if (screen.startsWith('sys')) return null;
-    if (const ['login', 'forgot', 'sent'].contains(screen)) return null;
+    if (const ['login', 'forgot', 'sent', 'setPw'].contains(screen)) {
+      return null;
+    }
     switch (screen[0]) {
       case 'a':
         return 'admin';
@@ -97,14 +108,29 @@ class AppState extends ChangeNotifier {
   /// entries the back button then has to walk through.
   static const rootScreens = {
     'login',
-    'aDash', 'aTransfers', 'aDist', 'aReturns', 'aSales',
-    'dDash', 'dIncoming', 'dStock', 'dDealers', 'dSales',
-    'lDash', 'lSales', 'lStock', 'lLookup',
+    // Reached by opening a link from an email, so there is never anything
+    // behind it to go back to.
+    'setPw',
+    'aDash',
+    'aTransfers',
+    'aDist',
+    'aReturns',
+    'aSales',
+    'dDash',
+    'dIncoming',
+    'dStock',
+    'dDealers',
+    'dSales',
+    'lDash',
+    'lSales',
+    'lStock',
+    'lLookup',
   };
 
   /// Navigates to [next]. Pass [asRoot] for tab switches and post-sign-out
   /// jumps, which clear the back stack instead of extending it.
   void go(String next, {bool asRoot = false}) {
+    _dismissSheets();
     if (asRoot || rootScreens.contains(next)) {
       history.clear();
     } else {
@@ -124,6 +150,7 @@ class AppState extends ChangeNotifier {
   /// so a role-neutral detour (the shared notifications screen) cannot leave
   /// the app in the wrong shell.
   void back() {
+    _dismissSheets();
     screen = history.isNotEmpty ? history.removeLast() : homeScreen;
     role = sectionRole(screen) ?? role;
     _expireToast();
@@ -137,6 +164,20 @@ class AppState extends ChangeNotifier {
   /// Wired up by the [PopScope] in `main.dart`; without it the single-route
   /// design meant every back press quit the app outright.
   bool handleSystemBack() {
+    // A sheet is the topmost thing on screen, so it is what a back press
+    // dismisses — not the screen underneath it.
+    if (manageOrg != null) {
+      closeManage();
+      return true;
+    }
+    // Setting a password is terminal: the session behind this screen is the
+    // only thing that can put a password on the account, and the link that
+    // opened it works once. Walking back to sign-in would spend it for nothing
+    // — there is no password yet to sign in *with*. Let the OS background or
+    // close the app instead, which loses nothing: the screen is restored on
+    // the way back in.
+    if (screen == 'setPw') return false;
+
     if (history.isNotEmpty) {
       back();
       return true;
@@ -263,6 +304,13 @@ class AppState extends ChangeNotifier {
     selectedReturn = null;
     selectedSale = null;
     selectedOrg = null;
+    // Onboarding leaves an email address on the state; it belongs to the
+    // session that created it, not to whoever signs in next.
+    orgDoneId = orgDoneName = orgDoneEmail = orgDoneNote = '';
+    orgDoneSent = orgDoneSimulated = orgDoneIsDealer = false;
+    // Half-typed credentials from a set-password screen, likewise.
+    spPw = spConfirm = spErr = '';
+    savingPassword = false;
     // Anything still on the stack belongs to the session being ended — leaving
     // it there let a back press re-enter the app with no user attached.
     history.clear();
@@ -289,25 +337,132 @@ class AppState extends ChangeNotifier {
   String fpEmail = '';
   String fpErr = '';
   String fpSent = '';
+  bool sendingReset = false;
 
   void setFpEmail(String v) {
     fpEmail = v;
     notifyListeners();
   }
 
-  void sendReset() {
+  /// Mails a set-password link to [fpEmail].
+  ///
+  /// Reaches the "check your email" screen whenever the *request* got out,
+  /// which is not the same as the address having an account — the backend
+  /// answers identically either way, on purpose, so that this screen cannot be
+  /// used to find out which addresses are registered. Only a failure to send
+  /// the request at all is reported.
+  Future<void> sendReset() async {
     final v = fpEmail.trim();
     if (!isValidEmail(v)) {
       fpErr = 'Enter the email address registered to your account.';
-      notifyListeners();
+      _notify();
       return;
     }
+    if (sendingReset) return;
+
     fpErr = '';
-    fpSent = v;
-    go('sent');
+    sendingReset = true;
+    _notify();
+
+    try {
+      await auth.sendPasswordReset(v);
+      if (_disposed) return;
+      sendingReset = false;
+      fpSent = v;
+      go('sent');
+    } on AuthFailure catch (e) {
+      if (_disposed) return;
+      sendingReset = false;
+      fpErr = e.message;
+      _notify();
+    }
   }
 
   String get fpEmailShown => fpSent.isNotEmpty ? fpSent : 'dealer@saipump.in';
+
+  // ---- set password (from a mailed link) ----------------------------------
+  //
+  // One screen behind both entry points. A first-time invite and a password
+  // reset arrive by the same mechanism and differ only in wording, which is
+  // what [spIsInvite] carries.
+
+  String spPw = '';
+  String spConfirm = '';
+  String spErr = '';
+  bool savingPassword = false;
+  bool spIsInvite = true;
+
+  /// Shortest password accepted. Supabase enforces its own project-level
+  /// policy server-side as well; this is here so the common case is caught
+  /// before a round-trip.
+  static const minPasswordLength = 8;
+
+  void setSpPw(String v) {
+    spPw = v;
+    notifyListeners();
+  }
+
+  void setSpConfirm(String v) {
+    spConfirm = v;
+    notifyListeners();
+  }
+
+  /// A verified link has opened a session with no password on it, or failed to.
+  void _onPasswordSetup(PasswordSetupRequest request) {
+    // Cancelling the subscription in [dispose] does not un-queue an event that
+    // was already delivered, and everything below notifies.
+    if (_disposed) return;
+
+    spPw = spConfirm = '';
+    savingPassword = false;
+
+    if (!request.isReady) {
+      // Land on sign-in rather than a set-password screen that cannot work,
+      // and say why on the way past. `flash` before `go` — the toast is
+      // written to survive exactly one navigation.
+      spErr = '';
+      flash(request.failure!);
+      go('login', asRoot: true);
+      return;
+    }
+
+    spErr = '';
+    spIsInvite = request.isInvite;
+    go('setPw', asRoot: true);
+  }
+
+  Future<void> submitNewPassword() async {
+    if (spPw.length < minPasswordLength) {
+      spErr = 'Use at least $minPasswordLength characters.';
+      _notify();
+      return;
+    }
+    if (spPw != spConfirm) {
+      spErr = 'Both passwords must match.';
+      _notify();
+      return;
+    }
+    if (savingPassword) return;
+
+    spErr = '';
+    savingPassword = true;
+    _notify();
+
+    try {
+      final signedIn = await auth.setPassword(spPw);
+      if (_disposed) return;
+      _adoptSession(signedIn);
+      savingPassword = false;
+      spPw = spConfirm = '';
+      flash('Password set. You are signed in.');
+      go(signedIn.homeScreen, asRoot: true);
+    } on AuthFailure catch (e) {
+      if (_disposed) return;
+      savingPassword = false;
+      spErr = e.message;
+      _notify();
+    }
+  }
 
   // ---- search / toast -----------------------------------------------------
   String q = '';
@@ -350,7 +505,9 @@ class AppState extends ChangeNotifier {
           (s) =>
               s.serial.contains(needle) ||
               s.farmerName.toLowerCase().contains(needle) ||
-              s.farmerMobile.replaceAll(' ', '').contains(needle.replaceAll(' ', '')) ||
+              s.farmerMobile
+                  .replaceAll(' ', '')
+                  .contains(needle.replaceAll(' ', '')) ||
               (s.dealerName ?? '').toLowerCase().contains(needle),
         )
         .toList();
@@ -386,6 +543,7 @@ class AppState extends ChangeNotifier {
 
   // ---- admin: new distributor ----------------------------------------------
   String ndName = '', ndMobile = '', ndPlace = '', ndGst = '', ndErr = '';
+  String ndEmail = '';
 
   void setNdName(String v) {
     ndName = v;
@@ -394,6 +552,11 @@ class AppState extends ChangeNotifier {
 
   void setNdMobile(String v) {
     ndMobile = v;
+    notifyListeners();
+  }
+
+  void setNdEmail(String v) {
+    ndEmail = v;
     notifyListeners();
   }
 
@@ -444,6 +607,11 @@ class AppState extends ChangeNotifier {
       _notify();
       return;
     }
+    if (!isValidEmail(ndEmail)) {
+      ndErr = 'Enter a valid email — the link to set a password goes there.';
+      _notify();
+      return;
+    }
     if (ndGst.isEmpty) {
       ndErr = 'GST number is required for distributors.';
       _notify();
@@ -460,14 +628,14 @@ class AppState extends ChangeNotifier {
         name: ndName,
         place: ndPlace,
         mobile: ndMobile,
+        email: ndEmail,
         gst: ndGst,
       );
       if (_disposed) return;
       distributors = await repository.directory(OrgRole.distributor);
       savingOrg = false;
-      ndName = ndMobile = ndPlace = ndGst = '';
-      flash('${created.name} added · ${created.id}');
-      go('aDist');
+      ndName = ndMobile = ndEmail = ndPlace = ndGst = '';
+      _showOrgCreated(created, backScreen: 'aDist');
     } on RepositoryException catch (e) {
       if (_disposed) return;
       savingOrg = false;
@@ -477,6 +645,54 @@ class AppState extends ChangeNotifier {
   }
 
   bool get ndMobileError => ndErr.isNotEmpty && !isValidMobile(ndMobile);
+
+  bool get ndEmailError => ndErr.isNotEmpty && !isValidEmail(ndEmail);
+
+  /// Fills the new-distributor form with sample data. No-op outside debug
+  /// builds, so a stray call can never seed a real organisation.
+  void fillDemoDistributor() {
+    if (!kDebugMode) return;
+    final sample = randomDistributorSample();
+    ndName = sample.name;
+    ndMobile = sample.mobile;
+    ndEmail = sample.email;
+    ndPlace = sample.place;
+    ndGst = sample.gst;
+    ndErr = '';
+    _notify();
+  }
+
+  // ---- shared: organization created confirmation ---------------------------
+  //
+  // Filled in by [saveDist] / [saveDealer] and read by the confirmation screen
+  // (`aDistDone` / `dDealerDone`). Held on the state rather than passed as
+  // route arguments because navigation here is a screen id and nothing else.
+
+  String orgDoneId = '', orgDoneName = '', orgDoneEmail = '', orgDoneNote = '';
+  bool orgDoneIsDealer = false;
+  bool orgDoneSent = false;
+  bool orgDoneSimulated = false;
+
+  /// Where the done screen's primary button returns to.
+  String orgDoneBack = 'aDist';
+
+  void _showOrgCreated(OrgCreation created, {required String backScreen}) {
+    orgDoneId = created.org.id;
+    orgDoneName = created.org.name;
+    orgDoneEmail = created.email;
+    orgDoneSent = created.inviteSent;
+    orgDoneNote = created.note ?? '';
+    orgDoneSimulated = created.simulated;
+    orgDoneIsDealer = created.org.role == OrgRole.dealer;
+    orgDoneBack = backScreen;
+    go(orgDoneIsDealer ? 'dDealerDone' : 'aDistDone');
+  }
+
+  /// True once a create has populated the confirmation fields. The done screens
+  /// are not root screens, so a restored session can land on one with nothing
+  /// behind it — [_resolveRestoredSelection] uses this to bounce back to the
+  /// list rather than render a card full of blanks.
+  bool get hasOrgCreated => orgDoneId.isNotEmpty;
 
   // ---- admin: new transfer -------------------------------------------------
   String tTo = 'DST-014', tStart = '', tEnd = '', tErr = '';
@@ -601,6 +817,231 @@ class AppState extends ChangeNotifier {
     go('lSaleDetail');
   }
 
+  // ---- manage an organization (edit contact details / delete) ---------------
+  // Presented as a sheet over whatever screen is showing rather than as another
+  // entry in [screen], because it is an action on a row the user is already
+  // looking at. It is deliberately not persisted by [toRestorationMap]: coming
+  // back from a process death should restore the screen, not a half-typed modal.
+
+  /// The org whose sheet is open, or null when none is.
+  OrgSummary? manageOrg;
+
+  /// What still references [manageOrg]; null until the count lands.
+  OrgUsage? manageUsage;
+  bool loadingUsage = false;
+
+  String moMobile = '', moPlace = '', moGst = '', moErr = '';
+  bool savingOrgEdit = false;
+  bool deletingOrg = false;
+  bool resendingInvite = false;
+
+  /// True once the counts are in and every one of them is zero.
+  bool get canDeleteManagedOrg => manageUsage?.isEmpty ?? false;
+
+  /// Whether the org in the sheet is a distributor — GST is mandatory for those
+  /// and optional for dealers, matching [saveDist] and [saveDealer].
+  bool get _managingDistributor => manageOrg?.org.role == OrgRole.distributor;
+
+  void openManage(OrgSummary record) {
+    manageOrg = record;
+    manageUsage = null;
+    moErr = '';
+    moMobile = record.org.mobile ?? '';
+    moPlace = record.org.place ?? '';
+    moGst = record.org.gst ?? '';
+    loadingUsage = true;
+    _notify();
+    unawaited(_loadOrgUsage(record.id));
+  }
+
+  void closeManage() {
+    _dismissSheets();
+    _notify();
+  }
+
+  /// Clears any open sheet without notifying. Called by [go] and [back] as well
+  /// as [closeManage], so a sheet can never outlive the screen it was opened
+  /// over and reappear on top of an unrelated one.
+  void _dismissSheets() {
+    manageOrg = null;
+    manageUsage = null;
+    loadingUsage = false;
+    resendingInvite = false;
+    moMobile = moPlace = moGst = moErr = '';
+  }
+
+  Future<void> _loadOrgUsage(String targetOrgId) async {
+    try {
+      final usage = await repository.organizationUsage(targetOrgId);
+      if (_disposed || manageOrg?.id != targetOrgId) return;
+      manageUsage = usage;
+    } on RepositoryException catch (e) {
+      if (_disposed || manageOrg?.id != targetOrgId) return;
+      // Without the counts the delete stays disabled, which is the safe way to
+      // fail: the edit half of the sheet still works.
+      moErr = e.message;
+    } finally {
+      if (!_disposed && manageOrg?.id == targetOrgId) {
+        loadingUsage = false;
+        _notify();
+      }
+    }
+  }
+
+  void setMoMobile(String v) {
+    moMobile = v;
+    notifyListeners();
+  }
+
+  void setMoPlace(String v) {
+    moPlace = v;
+    notifyListeners();
+  }
+
+  void setMoGst(String v) {
+    moGst = v;
+    notifyListeners();
+  }
+
+  bool get moMobileError => moErr.isNotEmpty && !isValidMobile(moMobile);
+
+  /// Re-issues the set-password link for the org in the sheet.
+  ///
+  /// The links are single-use and expire within the hour, so this is the
+  /// ordinary remedy — the first one bounced, or expired before it was opened,
+  /// or a mail scanner followed it. Deliberately reports success as "sent",
+  /// not "delivered": the function knows only that the provider accepted it.
+  Future<void> resendOrgInvite() async {
+    final target = manageOrg;
+    if (target == null || resendingInvite || savingOrgEdit || deletingOrg) {
+      return;
+    }
+
+    moErr = '';
+    resendingInvite = true;
+    _notify();
+
+    try {
+      await repository.resendInvite(target.id);
+      if (_disposed) return;
+      resendingInvite = false;
+      closeManage();
+      flash('New password link sent to ${target.name}');
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      resendingInvite = false;
+      moErr = e.message;
+      _notify();
+    }
+  }
+
+  Future<void> saveOrgEdits() async {
+    final target = manageOrg;
+    if (target == null || savingOrgEdit) return;
+
+    if (moPlace.trim().isEmpty) {
+      moErr = 'Place is required.';
+      _notify();
+      return;
+    }
+    if (!isValidMobile(moMobile)) {
+      moErr = 'Enter a valid 10-digit mobile number.';
+      _notify();
+      return;
+    }
+    if (_managingDistributor && moGst.trim().isEmpty) {
+      moErr = 'GST number is required for distributors.';
+      _notify();
+      return;
+    }
+
+    moErr = '';
+    savingOrgEdit = true;
+    _notify();
+
+    try {
+      await repository.updateOrganization(
+        orgId: target.id,
+        place: moPlace,
+        mobile: moMobile,
+        gst: moGst,
+      );
+      if (_disposed) return;
+      savingOrgEdit = false;
+      await _reloadAfterOrgChange(target);
+      if (_disposed) return;
+      closeManage();
+      flash('${target.name} updated');
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      savingOrgEdit = false;
+      moErr = e.message;
+      _notify();
+    }
+  }
+
+  Future<void> deleteManagedOrg() async {
+    final target = manageOrg;
+    if (target == null || deletingOrg) return;
+
+    // The button is disabled without this, but the repository re-checks anyway
+    // — the counts could be a few seconds stale by the time it is pressed.
+    if (!canDeleteManagedOrg) {
+      moErr = 'This record still has data against it.';
+      _notify();
+      return;
+    }
+
+    moErr = '';
+    deletingOrg = true;
+    _notify();
+
+    try {
+      await repository.deleteOrganization(target.id);
+      if (_disposed) return;
+      deletingOrg = false;
+
+      // The detail screen behind the sheet is now showing a record that no
+      // longer exists, so leave it before the sheet closes.
+      final onItsDetailScreen =
+          screen == 'aDistDetail' && selectedOrg?.id == target.id;
+      if (onItsDetailScreen) selectedOrg = null;
+
+      await _reloadAfterOrgChange(target);
+      if (_disposed) return;
+      closeManage();
+      if (onItsDetailScreen) {
+        go('aDist', asRoot: true);
+      }
+      flash('${target.name} deleted');
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      deletingOrg = false;
+      moErr = e.message;
+      // The delete was refused because something references it after all;
+      // re-read so the sheet can say what.
+      unawaited(_loadOrgUsage(target.id));
+      _notify();
+    }
+  }
+
+  /// Pulls the directory the edited org belongs to, so the list row behind the
+  /// sheet reflects the change without a manual refresh.
+  Future<void> _reloadAfterOrgChange(OrgSummary target) async {
+    try {
+      final refreshed = await repository.directory(target.org.role);
+      if (_disposed) return;
+      if (target.org.role == OrgRole.distributor) {
+        distributors = refreshed;
+      } else {
+        dealers = refreshed;
+      }
+    } on RepositoryException {
+      // The write succeeded; a stale list is a cosmetic problem that the next
+      // navigation to the list fixes on its own.
+    }
+  }
+
   Future<void> acceptReturn() => _resolveReturn(accept: true);
   Future<void> rejectReturn() => _resolveReturn(accept: false);
 
@@ -676,6 +1117,7 @@ class AppState extends ChangeNotifier {
 
   // ---- distributor: new dealer ----------------------------------------------
   String ddName = '', ddMobile = '', ddPlace = '', ddGst = '', ddErr = '';
+  String ddEmail = '';
 
   void setDdName(String v) {
     ddName = v;
@@ -687,6 +1129,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setDdEmail(String v) {
+    ddEmail = v;
+    notifyListeners();
+  }
+
+  bool get ddEmailError => ddErr.isNotEmpty && !isValidEmail(ddEmail);
+
   void setDdPlace(String v) {
     ddPlace = v;
     notifyListeners();
@@ -697,6 +1146,19 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Debug-only counterpart to [fillDemoDistributor] for the new-dealer form.
+  void fillDemoDealer() {
+    if (!kDebugMode) return;
+    final sample = randomDealerSample();
+    ddName = sample.name;
+    ddMobile = sample.mobile;
+    ddEmail = sample.email;
+    ddPlace = sample.place;
+    ddGst = sample.gst;
+    ddErr = '';
+    _notify();
+  }
+
   Future<void> saveDealer() async {
     if (ddName.isEmpty || ddPlace.isEmpty) {
       ddErr = 'Shop name and place are required.';
@@ -705,6 +1167,11 @@ class AppState extends ChangeNotifier {
     }
     if (!isValidMobile(ddMobile)) {
       ddErr = 'Enter a valid 10-digit mobile number.';
+      _notify();
+      return;
+    }
+    if (!isValidEmail(ddEmail)) {
+      ddErr = 'Enter a valid email — the link to set a password goes there.';
       _notify();
       return;
     }
@@ -719,14 +1186,14 @@ class AppState extends ChangeNotifier {
         name: ddName,
         place: ddPlace,
         mobile: ddMobile,
+        email: ddEmail,
         gst: ddGst.isEmpty ? null : ddGst,
       );
       if (_disposed) return;
       dealers = await repository.directory(OrgRole.dealer);
       savingOrg = false;
-      ddName = ddMobile = ddPlace = ddGst = '';
-      flash('${created.name} added · ${created.id}');
-      go('dDealers');
+      ddName = ddMobile = ddEmail = ddPlace = ddGst = '';
+      _showOrgCreated(created, backScreen: 'dDealers');
     } on RepositoryException catch (e) {
       if (_disposed) return;
       savingOrg = false;
@@ -793,9 +1260,7 @@ class AppState extends ChangeNotifier {
       dtStart = dtEnd = '';
       await refreshStock();
       transfers = await repository.transfersFrom(orgId);
-      flash(
-        'Sent to ${dealerName ?? dtTo} · awaiting their confirmation',
-      );
+      flash('Sent to ${dealerName ?? dtTo} · awaiting their confirmation');
       go('dStock');
     } on RepositoryException catch (e) {
       if (_disposed) return;
@@ -826,7 +1291,9 @@ class AppState extends ChangeNotifier {
       await refreshStock();
       metrics = await repository.metrics(orgId: orgId, role: orgRole);
       confirming.remove(id);
-      flash('${updated.id} delivered · ${updated.qty} units added to your stock');
+      flash(
+        '${updated.id} delivered · ${updated.qty} units added to your stock',
+      );
     } on RepositoryException catch (e) {
       if (_disposed) return;
       confirming.remove(id);
@@ -1093,7 +1560,9 @@ class AppState extends ChangeNotifier {
 
   /// Replaceable only when this dealer sold it and the cover is still live.
   bool get rFound =>
-      (rTrace?.isSold ?? false) && rTrace!.soldBy(orgId) && rTrace!.warrantyActive;
+      (rTrace?.isSold ?? false) &&
+      rTrace!.soldBy(orgId) &&
+      rTrace!.warrantyActive;
 
   bool get rMissing => rTrace != null && !rFound;
 
@@ -1296,8 +1765,7 @@ class AppState extends ChangeNotifier {
 
   /// Drives the bell badge. It used to be hardcoded `true` on two dashboards
   /// and absent on the third, so it carried no information at all.
-  int get unreadNotifications =>
-      notifications.where((n) => n.isUnread).length;
+  int get unreadNotifications => notifications.where((n) => n.isUnread).length;
 
   bool get hasUnreadNotifications => unreadNotifications > 0;
   List<HeldUnit> damagedHeld = const [];
@@ -1452,7 +1920,10 @@ class AppState extends ChangeNotifier {
     switch (screen) {
       case 'aDash' || 'dDash' || 'lDash':
         await run(() async {
-          metrics = await repository.metrics(orgId: scopedOrg, role: scopedRole);
+          metrics = await repository.metrics(
+            orgId: scopedOrg,
+            role: scopedRole,
+          );
         });
       case 'aTransfers':
         await run(() async {
@@ -1464,7 +1935,10 @@ class AppState extends ChangeNotifier {
         });
       case 'aReturns':
         await run(() async {
-          returns = await repository.returnsFor(orgId: scopedOrg, role: scopedRole);
+          returns = await repository.returnsFor(
+            orgId: scopedOrg,
+            role: scopedRole,
+          );
         });
       case 'aDist':
         await run(() async {
@@ -1552,8 +2026,20 @@ class AppState extends ChangeNotifier {
       'invoice': sInvoice,
       'invoiceMeta': sInvoiceMeta,
     },
-    'newDist': {'name': ndName, 'mobile': ndMobile, 'place': ndPlace, 'gst': ndGst},
-    'newDealer': {'name': ddName, 'mobile': ddMobile, 'place': ddPlace, 'gst': ddGst},
+    'newDist': {
+      'name': ndName,
+      'mobile': ndMobile,
+      'email': ndEmail,
+      'place': ndPlace,
+      'gst': ndGst,
+    },
+    'newDealer': {
+      'name': ddName,
+      'mobile': ddMobile,
+      'email': ddEmail,
+      'place': ddPlace,
+      'gst': ddGst,
+    },
     'transferNew': {'to': tTo, 'start': tStart, 'end': tEnd},
     'dealerTransfer': {'to': dtTo, 'start': dtStart, 'end': dtEnd},
     'escalate': {
@@ -1589,12 +2075,14 @@ class AppState extends ChangeNotifier {
     final nd = sub('newDist');
     ndName = str(nd, 'name');
     ndMobile = str(nd, 'mobile');
+    ndEmail = str(nd, 'email');
     ndPlace = str(nd, 'place');
     ndGst = str(nd, 'gst');
 
     final dd = sub('newDealer');
     ddName = str(dd, 'name');
     ddMobile = str(dd, 'mobile');
+    ddEmail = str(dd, 'email');
     ddPlace = str(dd, 'place');
     ddGst = str(dd, 'gst');
 
@@ -1621,7 +2109,24 @@ class AppState extends ChangeNotifier {
 
     lookup = data['lookup'] as String? ?? '';
 
-    final restoredScreen = data['screen'] as String? ?? homeScreen;
+    var restoredScreen = data['screen'] as String? ?? homeScreen;
+
+    // The "organization created" confirmation is deliberately not persisted —
+    // it reports a one-off outcome, and re-showing it after a relaunch would
+    // claim an email had just been sent. Its fields are therefore always empty
+    // here, so land on the list instead of a card full of blanks.
+    if (restoredScreen == 'aDistDone') {
+      restoredScreen = 'aDist';
+    } else if (restoredScreen == 'dDealerDone') {
+      restoredScreen = 'dDealers';
+    }
+
+    // `setPw` is deliberately *not* bounced the way the two screens above are.
+    // Its session is a real one and the account behind it still has no
+    // password, so dropping the user into the app would leave them unable to
+    // sign in again once this session lapsed. The screen is where they need to
+    // be, and the fields it collects are never persisted.
+
     if (signedIn) {
       screen = restoredScreen;
       history
@@ -1663,22 +2168,19 @@ class AppState extends ChangeNotifier {
       return null;
     }
 
-    selectedTransfer = byId(
-      want['transfer'],
-      [...transfers, ...incoming],
-      (t) => t.id,
-    );
+    selectedTransfer = byId(want['transfer'], [
+      ...transfers,
+      ...incoming,
+    ], (t) => t.id);
     selectedReturn = byId(want['return'], returns, (r) => r.id);
-    selectedOrg = byId(
-      want['org'],
-      [...distributors, ...dealers],
-      (o) => o.org.id,
-    );
-    selectedSale = byId(
-      want['sale'],
-      [...networkSales, ...mySales],
-      (s) => s.id,
-    );
+    selectedOrg = byId(want['org'], [
+      ...distributors,
+      ...dealers,
+    ], (o) => o.org.id);
+    selectedSale = byId(want['sale'], [
+      ...networkSales,
+      ...mySales,
+    ], (s) => s.id);
 
     _applyDefaultPickers();
 
@@ -1710,6 +2212,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _toastTimer?.cancel();
+    unawaited(_setupSub?.cancel());
     super.dispose();
   }
 }

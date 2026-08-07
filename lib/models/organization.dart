@@ -33,6 +33,7 @@ class Organization {
     required this.name,
     this.place,
     this.mobile,
+    this.email,
     this.gst,
     this.initials,
     this.parentId,
@@ -43,6 +44,12 @@ class Organization {
   final String name;
   final String? place;
   final String? mobile;
+
+  /// Where the set-password link is sent, and the address the org signs in
+  /// with. Null for rows created before the column existed — those cannot be
+  /// re-invited until one is filled in.
+  final String? email;
+
   final String? gst;
   final String? initials;
   final String? parentId;
@@ -59,8 +66,45 @@ class Organization {
   }
 
   /// `Nashik, MH · 99000 14014`
-  String get contactLine =>
-      [place, mobile].whereType<String>().where((e) => e.isNotEmpty).join(' · ');
+  String get contactLine => [
+    place,
+    mobile,
+  ].whereType<String>().where((e) => e.isNotEmpty).join(' · ');
+
+  /// Only the contact columns are ever replaced — id, role, name and parent are
+  /// what the rest of the data references, so they are not parameters here.
+  ///
+  /// Omitting an argument leaves that column alone. Passing an empty [gst]
+  /// clears it, which is a real edit: GST is optional for dealers, so a number
+  /// entered by mistake has to be removable.
+  ///
+  /// [email] is deliberately *not* clearable the same way — it is the address
+  /// the account signs in with, so an empty string leaves it untouched rather
+  /// than orphaning the login.
+  Organization copyWith({
+    String? place,
+    String? mobile,
+    String? email,
+    String? gst,
+  }) {
+    final trimmedGst = gst?.trim();
+    final trimmedEmail = email?.trim();
+    return Organization(
+      id: id,
+      role: role,
+      name: name,
+      place: place?.trim() ?? this.place,
+      mobile: mobile?.trim() ?? this.mobile,
+      email: (trimmedEmail == null || trimmedEmail.isEmpty)
+          ? this.email
+          : trimmedEmail.toLowerCase(),
+      gst: trimmedGst == null
+          ? this.gst
+          : (trimmedGst.isEmpty ? null : trimmedGst),
+      initials: initials,
+      parentId: parentId,
+    );
+  }
 
   factory Organization.fromJson(Map<String, dynamic> json) => Organization(
     id: json['id'] as String,
@@ -68,10 +112,45 @@ class Organization {
     name: json['name'] as String,
     place: json['place'] as String?,
     mobile: json['mobile'] as String?,
+    email: json['email'] as String?,
     gst: json['gst'] as String?,
     initials: json['initials'] as String?,
     parentId: json['parent_id'] as String?,
   );
+}
+
+/// The outcome of onboarding an organization: the row that was created, plus
+/// whether the generated password actually reached [email].
+///
+/// The plaintext password is never part of this — it is generated inside the
+/// `invite-org` edge function, handed to GoTrue, mailed, and discarded. The app
+/// only ever learns whether delivery succeeded, which is all the confirmation
+/// screen needs and the least it can leak.
+class OrgCreation {
+  const OrgCreation({
+    required this.org,
+    required this.email,
+    required this.inviteSent,
+    this.note,
+    this.simulated = false,
+  });
+
+  final Organization org;
+
+  /// The address the credentials were sent to. Kept alongside [org] because a
+  /// failed write should still be able to tell the user where it aimed.
+  final String email;
+
+  /// True only when the mail provider accepted the message. False means the
+  /// account exists but nobody has been told its password — recoverable
+  /// through the sign-in screen's Forgot-password flow.
+  final bool inviteSent;
+
+  /// Why [inviteSent] is false, in words the UI can show. Null when it is true.
+  final String? note;
+
+  /// The in-memory demo backend produced this; nothing left the device.
+  final bool simulated;
 }
 
 /// An organization plus the counts the directory and detail screens show.
@@ -100,6 +179,7 @@ class OrgSummary {
   String get name => org.name;
   String get place => org.place ?? '';
   String get mobile => org.mobile ?? '';
+  String get email => org.email ?? '';
   String get initials => org.badgeInitials;
 
   factory OrgSummary.fromJson(Map<String, dynamic> json) => OrgSummary(
@@ -107,5 +187,67 @@ class OrgSummary {
     stockCount: (json['stock_count'] as num?)?.toInt() ?? 0,
     soldCount: (json['sold_count'] as num?)?.toInt() ?? 0,
     dealerCount: (json['dealer_count'] as num?)?.toInt() ?? 0,
+  );
+}
+
+/// Everything that still points at an organization. An org may only be deleted
+/// once every count is zero — a record referenced by a sale or a transfer is
+/// part of the audit trail, and removing it would leave those rows naming an
+/// organization that no longer exists.
+class OrgUsage {
+  const OrgUsage({
+    this.stock = 0,
+    this.sales = 0,
+    this.transfers = 0,
+    this.returns = 0,
+    this.dealers = 0,
+  });
+
+  /// Units the organization physically holds — in stock, or swapped out and
+  /// not yet cleared. Sold units are counted by [sales] instead, so a unit is
+  /// never counted twice.
+  final int stock;
+
+  /// Sales it recorded.
+  final int sales;
+
+  /// Transfers naming it as sender or receiver.
+  final int transfers;
+
+  /// Warranty claims it raised.
+  final int returns;
+
+  /// Dealers underneath it — only ever non-zero for a distributor.
+  final int dealers;
+
+  bool get isEmpty =>
+      stock == 0 &&
+      sales == 0 &&
+      transfers == 0 &&
+      returns == 0 &&
+      dealers == 0;
+
+  bool get isNotEmpty => !isEmpty;
+
+  /// The non-zero counts, phrased for the delete-blocked message. Order runs
+  /// from the most actionable (move the stock on) to the least (history that
+  /// will never clear).
+  List<String> get blockers => [
+    if (stock > 0) '$stock ${stock == 1 ? 'unit' : 'units'} on hand',
+    if (dealers > 0)
+      '$dealers ${dealers == 1 ? 'dealer' : 'dealers'} underneath',
+    if (sales > 0) '$sales ${sales == 1 ? 'sale' : 'sales'} on record',
+    if (transfers > 0)
+      '$transfers ${transfers == 1 ? 'transfer' : 'transfers'} on record',
+    if (returns > 0)
+      '$returns ${returns == 1 ? 'warranty claim' : 'warranty claims'}',
+  ];
+
+  factory OrgUsage.fromJson(Map<String, dynamic> json) => OrgUsage(
+    stock: (json['stock_count'] as num?)?.toInt() ?? 0,
+    sales: (json['sales_count'] as num?)?.toInt() ?? 0,
+    transfers: (json['transfer_count'] as num?)?.toInt() ?? 0,
+    returns: (json['return_count'] as num?)?.toInt() ?? 0,
+    dealers: (json['dealer_count'] as num?)?.toInt() ?? 0,
   );
 }

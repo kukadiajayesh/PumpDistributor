@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../models/app_user.dart';
@@ -12,6 +15,29 @@ class AuthFailure implements Exception {
   String toString() => message;
 }
 
+/// A mailed set-password link has been opened.
+///
+/// Carries the outcome rather than throwing, because nothing is awaiting it:
+/// the link arrives from the operating system at a moment of the recipient's
+/// choosing, so a failure has to be something the UI can render, not an
+/// exception with no call site to catch it.
+class PasswordSetupRequest {
+  /// The link verified. A session is open and waiting for a password to be set
+  /// on it — the account has no other credential until that happens.
+  const PasswordSetupRequest.ready({required this.isInvite}) : failure = null;
+
+  /// The link did not verify. [failure] is already worded for the screen.
+  const PasswordSetupRequest.failed(String this.failure) : isInvite = false;
+
+  final String? failure;
+
+  /// True for a first-time invite, false for a password reset. Only affects
+  /// wording — both arrive by the same mechanism.
+  final bool isInvite;
+
+  bool get isReady => failure == null;
+}
+
 /// Sign-in, sign-out and the identity of the current user.
 ///
 /// The screens only ever see an [AppUser], which already carries the
@@ -24,7 +50,20 @@ abstract class AuthService {
 
   Future<void> signOut();
 
+  /// Mails a link that opens the app on its set-password screen.
+  ///
+  /// Deliberately silent about whether [email] is registered: it completes the
+  /// same way either way, so nothing about the outcome can be used to work out
+  /// which addresses have accounts. Throws only when the request itself could
+  /// not be sent.
   Future<void> sendPasswordReset(String email);
+
+  /// Emits when a mailed link has been opened and verified.
+  Stream<PasswordSetupRequest> get passwordSetupRequests;
+
+  /// Sets [password] on the session opened by a link, and resolves who it
+  /// belongs to. This is the only way an account ever gets a password.
+  Future<AppUser> setPassword(String password);
 }
 
 /// Offline stand-in used when no Supabase project is configured.
@@ -37,8 +76,18 @@ class InMemoryAuthService implements AuthService {
 
   AppUser? _current;
 
+  final _setupRequests = StreamController<PasswordSetupRequest>.broadcast();
+
+  /// Set by [simulateLinkOpened], consumed by [setPassword]. Stands in for the
+  /// recovery session the real backend would have opened.
+  String? _pendingSetupEmail;
+
   @override
   AppUser? get currentUser => _current;
+
+  @override
+  Stream<PasswordSetupRequest> get passwordSetupRequests =>
+      _setupRequests.stream;
 
   @override
   Future<AppUser> signIn({
@@ -50,7 +99,51 @@ class InMemoryAuthService implements AuthService {
         'That email and password don’t match. Check your password or reset it below.',
       );
     }
+    _current = _demoUserFor(email);
+    return _current!;
+  }
 
+  @override
+  Future<void> signOut() async {
+    _current = null;
+    _pendingSetupEmail = null;
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    // Nothing to send without a backend; the UI shows its own confirmation.
+  }
+
+  /// Drives the set-password flow without a backend, so the screen can be
+  /// exercised in the demo build and in tests. Nothing calls this in
+  /// production — there, the event comes from a real link.
+  void simulateLinkOpened(String email, {bool isInvite = true}) {
+    _pendingSetupEmail = email.trim().toLowerCase();
+    _setupRequests.add(PasswordSetupRequest.ready(isInvite: isInvite));
+  }
+
+  /// The failure half of [simulateLinkOpened].
+  void simulateLinkFailed(String reason) {
+    _pendingSetupEmail = null;
+    _setupRequests.add(PasswordSetupRequest.failed(reason));
+  }
+
+  @override
+  Future<AppUser> setPassword(String password) async {
+    final email = _pendingSetupEmail ?? _current?.email;
+    if (email == null) {
+      throw const AuthFailure(
+        'That link has expired. Ask for a new one and try again.',
+      );
+    }
+    _pendingSetupEmail = null;
+    _current = _demoUserFor(email);
+    return _current!;
+  }
+
+  /// The prototype's role-from-email-prefix rule, shared by [signIn] and
+  /// [setPassword] so both arrive at the same identity for the same address.
+  AppUser _demoUserFor(String email) {
     final normalized = email.trim().toLowerCase();
     final role = normalized.startsWith('admin')
         ? OrgRole.admin
@@ -58,7 +151,7 @@ class InMemoryAuthService implements AuthService {
         ? OrgRole.distributor
         : OrgRole.dealer;
 
-    _current = AppUser(
+    return AppUser(
       id: 'demo-${role.wire}',
       email: normalized,
       orgId: switch (role) {
@@ -73,29 +166,43 @@ class InMemoryAuthService implements AuthService {
       },
       role: role,
     );
-    return _current!;
-  }
-
-  @override
-  Future<void> signOut() async => _current = null;
-
-  @override
-  Future<void> sendPasswordReset(String email) async {
-    // Nothing to send without a backend; the UI already shows its own
-    // confirmation screen.
   }
 }
 
 /// Real authentication against Supabase, joined with `profiles` and
 /// `organizations` to resolve which organization the user acts for.
 class SupabaseAuthService implements AuthService {
-  SupabaseAuthService(this._client);
+  SupabaseAuthService(this._client, {AppLinks? links}) {
+    _links = links ?? AppLinks();
+    // Covers both cold and warm starts: the platform replays the link that
+    // launched the app onto this stream, and delivers later ones as they
+    // arrive. Errors are swallowed rather than left to crash the zone — a
+    // malformed link is the user's problem to be told about, not a fault.
+    _linkSub = _links.uriLinkStream.listen(
+      _handleLink,
+      onError: (Object _) {},
+    );
+  }
 
   final sb.SupabaseClient _client;
+  late final AppLinks _links;
+  StreamSubscription<Uri>? _linkSub;
+
+  final _setupRequests = StreamController<PasswordSetupRequest>.broadcast();
+
+  /// The last token acted on. Guards against handling one link twice — the
+  /// tokens are single-use, so a repeat would fail verification and replace a
+  /// perfectly good session with an error message.
+  String? _lastToken;
+
   AppUser? _current;
 
   @override
   AppUser? get currentUser => _current;
+
+  @override
+  Stream<PasswordSetupRequest> get passwordSetupRequests =>
+      _setupRequests.stream;
 
   @override
   Future<AppUser> signIn({
@@ -111,6 +218,8 @@ class SupabaseAuthService implements AuthService {
     } on sb.AuthException catch (e) {
       throw AuthFailure(
         e.statusCode == '400'
+            // Also what an account that has never set a password gets, and the
+            // advice is the same either way: use the link.
             ? 'That email and password don’t match. Check your password or reset it below.'
             : e.message,
       );
@@ -166,10 +275,114 @@ class SupabaseAuthService implements AuthService {
   @override
   Future<void> signOut() async {
     _current = null;
+    _lastToken = null;
     await _client.auth.signOut();
   }
 
+  // ------------------------------------------------------ set-password link ---
+
+  /// Handles a `pumpwarranty://auth-callback?token_hash=…&type=recovery` link.
+  ///
+  /// The token is verified here rather than by letting Supabase's own redirect
+  /// handling do it, because the app runs the PKCE flow and a link minted by an
+  /// administrator has no code verifier on this device to pair with. Passing
+  /// the token hash straight to [sb.GoTrueClient.verifyOTP] needs no verifier.
+  Future<void> _handleLink(Uri uri) async {
+    if (uri.scheme != 'pumpwarranty') return;
+
+    final token = uri.queryParameters['token_hash'];
+    if (token == null || token.isEmpty) {
+      _setupRequests.add(
+        const PasswordSetupRequest.failed(
+          'That link is incomplete. Ask for a new one and open it directly '
+          'from the email.',
+        ),
+      );
+      return;
+    }
+    if (token == _lastToken) return;
+    _lastToken = token;
+
+    final isInvite = uri.queryParameters['flow'] != 'reset';
+
+    try {
+      await _client.auth.verifyOTP(
+        tokenHash: token,
+        type: sb.OtpType.recovery,
+      );
+    } on sb.AuthException catch (e) {
+      _setupRequests.add(
+        PasswordSetupRequest.failed(
+          // Expired and already-used both land here, and the recipient cannot
+          // tell them apart anyway — the action is identical.
+          e.statusCode == '401' || e.statusCode == '403' || e.statusCode == '410'
+              ? 'That link has expired or has already been used. Ask for a '
+                    'new one.'
+              : e.message,
+        ),
+      );
+      return;
+    } catch (_) {
+      _setupRequests.add(
+        const PasswordSetupRequest.failed(
+          'Could not open that link. Check your connection and try again.',
+        ),
+      );
+      return;
+    }
+
+    _setupRequests.add(PasswordSetupRequest.ready(isInvite: isInvite));
+  }
+
   @override
-  Future<void> sendPasswordReset(String email) =>
-      _client.auth.resetPasswordForEmail(email.trim());
+  Future<AppUser> setPassword(String password) async {
+    final sb.UserResponse response;
+    try {
+      response = await _client.auth.updateUser(
+        sb.UserAttributes(password: password),
+      );
+    } on sb.AuthException catch (e) {
+      throw AuthFailure(
+        // GoTrue rejects a password that fails the project's own strength
+        // policy, and its message names the rule — more use than anything
+        // generic written here.
+        e.message,
+      );
+    }
+
+    final user = response.user;
+    if (user == null) {
+      throw const AuthFailure(
+        'That link is no longer valid. Ask for a new one and try again.',
+      );
+    }
+
+    _current = await _loadProfile(user.id, user.email ?? '');
+    return _current!;
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    // Through the edge function rather than `resetPasswordForEmail`, so every
+    // message the app sends goes out over the same Resend account and template.
+    // GoTrue's built-in mailer is not configured on this project.
+    try {
+      await _client.functions.invoke(
+        'invite-org',
+        body: {'mode': 'reset', 'email': email.trim().toLowerCase()},
+      );
+    } on sb.FunctionException {
+      throw const AuthFailure(
+        'Could not send that right now. Check your connection and try again.',
+      );
+    }
+  }
+
+  /// Releases the link subscription. The service normally lives as long as the
+  /// process, so this exists for tests and for a torn-down backend.
+  Future<void> dispose() async {
+    await _linkSub?.cancel();
+    _linkSub = null;
+    await _setupRequests.close();
+  }
 }

@@ -81,8 +81,9 @@ class _ForgotScreenState extends State<ForgotScreen> {
                   ],
                   const SizedBox(height: 24),
                   PrimaryPillButton(
-                    label: 'Send reset link',
-                    onPressed: s.sendReset,
+                    label: s.sendingReset ? 'Sending…' : 'Send reset link',
+                    loading: s.sendingReset,
+                    onPressed: s.sendingReset ? null : s.sendReset,
                   ),
                   const SizedBox(height: 22),
                   const InfoCard(

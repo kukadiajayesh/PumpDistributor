@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/debug_autofill_button.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
 
@@ -16,7 +17,7 @@ class DistributorDealerNewScreen extends StatefulWidget {
 
 class _DistributorDealerNewScreenState
     extends State<DistributorDealerNewScreen> {
-  late final TextEditingController _name, _mobile, _place, _gst;
+  late final TextEditingController _name, _mobile, _email, _place, _gst;
 
   @override
   void initState() {
@@ -24,6 +25,7 @@ class _DistributorDealerNewScreenState
     final s = widget.state;
     _name = TextEditingController(text: s.ddName);
     _mobile = TextEditingController(text: s.ddMobile);
+    _email = TextEditingController(text: s.ddEmail);
     _place = TextEditingController(text: s.ddPlace);
     _gst = TextEditingController(text: s.ddGst);
   }
@@ -32,9 +34,22 @@ class _DistributorDealerNewScreenState
   void dispose() {
     _name.dispose();
     _mobile.dispose();
+    _email.dispose();
     _place.dispose();
     _gst.dispose();
     super.dispose();
+  }
+
+  /// Debug builds only. The state generates the sample; the controllers are
+  /// local to this screen, so they have to be pushed the new values by hand.
+  void _autofill() {
+    final s = widget.state;
+    s.fillDemoDealer();
+    _name.text = s.ddName;
+    _mobile.text = s.ddMobile;
+    _email.text = s.ddEmail;
+    _place.text = s.ddPlace;
+    _gst.text = s.ddGst;
   }
 
   @override
@@ -51,6 +66,7 @@ class _DistributorDealerNewScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DebugAutofillButton(onPressed: _autofill),
                   LabeledField(
                     label: 'Shop name',
                     controller: _name,
@@ -64,6 +80,15 @@ class _DistributorDealerNewScreenState
                     placeholder: '99700 12238',
                     error: s.ddErr.isNotEmpty,
                     onChanged: s.setDdMobile,
+                  ),
+                  const SizedBox(height: 16),
+                  LabeledField(
+                    label: 'Email',
+                    controller: _email,
+                    placeholder: 'owner@saipump.in',
+                    keyboardType: TextInputType.emailAddress,
+                    error: s.ddEmailError,
+                    onChanged: s.setDdEmail,
                   ),
                   const SizedBox(height: 16),
                   LabeledField(
@@ -99,7 +124,9 @@ class _DistributorDealerNewScreenState
                         ),
                         const TextSpan(
                           text:
-                              '. They will only see stock and sales from your network.',
+                              '. They will only see stock and sales from your '
+                              'network. The address above gets a link to choose '
+                              'their own password — none is set for them.',
                         ),
                       ],
                     ),

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pump_warranty_app/services/auth_service.dart';
 import 'package:pump_warranty_app/state/app_state.dart';
 
 /// Covers the four areas audited: back navigation, submit validation,
@@ -34,19 +35,22 @@ void main() {
       expect(s.history, isEmpty);
     });
 
-    test('system back walks the stack, then homes, then releases to the OS', () {
-      final s = AppState()..screen = 'aDash';
-      s.user = null;
-      s.role = 'admin';
-      s.go('aReports'); // pushes aDash
-      expect(s.handleSystemBack(), isTrue); // pops to aDash
-      expect(s.screen, 'aDash');
-      // Signed out: home is 'login', so one more press homes there...
-      expect(s.handleSystemBack(), isTrue);
-      expect(s.screen, 'login');
-      // ...and the next lets the OS close the app.
-      expect(s.handleSystemBack(), isFalse);
-    });
+    test(
+      'system back walks the stack, then homes, then releases to the OS',
+      () {
+        final s = AppState()..screen = 'aDash';
+        s.user = null;
+        s.role = 'admin';
+        s.go('aReports'); // pushes aDash
+        expect(s.handleSystemBack(), isTrue); // pops to aDash
+        expect(s.screen, 'aDash');
+        // Signed out: home is 'login', so one more press homes there...
+        expect(s.handleSystemBack(), isTrue);
+        expect(s.screen, 'login');
+        // ...and the next lets the OS close the app.
+        expect(s.handleSystemBack(), isFalse);
+      },
+    );
 
     test('signing out leaves nothing to walk back into', () {
       final s = AppState()..screen = 'sysProfile';
@@ -74,16 +78,151 @@ void main() {
       expect(AppState.isValidMobile('  1234 5678  '), isFalse); // 8 digits
     });
 
-    test('password reset needs a real address', () {
+    test('password reset needs a real address', () async {
       final s = AppState()..setFpEmail('@');
-      s.sendReset();
+      await s.sendReset();
       expect(s.fpErr, isNotEmpty);
       expect(s.screen, isNot('sent'));
 
       s.setFpEmail('dealer@saipump.in');
-      s.sendReset();
+      await s.sendReset();
       expect(s.fpErr, isEmpty);
       expect(s.screen, 'sent');
+    });
+
+    test('password reset reaches the auth service', () async {
+      // It used to reach nothing: sendReset validated the address and
+      // navigated to the confirmation screen without asking the backend for
+      // anything, so "Check your email" was a promise the app never kept.
+      final auth = _RecordingAuthService();
+      final s = AppState(auth: auth)..setFpEmail('dealer@saipump.in');
+
+      await s.sendReset();
+
+      expect(auth.resetRequests, ['dealer@saipump.in']);
+      expect(s.screen, 'sent');
+    });
+
+    test('a reset that cannot be sent does not claim it was', () async {
+      final auth = _RecordingAuthService(failWith: 'No connection.');
+      final s = AppState(auth: auth)..setFpEmail('dealer@saipump.in');
+
+      await s.sendReset();
+
+      expect(s.fpErr, 'No connection.');
+      expect(s.screen, isNot('sent'));
+    });
+  });
+
+  group('onboarding', () {
+    test(
+      'a distributor cannot be created without a deliverable address',
+      () async {
+        final s = AppState()
+          ..setNdName('Deccan Pumps')
+          ..setNdPlace('Pune, MH')
+          ..setNdMobile('9860422317')
+          ..setNdGst('27AABCD9999Z1Z9');
+
+        // Blank.
+        await s.saveDist();
+        expect(s.ndErr, contains('email'));
+        expect(s.screen, isNot('aDistDone'));
+        expect(s.ndEmailError, isTrue);
+
+        // Present but not an address — the set-password link would go nowhere.
+        s.setNdEmail('owner@localhost');
+        await s.saveDist();
+        expect(s.ndErr, contains('email'));
+        expect(s.screen, isNot('aDistDone'));
+      },
+    );
+
+    test('a dealer cannot be created without a deliverable address', () async {
+      final s = AppState()
+        ..setDdName('Sai Pump Center')
+        ..setDdPlace('Sinnar')
+        ..setDdMobile('9970012238');
+
+      await s.saveDealer();
+      expect(s.ddErr, contains('email'));
+      expect(s.screen, isNot('dDealerDone'));
+      expect(s.ddEmailError, isTrue);
+    });
+
+    test(
+      'creating a dealer lands on the confirmation with its id and address',
+      () async {
+        final s = AppState()
+          ..setDdName('Shivneri Agro')
+          ..setDdPlace('Junnar')
+          ..setDdMobile('9860422317')
+          ..setDdEmail('Owner@ShivneriAgro.in');
+
+        await s.saveDealer();
+
+        expect(s.ddErr, isEmpty);
+        expect(s.screen, 'dDealerDone');
+        expect(s.orgDoneId, startsWith('DLR-'));
+        expect(s.orgDoneName, 'Shivneri Agro');
+        expect(s.orgDoneEmail, 'owner@shivneriagro.in');
+        expect(s.orgDoneIsDealer, isTrue);
+        expect(s.orgDoneBack, 'dDealers');
+
+        // The form is emptied so the next Add starts clean.
+        expect(s.ddName, isEmpty);
+        expect(s.ddEmail, isEmpty);
+      },
+    );
+
+    test('creating a distributor lands on the admin confirmation', () async {
+      final s = AppState()
+        ..setNdName('Deccan Pumps')
+        ..setNdPlace('Pune, MH')
+        ..setNdMobile('9860422317')
+        ..setNdEmail('owner@deccanpumps.in')
+        ..setNdGst('27AABCD9999Z1Z9');
+
+      await s.saveDist();
+
+      expect(s.ndErr, isEmpty);
+      expect(s.screen, 'aDistDone');
+      expect(s.orgDoneId, startsWith('DST-'));
+      expect(s.orgDoneIsDealer, isFalse);
+      expect(s.orgDoneBack, 'aDist');
+    });
+
+    test(
+      'a duplicate address is surfaced on the form, not swallowed',
+      () async {
+        final s = AppState()
+          ..setDdName('Copycat Pumps')
+          ..setDdPlace('Sinnar')
+          ..setDdMobile('9860422317')
+          // Already held by DLR-108 in the seeded data.
+          ..setDdEmail('dealer@saipump.in');
+
+        await s.saveDealer();
+
+        expect(s.ddErr, contains('already has an account'));
+        expect(s.screen, isNot('dDealerDone'));
+        // Still filled in, so the address can be corrected rather than retyped.
+        expect(s.ddName, 'Copycat Pumps');
+      },
+    );
+
+    test('sign-out clears the address left on the confirmation', () async {
+      final s = AppState()
+        ..setDdName('Shivneri Agro')
+        ..setDdPlace('Junnar')
+        ..setDdMobile('9860422317')
+        ..setDdEmail('owner@shivneriagro.in');
+      await s.saveDealer();
+      expect(s.orgDoneEmail, isNotEmpty);
+
+      await s.signOut();
+      expect(s.orgDoneEmail, isEmpty);
+      expect(s.orgDoneId, isEmpty);
     });
   });
 
@@ -133,6 +272,50 @@ void main() {
       await t.pump(Duration.zero);
     });
 
+    testWidgets('a half-typed onboarding form keeps its address', (t) async {
+      final before = AppState()
+        ..setNdName('Deccan Pumps')
+        ..setNdMobile('9860422317')
+        ..setNdEmail('owner@deccanpumps.in')
+        ..setNdPlace('Pune, MH')
+        ..setNdGst('27AABCD9999Z1Z9')
+        ..setDdName('Shivneri Agro')
+        ..setDdEmail('owner@shivneriagro.in');
+      before.screen = 'aDistNew';
+
+      final after = AppState();
+      await after.bootstrap();
+      after.user = before.user;
+      after.restoreFrom(before.toRestorationMap(), signedIn: true);
+
+      expect(after.ndEmail, 'owner@deccanpumps.in');
+      expect(after.ndName, 'Deccan Pumps');
+      expect(after.ddEmail, 'owner@shivneriagro.in');
+      expect(after.screen, 'aDistNew');
+      await t.pump(Duration.zero);
+    });
+
+    testWidgets('the created-confirmation is not resurrected', (t) async {
+      // Its fields are deliberately not persisted, so re-showing it would
+      // announce an email that was sent before the process died.
+      final before = AppState()
+        ..setDdName('Shivneri Agro')
+        ..setDdPlace('Junnar')
+        ..setDdMobile('9860422317')
+        ..setDdEmail('owner@shivneriagro.in');
+      await before.saveDealer();
+      expect(before.screen, 'dDealerDone');
+
+      final after = AppState();
+      await after.bootstrap();
+      after.user = before.user;
+      after.restoreFrom(before.toRestorationMap(), signedIn: true);
+
+      expect(after.screen, 'dDealers');
+      expect(after.orgDoneId, isEmpty);
+      await t.pump(Duration.zero);
+    });
+
     test('a restored payload cannot re-enter the app without a session', () {
       final before = AppState()..screen = 'aReports';
       final after = AppState()
@@ -165,22 +348,42 @@ void main() {
       expect(after.screen, 'aTransferDetail');
     });
 
-    test('a vanished row sends the user to the list instead of a wrong one',
-        () async {
-      final before = await signedInAdmin();
-      final payload = {
-        ...before.toRestorationMap(),
-        'screen': 'aTransferDetail',
-        'sel': {'transfer': 'TRF-does-not-exist'},
-      };
+    test(
+      'a vanished row sends the user to the list instead of a wrong one',
+      () async {
+        final before = await signedInAdmin();
+        final payload = {
+          ...before.toRestorationMap(),
+          'screen': 'aTransferDetail',
+          'sel': {'transfer': 'TRF-does-not-exist'},
+        };
 
-      final after = await signedInAdmin();
-      after.restoreFrom(payload, signedIn: true);
-      await after.bootstrap();
+        final after = await signedInAdmin();
+        after.restoreFrom(payload, signedIn: true);
+        await after.bootstrap();
 
-      expect(after.selectedTransfer, isNull);
-      expect(after.screen, 'aTransfers');
-      expect(after.toast, contains('no longer available'));
-    });
+        expect(after.selectedTransfer, isNull);
+        expect(after.screen, 'aTransfers');
+        expect(after.toast, contains('no longer available'));
+      },
+    );
   });
+}
+
+/// Records what the reset flow asks of the auth layer, and can be told to
+/// fail — the in-memory service succeeds silently, which cannot distinguish
+/// "sent" from "never called".
+class _RecordingAuthService extends InMemoryAuthService {
+  _RecordingAuthService({this.failWith});
+
+  /// Message to throw instead of completing, or null to succeed.
+  final String? failWith;
+
+  final List<String> resetRequests = [];
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    resetRequests.add(email);
+    if (failWith != null) throw AuthFailure(failWith!);
+  }
 }
