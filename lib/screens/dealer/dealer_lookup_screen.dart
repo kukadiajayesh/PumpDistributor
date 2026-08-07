@@ -78,38 +78,12 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: PlainField(
-                          controller: _lookup,
-                          placeholder: '06260014',
-                          mono: true,
-                          height: 56,
-                          fontSize: 20,
-                          keyboardType: TextInputType.number,
-                          onChanged: s.setLookup,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: 64,
-                        height: 56,
-                        child: Material(
-                          color: AppColors.forest,
-                          borderRadius: BorderRadius.circular(AppRadii.sm),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(AppRadii.sm),
-                            onTap: s.doLookup,
-                            child: const AppIcon(
-                              AppIcons.search,
-                              size: 22,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  SerialLookupField(
+                    controller: _lookup,
+                    height: 56,
+                    fontSize: 20,
+                    onChanged: s.setLookup,
+                    onSearch: s.doLookup,
                   ),
                   if (s.lookupFound) ...[
                     const SizedBox(height: 20),

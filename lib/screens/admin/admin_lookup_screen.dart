@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/trace.dart';
 import '../../state/app_state.dart';
-import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
@@ -49,39 +48,13 @@ class _AdminLookupScreenState extends State<AdminLookupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: PlainField(
-                          controller: _lookup,
-                          placeholder: '06260014',
-                          mono: true,
-                          height: 52,
-                          fontSize: 18,
-                          keyboardType: TextInputType.number,
-                          onChanged: s.setLookup,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: 64,
-                        height: 52,
-                        child: Material(
-                          color: AppColors.forest,
-                          borderRadius: BorderRadius.circular(AppRadii.sm),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(AppRadii.sm),
-                            onTap: s.doLookup,
-                            child: const AppIcon(
-                              AppIcons.search,
-                              size: 22,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  SerialLookupField(
+                    controller: _lookup,
+                    onChanged: s.setLookup,
+                    onSearch: s.doLookup,
+                    // This screen sits on the grey page background, where the
+                    // default off-white fill leaves the field barely visible.
+                    fillColor: Colors.white,
                   ),
                   if (s.lookupFound) ...[
                     const SizedBox(height: 20),

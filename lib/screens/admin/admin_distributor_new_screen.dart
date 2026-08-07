@@ -133,18 +133,34 @@ class _AdminDistributorNewScreenState extends State<AdminDistributorNewScreen> {
                       ],
                     ),
                   ),
-                  if (s.ndErr.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    ErrorBanner(message: s.ndErr),
-                  ],
-                  const SizedBox(height: 20),
-                  PrimaryPillButton(
-                    label: s.savingOrg ? 'Creating…' : 'Create distributor',
-                    loading: s.savingOrg,
-                    onPressed: s.savingOrg ? null : s.saveDist,
-                  ),
                 ],
               ),
+            ),
+          ),
+          // Pinned to the bottom rather than sitting at the end of the scroll:
+          // the form is taller than the viewport, so the button was only
+          // reachable after scrolling past every field. The error travels with
+          // it — left in the scroll it would fire off-screen and go unseen.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (s.ndErr.isNotEmpty) ...[
+                  ErrorBanner(message: s.ndErr),
+                  const SizedBox(height: 12),
+                ],
+                PrimaryPillButton(
+                  label: s.savingOrg ? 'Creating…' : 'Create distributor',
+                  loading: s.savingOrg,
+                  onPressed: s.savingOrg ? null : s.saveDist,
+                ),
+              ],
             ),
           ),
         ],

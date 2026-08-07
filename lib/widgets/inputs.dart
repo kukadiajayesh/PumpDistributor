@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 
@@ -110,6 +111,7 @@ class PlainField extends StatelessWidget {
     this.height = 50,
     this.keyboardType,
     this.onChanged,
+    this.fillColor = AppColors.fieldFill,
   });
 
   final TextEditingController controller;
@@ -120,6 +122,10 @@ class PlainField extends StatelessWidget {
   final double height;
   final TextInputType? keyboardType;
   final ValueChanged<String>? onChanged;
+
+  /// The default off-white reads as a field on a white screen. On the grey
+  /// page background it all but disappears — pass [Colors.white] there.
+  final Color fillColor;
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +146,7 @@ class PlainField extends StatelessWidget {
           hintText: placeholder,
           hintStyle: const TextStyle(color: Color(0xFFB0B0B0)),
           filled: true,
-          fillColor: AppColors.fieldFill,
+          fillColor: fillColor,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.sm),
@@ -168,6 +174,68 @@ class PlainField extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Serial entry field with its search button — the pair reads as one control,
+/// so the button is a square of exactly the field's height and shares its
+/// corner radius.
+class SerialLookupField extends StatelessWidget {
+  const SerialLookupField({
+    super.key,
+    required this.controller,
+    required this.onSearch,
+    this.placeholder = '06260014',
+    this.height = 52,
+    this.fontSize = 18,
+    this.onChanged,
+    this.fillColor = AppColors.fieldFill,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onSearch;
+  final String placeholder;
+  final double height;
+  final double fontSize;
+  final ValueChanged<String>? onChanged;
+  final Color fillColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: PlainField(
+            controller: controller,
+            placeholder: placeholder,
+            mono: true,
+            height: height,
+            fontSize: fontSize,
+            fillColor: fillColor,
+            keyboardType: TextInputType.number,
+            onChanged: onChanged,
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: height,
+          height: height,
+          child: Material(
+            color: AppColors.forest,
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+              onTap: onSearch,
+              child: const AppIcon(
+                AppIcons.search,
+                size: 22,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
