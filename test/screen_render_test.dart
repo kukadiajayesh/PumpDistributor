@@ -26,7 +26,6 @@ const screens = [
   'aNotif',
   'aLookup',
   'dDash',
-  'dIncoming',
   'dDealers',
   'dDealerNew',
   'dDealerDone',
@@ -104,14 +103,7 @@ void main() {
 
     // transfers empty state
     final s1 = AppState()..screen = 'aTransfers';
-    s1.setTFilter('created');
-    s1.setTFilter('delivered');
     await show(s1, 'aTransfers/empty');
-
-    // return accepted banner
-    final s2 = AppState()..screen = 'aReturnDetail';
-    s2.acceptReturn();
-    await show(s2, 'aReturnDetail/resolved');
 
     // lookup found + missing
     final s3 = AppState()..screen = 'aLookup';
@@ -150,11 +142,6 @@ void main() {
     await show(s8, 'lRep1/found');
     s8.setRSerial('06250000');
     await show(s8, 'lRep1/missing');
-
-    // incoming confirmed state + toast
-    final s9 = AppState()..screen = 'dIncoming';
-    s9.confirmDelivery('TRF-2261');
-    await show(s9, 'dIncoming/confirmed');
 
     // reports toast
     final s10 = AppState()..screen = 'aReports';

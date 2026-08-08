@@ -82,8 +82,7 @@ class DistributorStockScreen extends StatelessWidget {
                     const EmptyState(
                       icon: AppIcons.package,
                       title: 'No stock on hand',
-                      body:
-                          'Confirm an incoming transfer from Admin to add serials to your stock.',
+                      body: 'Stock sent to you by Admin will appear here.',
                     ),
                   for (final (i, r) in ranges.indexed) ...[
                     EntranceIn(

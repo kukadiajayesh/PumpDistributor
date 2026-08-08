@@ -240,11 +240,8 @@ class InMemoryPumpRepository implements PumpRepository {
       String to,
       String start,
       String end,
-      TransferStatus status, {
-      required DateTime created,
-      DateTime? shipped,
-      DateTime? delivered,
-    }) {
+      DateTime created,
+    ) {
       _transfers[id] = TransferRecord(
         id: id,
         fromOrgId: from,
@@ -255,10 +252,7 @@ class InMemoryPumpRepository implements PumpRepository {
         serialStart: start,
         serialEnd: end,
         qty: int.parse(end) - int.parse(start) + 1,
-        status: status,
         createdAt: created,
-        shippedAt: shipped,
-        deliveredAt: delivered,
       );
     }
 
@@ -268,10 +262,7 @@ class InMemoryPumpRepository implements PumpRepository {
       DemoOrgs.distributor,
       '06259851',
       '06259950',
-      TransferStatus.delivered,
-      created: DateTime(2026, 6, 28),
-      shipped: DateTime(2026, 6, 29),
-      delivered: DateTime(2026, 7, 1),
+      DateTime(2026, 6, 28),
     );
     add(
       'TRF-2258',
@@ -279,10 +270,7 @@ class InMemoryPumpRepository implements PumpRepository {
       DemoOrgs.distributor,
       '06259451',
       '06259650',
-      TransferStatus.delivered,
-      created: DateTime(2026, 7, 15),
-      shipped: DateTime(2026, 7, 16),
-      delivered: DateTime(2026, 7, 18),
+      DateTime(2026, 7, 15),
     );
     add(
       'TRF-2261',
@@ -290,10 +278,7 @@ class InMemoryPumpRepository implements PumpRepository {
       DemoOrgs.distributor,
       '06260001',
       '06260100',
-      TransferStatus.delivered,
-      created: DateTime(2026, 7, 24),
-      shipped: DateTime(2026, 7, 25),
-      delivered: DateTime(2026, 7, 26),
+      DateTime(2026, 7, 24),
     );
     add(
       'TRF-2262',
@@ -301,21 +286,15 @@ class InMemoryPumpRepository implements PumpRepository {
       DemoOrgs.distributor,
       '06260101',
       '06260340',
-      TransferStatus.delivered,
-      created: DateTime(2026, 7, 26),
-      shipped: DateTime(2026, 7, 26),
-      delivered: DateTime(2026, 7, 27),
+      DateTime(2026, 7, 26),
     );
-
     add(
       'TRF-2260',
       DemoOrgs.admin,
       'DST-011',
       '06259801',
       '06259900',
-      TransferStatus.shipped,
-      created: DateTime(2026, 7, 22),
-      shipped: DateTime(2026, 7, 23),
+      DateTime(2026, 7, 22),
     );
     add(
       'TRF-2264',
@@ -323,19 +302,15 @@ class InMemoryPumpRepository implements PumpRepository {
       DemoOrgs.distributor,
       '06260341',
       '06260490',
-      TransferStatus.shipped,
-      created: DateTime(2026, 7, 29),
-      shipped: DateTime(2026, 7, 29),
+      DateTime(2026, 7, 29),
     );
-
     add(
       'TRF-2259',
       DemoOrgs.admin,
       'DST-009',
       '06259651',
       '06259800',
-      TransferStatus.created,
-      created: DateTime(2026, 7, 21),
+      DateTime(2026, 7, 21),
     );
     add(
       'TRF-2266',
@@ -343,20 +318,15 @@ class InMemoryPumpRepository implements PumpRepository {
       DemoOrgs.distributor,
       '06260491',
       '06260540',
-      TransferStatus.created,
-      created: DateTime(2026, 7, 30),
+      DateTime(2026, 7, 30),
     );
-
     add(
       'TRF-D-0883',
       DemoOrgs.distributor,
       DemoOrgs.dealerAnnapurna,
       '06260175',
       '06260186',
-      TransferStatus.delivered,
-      created: DateTime(2026, 7, 23),
-      shipped: DateTime(2026, 7, 23),
-      delivered: DateTime(2026, 7, 24),
+      DateTime(2026, 7, 23),
     );
     add(
       'TRF-D-0882',
@@ -364,10 +334,7 @@ class InMemoryPumpRepository implements PumpRepository {
       DemoOrgs.dealerJaiKisan,
       '06260147',
       '06260174',
-      TransferStatus.delivered,
-      created: DateTime(2026, 7, 25),
-      shipped: DateTime(2026, 7, 25),
-      delivered: DateTime(2026, 7, 26),
+      DateTime(2026, 7, 25),
     );
     add(
       'TRF-D-0881',
@@ -375,10 +342,7 @@ class InMemoryPumpRepository implements PumpRepository {
       DemoOrgs.dealer,
       '06260101',
       '06260146',
-      TransferStatus.delivered,
-      created: DateTime(2026, 7, 27),
-      shipped: DateTime(2026, 7, 27),
-      delivered: DateTime(2026, 7, 28),
+      DateTime(2026, 7, 27),
     );
   }
 
@@ -992,10 +956,6 @@ class InMemoryPumpRepository implements PumpRepository {
           (role == OrgRole.admin || scope.contains(r.dealerOrgId)),
     );
 
-    final incoming = _transfers.values.where(
-      (t) => t.toOrgId == orgId && t.status == TransferStatus.shipped,
-    );
-
     final networkStock = role == OrgRole.admin
         ? _rows.values.where((r) => r.status == PumpStatus.inStock).length
         : _rows.values
@@ -1027,8 +987,6 @@ class InMemoryPumpRepository implements PumpRepository {
       pendingReturns: pending.length,
       pendingReturnDealers: pending.map((r) => r.dealerOrgId).toSet().length,
       oldestReturnDays: oldest,
-      incomingCount: incoming.length,
-      incomingUnits: incoming.fold(0, (sum, t) => sum + t.qty),
       dealerCount: role == OrgRole.admin
           ? _orgs.values.where((o) => o.role == OrgRole.dealer).length
           : _orgs.values.where((o) => o.parentId == orgId).length,
@@ -1238,17 +1196,7 @@ class InMemoryPumpRepository implements PumpRepository {
     int limit = 50,
   }) async {
     final list = _transfers.values.where((t) => t.fromOrgId == orgId).toList()
-      ..sort((a, b) => b.latestAt.compareTo(a.latestAt));
-    return list.take(limit).toList();
-  }
-
-  @override
-  Future<List<TransferRecord>> incomingFor(
-    String orgId, {
-    int limit = 20,
-  }) async {
-    final list = _transfers.values.where((t) => t.toOrgId == orgId).toList()
-      ..sort((a, b) => b.latestAt.compareTo(a.latestAt));
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return list.take(limit).toList();
   }
 
@@ -1262,7 +1210,6 @@ class InMemoryPumpRepository implements PumpRepository {
     required String toOrgId,
     required String serialStart,
     required String serialEnd,
-    bool markShipped = true,
   }) async {
     final start = int.tryParse(serialStart);
     final end = int.tryParse(serialEnd);
@@ -1279,15 +1226,16 @@ class InMemoryPumpRepository implements PumpRepository {
         : 'TRF-D-${(_dealerTransferSeq++).toString().padLeft(4, '0')}';
     final now = DateTime.now();
 
+    // There is no separate party who needs to accept delivery: ownership
+    // moves and the transfer is recorded already complete, in this same
+    // call, for every role. This mirrors create_transfer() in
+    // supabase/schema.sql.
     if (isAdmin) {
       // Admin is the manufacturer/warehouse of record and is never blocked
       // by who currently holds a serial: anything missing or held elsewhere
-      // as in-stock is pulled in. An admin-initiated transfer also skips the
-      // created/shipped stopover — there is no separate party who needs to
-      // accept delivery, so ownership moves straight to the receiver below.
-      // Units already sold, returned or replaced are left alone — that
-      // status tracks a farmer's warranty, not a stock limit — so this
-      // mirrors create_transfer() in supabase/schema.sql.
+      // as in-stock is pulled in. Units already sold, returned or replaced
+      // are left alone — that status tracks a farmer's warranty, not a
+      // stock limit.
       for (var n = start; n <= end; n++) {
         final serial = _fmt(n);
         final row = _rows[serial];
@@ -1306,24 +1254,6 @@ class InMemoryPumpRepository implements PumpRepository {
             ..receivedOn = now;
         }
       }
-
-      final record = TransferRecord(
-        id: id,
-        fromOrgId: fromOrgId,
-        toOrgId: toOrgId,
-        fromName: _orgs[fromOrgId]?.name,
-        toName: _orgs[toOrgId]?.name,
-        toPlace: _orgs[toOrgId]?.place,
-        serialStart: serialStart,
-        serialEnd: serialEnd,
-        qty: end - start + 1,
-        status: TransferStatus.delivered,
-        createdAt: now,
-        shippedAt: now,
-        deliveredAt: now,
-      );
-      _transfers[id] = record;
-      return record;
     } else {
       // Every serial in the range must be held and sellable by the sender.
       for (var n = start; n <= end; n++) {
@@ -1338,6 +1268,13 @@ class InMemoryPumpRepository implements PumpRepository {
           );
         }
       }
+      for (var n = start; n <= end; n++) {
+        final row = _rows[_fmt(n)]!;
+        row
+          ..ownerOrgId = toOrgId
+          ..transferId = id
+          ..receivedOn = now;
+      }
     }
 
     final record = TransferRecord(
@@ -1350,57 +1287,10 @@ class InMemoryPumpRepository implements PumpRepository {
       serialStart: serialStart,
       serialEnd: serialEnd,
       qty: end - start + 1,
-      status: markShipped ? TransferStatus.shipped : TransferStatus.created,
       createdAt: now,
-      shippedAt: markShipped ? now : null,
     );
     _transfers[id] = record;
     return record;
-  }
-
-  @override
-  Future<TransferRecord> confirmTransfer(
-    String transferId, {
-    required String orgId,
-  }) async {
-    final existing = _transfers[transferId];
-    if (existing == null || existing.toOrgId != orgId) {
-      throw const RepositoryException(
-        RepoFailureKind.notPermitted,
-        'That transfer is not addressed to you.',
-      );
-    }
-    if (existing.isDelivered) return existing;
-
-    final start = int.parse(existing.serialStart);
-    final end = int.parse(existing.serialEnd);
-    final now = DateTime.now();
-
-    for (var n = start; n <= end; n++) {
-      final row = _rows[_fmt(n)];
-      if (row == null || row.ownerOrgId != existing.fromOrgId) continue;
-      row.ownerOrgId = existing.toOrgId;
-      row.transferId = existing.id;
-      row.receivedOn = now;
-    }
-
-    final updated = TransferRecord(
-      id: existing.id,
-      fromOrgId: existing.fromOrgId,
-      toOrgId: existing.toOrgId,
-      fromName: existing.fromName,
-      toName: existing.toName,
-      toPlace: existing.toPlace,
-      serialStart: existing.serialStart,
-      serialEnd: existing.serialEnd,
-      qty: existing.qty,
-      status: TransferStatus.delivered,
-      createdAt: existing.createdAt,
-      shippedAt: existing.shippedAt,
-      deliveredAt: now,
-    );
-    _transfers[transferId] = updated;
-    return updated;
   }
 
   // ============================================================== returns ===
@@ -1559,9 +1449,10 @@ class InMemoryPumpRepository implements PumpRepository {
       return HeldUnit(
         serial: row.serial,
         note: note,
-        escalated: _returns.values.any(
-          (r) => r.serial == row.serial && r.isPending,
-        ),
+        // Any return at all counts — once raised, a claim is resolved in
+        // the same step (see AppState.submitEscalation), so it's never
+        // actually pending by the time this runs.
+        escalated: _returns.values.any((r) => r.serial == row.serial),
       );
     }).toList();
   }
@@ -1602,12 +1493,11 @@ class InMemoryPumpRepository implements PumpRepository {
         _transfers.values
             .where(
               (t) =>
-                  t.isDelivered &&
                   serial.compareTo(t.serialStart) >= 0 &&
                   serial.compareTo(t.serialEnd) <= 0,
             )
             .toList()
-          ..sort((a, b) => a.latestAt.compareTo(b.latestAt));
+          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
     for (final t in movements) {
       final fromAdmin = _orgs[t.fromOrgId]?.role == OrgRole.admin;
@@ -1615,7 +1505,7 @@ class InMemoryPumpRepository implements PumpRepository {
         TraceStep(
           stage: fromAdmin ? 'Admin → Distributor' : 'Distributor → Dealer',
           who: '${t.toName ?? t.toOrgId} · ${t.id}',
-          occurredOn: t.deliveredAt,
+          occurredOn: t.createdAt,
         ),
       );
     }

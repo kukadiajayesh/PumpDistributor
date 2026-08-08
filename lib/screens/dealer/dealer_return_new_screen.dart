@@ -47,7 +47,7 @@ class _DealerReturnNewScreenState extends State<DealerReturnNewScreen> {
                 children: [
                   const InfoCard(
                     body:
-                        'Escalation sends the damaged unit up to Admin for credit. Your distributor can see the status but cannot approve it.',
+                        'Escalating sends the damaged unit up to Admin and issues a credit note immediately.',
                   ),
                   const SizedBox(height: 18),
                   const EyebrowLabel('Damaged units held by you'),
@@ -68,7 +68,7 @@ class _DealerReturnNewScreenState extends State<DealerReturnNewScreen> {
                       // An already-escalated unit stays visible but is called
                       // out, so the dealer is not left wondering where it went.
                       subtitle: d.escalated
-                          ? '${d.note} · already with Admin'
+                          ? '${d.note} · already escalated'
                           : d.note,
                       selected: s.eSerial == d.serial,
                       onTap: () {

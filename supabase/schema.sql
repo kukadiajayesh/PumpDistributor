@@ -297,48 +297,6 @@ end;
 $$;
 
 -- =============================================================================
--- confirm_transfer — distributor/dealer accepts an incoming range
--- =============================================================================
--- Moves every serial in the transfer's range to the receiving org and marks the
--- transfer delivered. Used by the incoming-stock screen.
-create or replace function confirm_transfer(p_transfer_id text)
-returns transfers
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_org      text := app_org_id();
-  v_transfer transfers%rowtype;
-begin
-  select * into v_transfer from transfers where id = p_transfer_id for update;
-
-  if not found or v_transfer.to_org_id <> v_org then
-    raise exception 'NOT_YOURS' using errcode = 'P0002';
-  end if;
-
-  if v_transfer.status = 'delivered' then
-    return v_transfer;
-  end if;
-
-  update pumps
-     set owner_org_id = v_transfer.to_org_id,
-         received_on  = current_date,
-         received_via = v_transfer.id,
-         updated_at   = now()
-   where serial between v_transfer.serial_start and v_transfer.serial_end
-     and owner_org_id = v_transfer.from_org_id;
-
-  update transfers
-     set status = 'delivered', delivered_at = now()
-   where id = p_transfer_id
-  returning * into v_transfer;
-
-  return v_transfer;
-end;
-$$;
-
--- =============================================================================
 -- stock_ranges — contiguous blocks of on-hand serials for an organization
 -- =============================================================================
 -- Collapses individual serials into the ranges the stock screens display. Done
@@ -407,7 +365,6 @@ as $$
     join organizations o_from on o_from.id = t.from_org_id
     join organizations o_to   on o_to.id   = t.to_org_id
    where p_serial between t.serial_start and t.serial_end
-     and t.status = 'delivered'
 
   union all
   select 'Sold to farmer',
@@ -538,10 +495,6 @@ begin
                           from returns r
                           where r.status = 'pending'
                             and (v_role = 'admin' or r.dealer_org_id = any(v_scope))),
-    'incoming_count',   (select count(*) from transfers
-                          where to_org_id = v_org and status = 'shipped'),
-    'incoming_units',   (select coalesce(sum(qty), 0) from transfers
-                          where to_org_id = v_org and status = 'shipped'),
     'dealer_count',     (select count(*) from organizations
                           where type = 'dealer'
                             and (v_role = 'admin' or parent_id = v_org)),
@@ -584,28 +537,32 @@ $$;
 -- create_transfer — send a serial range down the chain
 -- =============================================================================
 -- Validates that the caller actually owns every serial in the range and that
--- none of them are already sold, then records the movement. Ownership itself
--- only changes when the receiver calls confirm_transfer() — except for admin,
--- see below.
+-- none of them are already sold, then moves ownership and records the
+-- movement — both in the same step, for every role. There is no separate
+-- party who needs to accept delivery: a transfer is a single already-
+-- complete entry, recorded as 'delivered' the moment it's created.
 --
--- Admin is the exception, in two ways. First, as the manufacturer/warehouse
--- of record, admin is never blocked by who currently holds a serial: any
--- serial in the range that is missing or held elsewhere as 'in_stock' is
--- pulled in before the transfer is recorded — admin's stock is authoritative,
--- not a count to run out of. Second, an admin-initiated transfer has no
--- separate party who needs to accept delivery, so it skips the
--- created/shipped stopover entirely: ownership moves straight to p_to_org
--- and the transfer is recorded already 'delivered'. Units already 'sold',
--- 'returned' or 'replaced' are left alone regardless of role: that status
--- tracks a farmer's warranty, not a stock limit, and pulling one of those
--- into a transfer would silently un-sell it.
+-- Admin is the exception on the *ownership check* only: as the
+-- manufacturer/warehouse of record, admin is never blocked by who currently
+-- holds a serial — any serial in the range that is missing or held
+-- elsewhere as 'in_stock' is pulled in before the transfer is recorded,
+-- since admin's stock is authoritative, not a count to run out of. Units
+-- already 'sold', 'returned' or 'replaced' are left alone regardless of
+-- role: that status tracks a farmer's warranty, not a stock limit, and
+-- pulling one of those into a transfer would silently un-sell it.
 --
 -- Raises: RANGE_NOT_OWNED, RANGE_INVALID, NOT_AUTHENTICATED
+--
+-- Dropped first because the parameter list changed (p_mark_shipped is
+-- gone) — `create or replace` only replaces a matching signature, so the
+-- old 4-arg version would otherwise linger alongside this one.
+drop function if exists create_transfer(text, text, text, boolean);
+drop function if exists confirm_transfer(text);
+
 create or replace function create_transfer(
   p_to_org       text,
   p_serial_start text,
-  p_serial_end   text,
-  p_mark_shipped boolean default true
+  p_serial_end   text
 )
 returns transfers
 language plpgsql
@@ -648,33 +605,30 @@ begin
           received_via  = v_id,
           updated_at    = now()
       where pumps.status = 'in_stock';
+  else
+    select count(*) into v_owned
+      from pumps
+     where serial between p_serial_start and p_serial_end
+       and owner_org_id = v_org
+       and status = 'in_stock';
 
-    insert into transfers (id, from_org_id, to_org_id, serial_start, serial_end,
-                           qty, status, created_at, shipped_at, delivered_at)
-    values (v_id, v_org, p_to_org, p_serial_start, p_serial_end,
-            v_expected, 'delivered', now(), now(), now())
-    returning * into v_transfer;
+    if v_owned <> v_expected then
+      raise exception 'RANGE_NOT_OWNED' using errcode = 'P0002';
+    end if;
 
-    return v_transfer;
-  end if;
-
-  select count(*) into v_owned
-    from pumps
-   where serial between p_serial_start and p_serial_end
-     and owner_org_id = v_org
-     and status = 'in_stock';
-
-  if v_owned <> v_expected then
-    raise exception 'RANGE_NOT_OWNED' using errcode = 'P0002';
+    update pumps
+       set owner_org_id = p_to_org,
+           received_on  = current_date,
+           received_via = v_id,
+           updated_at   = now()
+     where serial between p_serial_start and p_serial_end
+       and owner_org_id = v_org;
   end if;
 
   insert into transfers (id, from_org_id, to_org_id, serial_start, serial_end,
-                         qty, status, created_at, shipped_at)
+                         qty, status, created_at, shipped_at, delivered_at)
   values (v_id, v_org, p_to_org, p_serial_start, p_serial_end,
-          v_expected,
-          case when p_mark_shipped then 'shipped' else 'created' end::transfer_status,
-          now(),
-          case when p_mark_shipped then now() else null end)
+          v_expected, 'delivered', now(), now(), now())
   returning * into v_transfer;
 
   return v_transfer;

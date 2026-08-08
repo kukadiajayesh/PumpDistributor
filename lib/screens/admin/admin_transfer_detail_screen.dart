@@ -3,7 +3,6 @@ import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
-import '../../widgets/timeline.dart';
 import '../../util/dates.dart';
 
 class AdminTransferDetailScreen extends StatelessWidget {
@@ -92,41 +91,12 @@ class AdminTransferDetailScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Status',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  AppCard(
-                    child: TimelineList(
-                      steps: [
-                        TimelineStepData(
-                          title: 'Created by ${transfer.fromName ?? "sender"}',
-                          when: formatLongDate(transfer.createdAt),
-                          // `done` marks the milestone the transfer has
-                          // actually reached, so only the latest one is set.
-                          done: transfer.shippedAt == null,
-                        ),
-                        TimelineStepData(
-                          title: 'Marked shipped',
-                          when: transfer.shippedAt == null
-                              ? 'Not shipped yet'
-                              : formatLongDate(transfer.shippedAt!),
-                          done: transfer.shippedAt != null &&
-                              transfer.deliveredAt == null,
-                        ),
-                        TimelineStepData(
-                          title: 'Delivery confirmed by receiver',
-                          when: transfer.deliveredAt == null
-                              ? 'Awaiting confirmation'
-                              : formatLongDate(transfer.deliveredAt!),
-                          done: transfer.deliveredAt != null,
-                        ),
-                      ],
+                  Text(
+                    'Sent by ${transfer.fromName ?? "sender"} · '
+                    '${formatLongDate(transfer.createdAt)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 20),

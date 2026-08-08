@@ -126,6 +126,35 @@ void main() {
     });
   });
 
+  group('dealer escalation', () {
+    testWidgets('is accepted immediately, with no review step', (
+      tester,
+    ) async {
+      final state = await pumpScreen(tester, 'lReturnNew');
+
+      // 06259903 is swapped out but not yet escalated in the seed.
+      state.pickDamagedHeld('06259903');
+      state.setEReason('Shaft seized');
+      state.attachEvidence();
+      await state.submitEscalation();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        state.returns
+            .firstWhere((r) => r.serial == '06259903')
+            .isAccepted,
+        isTrue,
+      );
+      expect(
+        state.damagedHeld.firstWhere((u) => u.serial == '06259903').escalated,
+        isTrue,
+      );
+
+      // Let the confirmation toast expire so teardown sees no pending timer.
+      await tester.pump(const Duration(seconds: 3));
+    });
+  });
+
   group('sell step 1', () {
     testWidgets('offers real serials as pick-from-stock chips', (tester) async {
       await pumpScreen(tester, 'lSell1');
@@ -178,30 +207,17 @@ void main() {
       final state = await pumpAs(tester, admin, 'aDash');
 
       expect(state.metrics.pendingReturns, 3);
-      expect(find.text('3'), findsWidgets);
       // The prototype's hard-coded figures must be gone.
       expect(find.text('1,248'), findsNothing);
       expect(find.text('3,410'), findsNothing);
       expect(find.textContaining('across 4 distributors'), findsOneWidget);
     });
 
-    testWidgets('transfers list shows seeded transfers and filters', (
-      tester,
-    ) async {
-      final state = await pumpAs(tester, admin, 'aTransfers');
+    testWidgets('transfers list shows seeded transfers', (tester) async {
+      await pumpAs(tester, admin, 'aTransfers');
 
       expect(find.text('TRF-2261'), findsOneWidget);
       expect(find.text('06260001 – 06260100'), findsOneWidget);
-
-      state.setTFilter('created');
-      await tester.pump();
-
-      expect(
-        find.text('TRF-2261'),
-        findsNothing,
-        reason: 'that one is delivered',
-      );
-      expect(find.text('TRF-2259'), findsOneWidget);
     });
 
     testWidgets('returns queue lists escalations with their age', (
@@ -217,24 +233,25 @@ void main() {
       );
     });
 
-    testWidgets('accepting an escalation updates the detail screen', (
+    testWidgets('an escalation shows pending until Admin opens it', (
       tester,
     ) async {
       final state = await pumpAs(tester, admin, 'aReturns');
 
-      state.openReturn(state.returns.firstWhere((r) => r.id == 'RTN-0042'));
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Accept return'), findsOneWidget);
+      // Nothing has been opened yet this session, so every entry is unseen.
+      expect(find.text('PENDING'), findsWidgets);
 
-      await state.acceptReturn();
-      await tester.pump(const Duration(milliseconds: 50));
+      final target = state.returns.firstWhere((r) => r.id == 'RTN-0042');
+      state.openReturn(target);
+      await tester.pumpAndSettle();
+      state.back();
+      await tester.pumpAndSettle();
 
-      expect(find.text('Accept return'), findsNothing);
-      expect(find.textContaining('Credit note issued'), findsOneWidget);
-      expect(state.selectedReturn!.isAccepted, isTrue);
-
-      // Let the confirmation toast expire so teardown sees no pending timer.
-      await tester.pump(const Duration(seconds: 3));
+      expect(state.returnSeen('RTN-0042'), isTrue);
+      final stillPending = state.returns
+          .where((r) => r.id != 'RTN-0042')
+          .where((r) => !state.returnSeen(r.id));
+      expect(find.text('PENDING'), findsNWidgets(stillPending.length));
     });
 
     testWidgets('distributor directory shows counts and searches', (
@@ -282,34 +299,6 @@ void main() {
 
   group('distributor screens', () {
     const distributor = 'distributor@krishnaagri.in';
-
-    testWidgets('incoming lists transfers addressed to this distributor', (
-      tester,
-    ) async {
-      await pumpAs(tester, distributor, 'dIncoming');
-
-      expect(find.text('TRF-2264'), findsOneWidget);
-      expect(find.text('Confirm delivery'), findsWidgets);
-    });
-
-    testWidgets('confirming a delivery adds the range to stock', (
-      tester,
-    ) async {
-      final state = await pumpAs(tester, distributor, 'dIncoming');
-      final before = state.stockCount;
-
-      await state.confirmDelivery('TRF-2264');
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(state.stockCount, before + 150);
-      expect(
-        find.textContaining('150 units added to your stock'),
-        findsWidgets,
-      );
-
-      // Let the confirmation toast expire so teardown sees no pending timer.
-      await tester.pump(const Duration(seconds: 3));
-    });
 
     testWidgets('dealers list shows each dealer stock and sales', (
       tester,

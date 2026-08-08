@@ -39,65 +39,6 @@ class DistributorDashboardScreen extends StatelessWidget {
               ),
             ],
           ),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.10),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-              borderRadius: BorderRadius.circular(AppRadii.md),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'INCOMING TRANSFERS TO CONFIRM',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.3,
-                    color: Colors.white.withValues(alpha: 0.72),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${metrics.incomingCount}',
-                      style: const TextStyle(
-                        fontSize: 40,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        height: 1,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 7),
-                        child: Text(
-                          metrics.incomingSummary,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.white.withValues(alpha: 0.75),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                PrimaryPillButton(
-                  label: 'Confirm deliveries',
-                  background: AppColors.goldFill,
-                  foreground: AppColors.forest,
-                  height: 44,
-                  fontSize: 11,
-                  onPressed: () => state.go('dIncoming'),
-                ),
-              ],
-            ),
-          ),
         ),
         Expanded(
           child: SingleChildScrollView(
@@ -126,58 +67,9 @@ class DistributorDashboardScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  EntranceIn(
-                    index: 1,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.orange.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 26,
-                            height: 26,
-                            decoration: const BoxDecoration(
-                              color: AppColors.orange,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '${metrics.pendingReturns}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              '${metrics.pendingReturns} damaged unit'
-                              '${metrics.pendingReturns == 1 ? '' : 's'} from your '
-                              'dealers are with Admin for approval.',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.orangeDark,
-                                fontWeight: FontWeight.w600,
-                                height: 1.45,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
                   const SizedBox(height: 22),
                   const EntranceIn(
-                    index: 2,
+                    index: 1,
                     child: Text(
                       'Quick actions',
                       style: TextStyle(
@@ -189,7 +81,7 @@ class DistributorDashboardScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   EntranceIn(
-                    index: 3,
+                    index: 2,
                     child: QuickActionGrid(
                       cards: [
                         QuickActionCard(
@@ -213,7 +105,7 @@ class DistributorDashboardScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 22),
                   EntranceIn(
-                    index: 4,
+                    index: 3,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -227,6 +119,14 @@ class DistributorDashboardScreen extends StatelessWidget {
                         ),
                         TextButton(
                           onPressed: () => state.go('dDealers'),
+                          // Zeroed so the label sits flush with the page's
+                          // right margin, matching the cards above it —
+                          // TextButton's default padding otherwise inset it.
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
                           child: Text(
                             'SEE ALL ${metrics.dealerCount}',
                             style: TextStyle(
@@ -246,7 +146,7 @@ class DistributorDashboardScreen extends StatelessWidget {
                       children: [
                         for (var i = 0; i < topDealers.length; i++)
                           EntranceIn(
-                            index: 5 + i,
+                            index: 4 + i,
                             offset: 8,
                             child: CardListRow(
                               showDivider: i != topDealers.length - 1,

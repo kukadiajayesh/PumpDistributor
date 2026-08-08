@@ -603,60 +603,66 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 56),
-      child: Column(
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: const BoxDecoration(
-              color: AppColors.emptyDot,
-              shape: BoxShape.circle,
+    // Full width even inside a `crossAxisAlignment: start` column — those
+    // shrink an unconstrained child to its content size and left-align it,
+    // which threw the icon/title off the section's actual center.
+    return SizedBox(
+      width: double.infinity,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 56),
+        child: Column(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: const BoxDecoration(
+                color: AppColors.emptyDot,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: AppIcon(icon, size: 28, color: AppColors.textFaint),
+              ),
             ),
-            child: Center(
-              child: AppIcon(icon, size: 28, color: AppColors.textFaint),
+            const SizedBox(height: 18),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
             ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+            const SizedBox(height: 6),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+                height: 1.55,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-              height: 1.55,
-            ),
-          ),
-          if (ctaLabel != null) ...[
-            const SizedBox(height: 20),
-            OutlinedButton(
-              onPressed: onCta,
-              style: OutlinedButton.styleFrom(
-                backgroundColor: AppColors.goldFill,
-                minimumSize: const Size(0, 46),
-                padding: const EdgeInsets.symmetric(horizontal: 22),
-                side: const BorderSide(color: AppColors.border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
+            if (ctaLabel != null) ...[
+              const SizedBox(height: 20),
+              OutlinedButton(
+                onPressed: onCta,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: AppColors.goldFill,
+                  minimumSize: const Size(0, 46),
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  side: const BorderSide(color: AppColors.border),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                  ),
+                ),
+                child: Text(
+                  ctaLabel!,
+                  style: actionLabelStyle(color: AppColors.forest, size: 11),
                 ),
               ),
-              child: Text(
-                ctaLabel!,
-                style: actionLabelStyle(color: AppColors.forest, size: 11),
-              ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

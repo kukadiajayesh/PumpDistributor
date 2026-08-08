@@ -5,7 +5,6 @@ import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
-import '../../theme/status_styles.dart';
 import '../../models/return_record.dart';
 
 class AdminReturnsScreen extends StatelessWidget {
@@ -14,50 +13,9 @@ class AdminReturnsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pending = state.metrics.pendingReturns;
     return Column(
       children: [
         const BrandHeader(eyebrow: 'Admin', title: 'Damaged returns'),
-        if (pending > 0)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            color: AppColors.orange.withValues(alpha: 0.10),
-            child: Row(
-              children: [
-                Container(
-                  width: 20,
-                  height: 20,
-                  decoration: const BoxDecoration(
-                    color: AppColors.orange,
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '$pending',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '$pending unit${pending == 1 ? '' : 's'} escalated from '
-                    'dealers are waiting on you.',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.orangeDark,
-                      fontWeight: FontWeight.w600,
-                      height: 1.45,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
         Expanded(
           child: state.returns.isEmpty
               ? const EmptyState(
@@ -73,6 +31,7 @@ class AdminReturnsScreen extends StatelessWidget {
                         index: i,
                         child: _ReturnCard(
                           item: r,
+                          seen: state.returnSeen(r.id),
                           onTap: () => state.openReturn(r),
                         ),
                       ),
@@ -87,13 +46,20 @@ class AdminReturnsScreen extends StatelessWidget {
 }
 
 class _ReturnCard extends StatelessWidget {
-  const _ReturnCard({required this.item, required this.onTap});
+  const _ReturnCard({
+    required this.item,
+    required this.seen,
+    required this.onTap,
+  });
   final ReturnRecord item;
+
+  /// Whether Admin has opened this entry's detail screen this session —
+  /// not a decision, just "has anyone looked at this yet".
+  final bool seen;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final style = kStatusStyle[item.status.wire] ?? kStatusStyle['pending']!;
     return TapScale(
       child: Container(
         decoration: BoxDecoration(
@@ -123,11 +89,12 @@ class _ReturnCard extends StatelessWidget {
                           color: AppColors.forest,
                         ),
                       ),
-                      StatusPill(
-                        label: item.status.wire,
-                        tint: style.tint,
-                        color: style.color,
-                      ),
+                      if (!seen)
+                        const StatusPill(
+                          label: 'pending',
+                          tint: Color(0x24ED3835),
+                          color: Color(0xFFC22E2B),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 8),

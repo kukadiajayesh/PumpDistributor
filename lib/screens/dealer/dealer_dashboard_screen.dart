@@ -78,7 +78,9 @@ class DealerDashboardScreen extends StatelessWidget {
                         padding: const EdgeInsets.only(bottom: 7),
                         child: Text(
                           '${state.damagedHeld.where((u) => !u.escalated).length} '
-                          'to escalate · ${metrics.pendingReturns} with Admin',
+                          'to escalate · '
+                          '${state.damagedHeld.where((u) => u.escalated).length} '
+                          'escalated',
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.white.withValues(alpha: 0.75),
@@ -277,6 +279,14 @@ class DealerDashboardScreen extends StatelessWidget {
                         ),
                         TextButton(
                           onPressed: () => state.go('lSales'),
+                          // Zeroed so the label sits flush with the page's
+                          // right margin, matching the cards above it —
+                          // TextButton's default padding otherwise inset it.
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
                           child: const Text(
                             'SEE ALL',
                             style: TextStyle(

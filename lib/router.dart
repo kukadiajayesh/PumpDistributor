@@ -27,7 +27,6 @@ import 'screens/admin/admin_reports_screen.dart';
 import 'screens/admin/admin_lookup_screen.dart';
 
 import 'screens/distributor/distributor_dashboard_screen.dart';
-import 'screens/distributor/distributor_incoming_screen.dart';
 import 'screens/distributor/distributor_dealers_screen.dart';
 import 'screens/distributor/distributor_dealer_new_screen.dart';
 import 'screens/distributor/distributor_transfer_new_screen.dart';
@@ -60,13 +59,14 @@ import 'widgets/org_picker_sheet.dart';
 /// Screens that show the Admin bottom tab bar, and the tab list itself —
 /// ported 1:1 from the prototype's `tabsAdmin`/`tabC` sets.
 const _adminTabScreens = ['aDash', 'aTransfers', 'aDist', 'aReturns', 'aSales'];
-const _distTabScreens = ['dDash', 'dIncoming', 'dStock', 'dDealers', 'dSales'];
+const _distTabScreens = ['dDash', 'dStock', 'dDealers', 'dSales'];
 const _dealerTabScreens = ['lDash', 'lSales', 'lStock', 'lLookup'];
 
 // Only the tabs that actually own a queue carry an alert dot. Admin has no
-// "ship" action, so TRANSFERS is a log rather than a to-do list, and the
-// distributor's escalations sit with Admin — showing a dot for work someone
-// else has to do is how a badge stops meaning anything.
+// "ship" action, so TRANSFERS is a log rather than a to-do list, and every
+// escalation is resolved the moment it's raised, so RETURNS is a log too —
+// showing a dot for work nobody has to do is how a badge stops meaning
+// anything.
 
 List<NavTabItem> _adminTabs(AppState state) => [
   const NavTabItem(icon: AppIcons.house, label: 'HOME', screen: 'aDash'),
@@ -76,12 +76,10 @@ List<NavTabItem> _adminTabs(AppState state) => [
     screen: 'aTransfers',
   ),
   const NavTabItem(icon: AppIcons.package, label: 'NETWORK', screen: 'aDist'),
-  NavTabItem(
+  const NavTabItem(
     icon: AppIcons.rotateCcw,
     label: 'RETURNS',
     screen: 'aReturns',
-    // Escalations only Admin can resolve.
-    alertCount: state.metrics.pendingReturns,
   ),
   const NavTabItem(
     icon: AppIcons.indianRupee,
@@ -92,13 +90,6 @@ List<NavTabItem> _adminTabs(AppState state) => [
 
 List<NavTabItem> _distTabs(AppState state) => [
   const NavTabItem(icon: AppIcons.house, label: 'HOME', screen: 'dDash'),
-  NavTabItem(
-    icon: AppIcons.inbox,
-    label: 'INCOMING',
-    screen: 'dIncoming',
-    // Stock in transit stays in transit until it is confirmed here.
-    alertCount: state.metrics.incomingCount,
-  ),
   const NavTabItem(icon: AppIcons.package, label: 'STOCK', screen: 'dStock'),
   const NavTabItem(icon: AppIcons.users, label: 'DEALERS', screen: 'dDealers'),
   const NavTabItem(
@@ -395,8 +386,6 @@ class AppRouter extends StatelessWidget {
 
       case 'dDash':
         return DistributorDashboardScreen(state: state);
-      case 'dIncoming':
-        return DistributorIncomingScreen(state: state);
       case 'dDealers':
         return DistributorDealersScreen(state: state);
       case 'dDealerNew':

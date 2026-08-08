@@ -41,8 +41,6 @@ class DashboardMetrics {
     this.pendingReturns = 0,
     this.pendingReturnDealers = 0,
     this.oldestReturnDays,
-    this.incomingCount = 0,
-    this.incomingUnits = 0,
     this.dealerCount = 0,
     this.distributorCount = 0,
     this.stockRangeCount = 0,
@@ -64,10 +62,6 @@ class DashboardMetrics {
   final int pendingReturns;
   final int pendingReturnDealers;
   final int? oldestReturnDays;
-
-  /// Transfers addressed to the caller that are shipped but unconfirmed.
-  final int incomingCount;
-  final int incomingUnits;
 
   final int dealerCount;
   final int distributorCount;
@@ -102,9 +96,4 @@ class DashboardMetrics {
     }
     return parts.isEmpty ? 'nothing waiting on you' : parts.join(' · ');
   }
-
-  /// `250 units in transit from Admin`
-  String get incomingSummary => incomingUnits == 0
-      ? 'nothing in transit'
-      : '$incomingUnits units in transit from Admin';
 }

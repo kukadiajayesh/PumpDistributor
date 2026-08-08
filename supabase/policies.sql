@@ -72,8 +72,8 @@ drop policy if exists pumps_insert on pumps;
 create policy pumps_insert on pumps
   for insert with check (app_org_role() = 'admin');
 
--- No general UPDATE policy: ownership changes happen through
--- confirm_transfer() and status changes through sell_pump().
+-- No general UPDATE policy: ownership changes happen inside
+-- create_transfer() and status changes through sell_pump().
 
 -- ------------------------------------------------------------- transfers ---
 -- Visible to either side of the movement.
@@ -89,10 +89,9 @@ create policy transfers_insert on transfers
     and app_org_role() in ('admin', 'distributor')
   );
 
--- The sender can mark it shipped; delivery is done by confirm_transfer().
+-- No UPDATE policy: a transfer is recorded already complete by
+-- create_transfer(), and nothing ever revisits the row afterwards.
 drop policy if exists transfers_update on transfers;
-create policy transfers_update on transfers
-  for update using (from_org_id = app_org_id());
 
 -- ----------------------------------------------------------------- sales ---
 drop policy if exists sales_read on sales;
@@ -137,13 +136,12 @@ grant execute on function app_org_role()             to authenticated;
 grant execute on function app_can_see_org(text)      to authenticated;
 grant execute on function sell_pump(text, text, text, int, text, text)
                                                      to authenticated;
-grant execute on function confirm_transfer(text)     to authenticated;
 grant execute on function serial_history(text)       to authenticated;
 grant execute on function stock_ranges(text)         to authenticated;
 grant execute on function org_directory(org_type)    to authenticated;
 grant execute on function dashboard_metrics()        to authenticated;
 grant execute on function sales_by_month(int)        to authenticated;
-grant execute on function create_transfer(text, text, text, boolean)
+grant execute on function create_transfer(text, text, text)
                                                      to authenticated;
 grant execute on function replace_unit(text, text)   to authenticated;
 grant execute on function raise_return(text, text, text)

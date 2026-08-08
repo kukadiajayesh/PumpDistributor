@@ -133,7 +133,6 @@ class AppState extends ChangeNotifier {
     'aReturns',
     'aSales',
     'dDash',
-    'dIncoming',
     'dStock',
     'dDealers',
     'dSales',
@@ -314,7 +313,6 @@ class AppState extends ChangeNotifier {
     loading = false;
     metrics = const DashboardMetrics.empty();
     transfers = const [];
-    incoming = const [];
     returns = const [];
     mySales = const [];
     networkSales = const [];
@@ -970,7 +968,6 @@ class AppState extends ChangeNotifier {
 
   // ---- admin: new transfer -------------------------------------------------
   String tTo = 'DST-014', tStart = '', tEnd = '', tErr = '';
-  String tFilter = 'all';
 
   void setTStart(String v) {
     tStart = v;
@@ -984,11 +981,6 @@ class AppState extends ChangeNotifier {
 
   void setTTo(String id) {
     tTo = id;
-    notifyListeners();
-  }
-
-  void setTFilter(String f) {
-    tFilter = f;
     notifyListeners();
   }
 
@@ -1028,10 +1020,6 @@ class AppState extends ChangeNotifier {
     }
     return '—';
   }
-
-  List<TransferRecord> get transfersFiltered => tFilter == 'all'
-      ? transfers
-      : transfers.where((t) => t.status.wire == tFilter).toList();
 
   bool creatingTransfer = false;
 
@@ -1088,13 +1076,16 @@ class AppState extends ChangeNotifier {
   }
 
   // ---- admin: returns -------------------------------------------------------
-  bool resolvingReturn = false;
+  /// Return ids Admin has opened this session. Session-only — there's no
+  /// server-side "seen" state, so a reload or a different admin sees every
+  /// entry as unseen again. This isn't a decision like the old accept/reject
+  /// status was; it's just "has anyone looked at this yet".
+  final Set<String> _seenReturnIds = {};
 
-  /// True once the open escalation has been accepted, which is what shows the
-  /// confirmation banner on the detail screen.
-  bool get returnResolved => selectedReturn?.isAccepted ?? false;
+  bool returnSeen(String id) => _seenReturnIds.contains(id);
 
   void openReturn(ReturnRecord record) {
+    _seenReturnIds.add(record.id);
     selectedReturn = record;
     go('aReturnDetail');
   }
@@ -1381,35 +1372,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> acceptReturn() => _resolveReturn(accept: true);
-  Future<void> rejectReturn() => _resolveReturn(accept: false);
-
-  Future<void> _resolveReturn({required bool accept}) async {
-    final target = selectedReturn;
-    if (target == null || resolvingReturn) return;
-
-    resolvingReturn = true;
-    _notify();
-
-    try {
-      final updated = await repository.resolveReturn(target.id, accept: accept);
-      if (_disposed) return;
-      selectedReturn = updated;
-      returns = await repository.returnsFor(orgId: orgId, role: orgRole);
-      metrics = await repository.metrics(orgId: orgId, role: orgRole);
-      resolvingReturn = false;
-      flash(
-        accept
-            ? '${updated.id} accepted · credit note issued'
-            : '${updated.id} rejected — dealer notified.',
-      );
-    } on RepositoryException catch (e) {
-      if (_disposed) return;
-      resolvingReturn = false;
-      flash(e.message);
-    }
-  }
-
   // ---- lookup / warranty check -------------------------------------------------
   String lookup = '';
   SerialTrace? trace;
@@ -1604,44 +1566,13 @@ class AppState extends ChangeNotifier {
       dtStart = dtEnd = '';
       await refreshStock();
       transfers = await repository.transfersFrom(orgId);
-      flash('Sent to ${dealerName ?? dtTo} · awaiting their confirmation');
+      flash('Sent to ${dealerName ?? dtTo} · now in their stock');
       go('dStock');
     } on RepositoryException catch (e) {
       if (_disposed) return;
       creatingTransfer = false;
       dtErr = e.message;
       _notify();
-    }
-  }
-
-  // ---- distributor: incoming -------------------------------------------------
-  /// Transfer ids currently being confirmed, so each card can show its own
-  /// pending state.
-  final Set<String> confirming = {};
-
-  bool isConfirmed(String id) =>
-      incoming.any((t) => t.id == id && t.isDelivered);
-
-  Future<void> confirmDelivery(String id) async {
-    if (confirming.contains(id)) return;
-    confirming.add(id);
-    _notify();
-
-    try {
-      final updated = await repository.confirmTransfer(id, orgId: orgId);
-      if (_disposed) return;
-      // Ownership of the whole range has moved, so stock and metrics change.
-      incoming = await repository.incomingFor(orgId);
-      await refreshStock();
-      metrics = await repository.metrics(orgId: orgId, role: orgRole);
-      confirming.remove(id);
-      flash(
-        '${updated.id} delivered · ${updated.qty} units added to your stock',
-      );
-    } on RepositoryException catch (e) {
-      if (_disposed) return;
-      confirming.remove(id);
-      flash(e.message);
     }
   }
 
@@ -2018,6 +1949,10 @@ class AppState extends ChangeNotifier {
         reason: eReason,
         evidencePath: eEvidencePath,
       );
+      // There is no separate admin review step: the claim is resolved in
+      // the same flow it's raised in, via the same accept path admin would
+      // otherwise use by hand.
+      await repository.resolveReturn(created.id, accept: true);
       if (_disposed) return;
       escalating = false;
       eReason = '';
@@ -2025,7 +1960,7 @@ class AppState extends ChangeNotifier {
       eEvidencePath = '';
       damagedHeld = await repository.damagedHeldBy(orgId);
       returns = await repository.returnsFor(orgId: orgId, role: orgRole);
-      flash('Escalated to Admin · ${created.id} created');
+      flash('Escalated to Admin · ${created.id} credit note issued');
     } on RepositoryException catch (e) {
       if (_disposed) return;
       escalating = false;
@@ -2099,7 +2034,6 @@ class AppState extends ChangeNotifier {
 
   DashboardMetrics metrics = const DashboardMetrics.empty();
   List<TransferRecord> transfers = const [];
-  List<TransferRecord> incoming = const [];
   List<ReturnRecord> returns = const [];
   List<SaleRecord> mySales = const [];
   List<SaleRecord> networkSales = const [];
@@ -2169,7 +2103,6 @@ class AppState extends ChangeNotifier {
         repository.metrics(orgId: scopedOrg, role: scopedRole),
         repository.stockFor(scopedOrg),
         repository.transfersFrom(scopedOrg),
-        repository.incomingFor(scopedOrg),
         repository.returnsFor(orgId: scopedOrg, role: scopedRole),
         repository.salesFor(scopedOrg),
         repository.networkSales(orgId: scopedOrg, role: scopedRole),
@@ -2187,17 +2120,16 @@ class AppState extends ChangeNotifier {
       metrics = results[0] as DashboardMetrics;
       stock = results[1] as StockSnapshot;
       transfers = results[2] as List<TransferRecord>;
-      incoming = results[3] as List<TransferRecord>;
-      returns = results[4] as List<ReturnRecord>;
-      mySales = results[5] as List<SaleRecord>;
-      networkSales = results[6] as List<SaleRecord>;
-      notifications = results[7] as List<NotificationRecord>;
-      distributors = results[8] as List<OrgSummary>;
-      dealers = results[9] as List<OrgSummary>;
-      damagedHeld = results[10] as List<HeldUnit>;
-      replacementOptions = results[11] as List<HeldUnit>;
-      myOrg = results[12] as Organization?;
-      salesChart = results[13] as List<MonthlySales>;
+      returns = results[3] as List<ReturnRecord>;
+      mySales = results[4] as List<SaleRecord>;
+      networkSales = results[5] as List<SaleRecord>;
+      notifications = results[6] as List<NotificationRecord>;
+      distributors = results[7] as List<OrgSummary>;
+      dealers = results[8] as List<OrgSummary>;
+      damagedHeld = results[9] as List<HeldUnit>;
+      replacementOptions = results[10] as List<HeldUnit>;
+      myOrg = results[11] as Organization?;
+      salesChart = results[12] as List<MonthlySales>;
 
       _applyDefaultSelections();
     } on RepositoryException catch (e) {
@@ -2224,9 +2156,7 @@ class AppState extends ChangeNotifier {
       return;
     }
 
-    selectedTransfer ??= transfers.isNotEmpty
-        ? transfers.first
-        : (incoming.isNotEmpty ? incoming.first : null);
+    selectedTransfer ??= transfers.isNotEmpty ? transfers.first : null;
     selectedReturn ??= returns.isNotEmpty ? returns.first : null;
     selectedOrg ??= distributors.isNotEmpty ? distributors.first : null;
     selectedSale ??= networkSales.isNotEmpty
@@ -2272,10 +2202,6 @@ class AppState extends ChangeNotifier {
       case 'aTransfers':
         await run(() async {
           transfers = await repository.transfersFrom(scopedOrg);
-        });
-      case 'dIncoming':
-        await run(() async {
-          incoming = await repository.incomingFor(scopedOrg);
         });
       case 'aReturns':
         await run(() async {
@@ -2512,10 +2438,7 @@ class AppState extends ChangeNotifier {
       return null;
     }
 
-    selectedTransfer = byId(want['transfer'], [
-      ...transfers,
-      ...incoming,
-    ], (t) => t.id);
+    selectedTransfer = byId(want['transfer'], transfers, (t) => t.id);
     selectedReturn = byId(want['return'], returns, (r) => r.id);
     selectedOrg = byId(want['org'], [
       ...distributors,

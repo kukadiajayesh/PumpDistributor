@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pump_warranty_app/models/organization.dart';
 import 'package:pump_warranty_app/models/pump.dart';
 import 'package:pump_warranty_app/models/return_record.dart';
-import 'package:pump_warranty_app/models/transfer.dart';
 import 'package:pump_warranty_app/repositories/in_memory_pump_repository.dart';
 import 'package:pump_warranty_app/repositories/pump_repository.dart';
 
@@ -71,7 +70,6 @@ void main() {
         role: OrgRole.admin,
       );
 
-      expect(dist.incomingCount, 1, reason: 'TRF-2264 is shipped, unconfirmed');
       expect(dist.networkStock, lessThan(admin.networkStock));
     });
 
@@ -119,9 +117,9 @@ void main() {
     });
 
     test(
-      'a valid range is recorded as shipped but does not move stock yet',
+      'a valid range moves ownership immediately — no confirmation step',
       () async {
-        final before = await repo.stockFor(DemoOrgs.distributor);
+        final distBefore = (await repo.stockFor(DemoOrgs.distributor)).total;
 
         final transfer = await repo.createTransfer(
           fromOrgId: DemoOrgs.distributor,
@@ -131,70 +129,21 @@ void main() {
         );
 
         expect(transfer.qty, 10);
-        expect(transfer.status, TransferStatus.shipped);
         expect(transfer.toOrgId, DemoOrgs.dealerEmpty);
+        expect((await repo.stockFor(DemoOrgs.dealerEmpty)).total, 10);
+        expect(
+          (await repo.stockFor(DemoOrgs.distributor)).total,
+          distBefore - 10,
+        );
 
-        // Ownership only changes on confirmation.
-        expect((await repo.stockFor(DemoOrgs.distributor)).total, before.total);
-        expect((await repo.stockFor(DemoOrgs.dealerEmpty)).total, 0);
+        // And the receiving dealer can sell one of them right away.
+        final check = await repo.checkSerial(
+          '06260205',
+          orgId: DemoOrgs.dealerEmpty,
+        );
+        expect(check.verdict, SerialVerdict.sellable);
       },
     );
-
-    test('confirming delivery moves every serial in the range', () async {
-      final transfer = await repo.createTransfer(
-        fromOrgId: DemoOrgs.distributor,
-        toOrgId: DemoOrgs.dealerEmpty,
-        serialStart: '06260200',
-        serialEnd: '06260209',
-      );
-      final distBefore = (await repo.stockFor(DemoOrgs.distributor)).total;
-
-      final confirmed = await repo.confirmTransfer(
-        transfer.id,
-        orgId: DemoOrgs.dealerEmpty,
-      );
-
-      expect(confirmed.status, TransferStatus.delivered);
-      expect((await repo.stockFor(DemoOrgs.dealerEmpty)).total, 10);
-      expect(
-        (await repo.stockFor(DemoOrgs.distributor)).total,
-        distBefore - 10,
-      );
-
-      // And the receiving dealer can now sell one of them.
-      final check = await repo.checkSerial(
-        '06260205',
-        orgId: DemoOrgs.dealerEmpty,
-      );
-      expect(check.verdict, SerialVerdict.sellable);
-    });
-
-    test('only the addressee can confirm a transfer', () async {
-      final transfer = await repo.createTransfer(
-        fromOrgId: DemoOrgs.distributor,
-        toOrgId: DemoOrgs.dealerEmpty,
-        serialStart: '06260200',
-        serialEnd: '06260209',
-      );
-
-      expect(
-        () => repo.confirmTransfer(transfer.id, orgId: DemoOrgs.dealer),
-        failsWith(RepoFailureKind.notPermitted),
-      );
-    });
-
-    test('confirming twice is harmless', () async {
-      final transfer = await repo.createTransfer(
-        fromOrgId: DemoOrgs.distributor,
-        toOrgId: DemoOrgs.dealerEmpty,
-        serialStart: '06260200',
-        serialEnd: '06260209',
-      );
-      await repo.confirmTransfer(transfer.id, orgId: DemoOrgs.dealerEmpty);
-      await repo.confirmTransfer(transfer.id, orgId: DemoOrgs.dealerEmpty);
-
-      expect((await repo.stockFor(DemoOrgs.dealerEmpty)).total, 10);
-    });
   });
 
   group('replace under warranty', () {

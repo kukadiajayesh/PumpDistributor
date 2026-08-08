@@ -177,14 +177,12 @@ abstract class PumpRepository {
   /// Transfers [orgId] has sent, newest first.
   Future<List<TransferRecord>> transfersFrom(String orgId, {int limit = 50});
 
-  /// Transfers addressed to [orgId] that it has not yet taken delivery of,
-  /// plus recently confirmed ones.
-  Future<List<TransferRecord>> incomingFor(String orgId, {int limit = 20});
-
   /// One transfer by id.
   Future<TransferRecord?> transfer(String transferId);
 
   /// Records a movement of [serialStart]–[serialEnd] to another organization.
+  /// Ownership moves in this same call — there is no separate confirmation
+  /// step.
   ///
   /// Throws [RepoFailureKind.rangeNotOwned] when any serial in the range is
   /// not held and sellable by [fromOrgId].
@@ -193,13 +191,6 @@ abstract class PumpRepository {
     required String toOrgId,
     required String serialStart,
     required String serialEnd,
-    bool markShipped = true,
-  });
-
-  /// Receiver confirms delivery, which is what actually moves ownership.
-  Future<TransferRecord> confirmTransfer(
-    String transferId, {
-    required String orgId,
   });
 
   // -------------------------------------------------------------- returns ---

@@ -6,7 +6,6 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
-import '../../theme/status_styles.dart';
 import '../../models/metrics.dart';
 import '../../models/transfer.dart';
 import '../../util/format.dart';
@@ -42,65 +41,6 @@ class AdminDashboardScreen extends StatelessWidget {
                 onTap: () => state.go('sysProfile'),
               ),
             ],
-          ),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.10),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-              borderRadius: BorderRadius.circular(AppRadii.md),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'DAMAGED UNITS AWAITING YOUR ACTION',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.3,
-                    color: Colors.white.withValues(alpha: 0.72),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${metrics.pendingReturns}',
-                      style: const TextStyle(
-                        fontSize: 40,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        height: 1,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 7),
-                        child: Text(
-                          metrics.returnsSummary,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.white.withValues(alpha: 0.75),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                PrimaryPillButton(
-                  label: 'Review returns queue',
-                  background: AppColors.goldFill,
-                  foreground: AppColors.forest,
-                  height: 44,
-                  fontSize: 11,
-                  onPressed: () => state.go('aReturns'),
-                ),
-              ],
-            ),
           ),
         ),
         Expanded(
@@ -184,6 +124,14 @@ class AdminDashboardScreen extends StatelessWidget {
                         ),
                         TextButton(
                           onPressed: () => state.go('aTransfers'),
+                          // Zeroed so the label sits flush with the page's
+                          // right margin, matching the cards above it —
+                          // TextButton's default padding otherwise inset it.
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
                           child: const Text(
                             'SEE ALL',
                             style: TextStyle(
@@ -380,11 +328,8 @@ class AdminDashboardScreen extends StatelessWidget {
   }
 
   Widget _transferRow(TransferRecord t) {
-    final style = kStatusStyle[t.status.wire]!;
     return Row(
       children: [
-        StatusPill(label: t.status.wire, tint: style.tint, color: style.color),
-        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

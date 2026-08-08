@@ -220,8 +220,6 @@ class SupabasePumpRepository implements PumpRepository {
         pendingReturns: read('pending_returns'),
         pendingReturnDealers: read('pending_return_dealers'),
         oldestReturnDays: (map['oldest_return_days'] as num?)?.toInt(),
-        incomingCount: read('incoming_count'),
-        incomingUnits: read('incoming_units'),
         dealerCount: read('dealer_count'),
         distributorCount: read('distributor_count'),
         stockRangeCount: read('stock_range_count'),
@@ -450,27 +448,6 @@ class SupabasePumpRepository implements PumpRepository {
   }
 
   @override
-  Future<List<TransferRecord>> incomingFor(
-    String orgId, {
-    int limit = 20,
-  }) async {
-    try {
-      final rows = await _client
-          .from('transfers')
-          .select(_transferSelect)
-          .eq('to_org_id', orgId)
-          .order('created_at', ascending: false)
-          .limit(limit);
-      return (rows as List)
-          .cast<Map<String, dynamic>>()
-          .map(TransferRecord.fromJson)
-          .toList();
-    } on PostgrestException catch (e) {
-      throw _translate(e);
-    }
-  }
-
-  @override
   Future<TransferRecord?> transfer(String transferId) async {
     try {
       final row = await _client
@@ -490,7 +467,6 @@ class SupabasePumpRepository implements PumpRepository {
     required String toOrgId,
     required String serialStart,
     required String serialEnd,
-    bool markShipped = true,
   }) async {
     try {
       // fromOrgId is not sent: create_transfer() takes the sender from the
@@ -501,24 +477,7 @@ class SupabasePumpRepository implements PumpRepository {
           'p_to_org': toOrgId,
           'p_serial_start': serialStart,
           'p_serial_end': serialEnd,
-          'p_mark_shipped': markShipped,
         },
-      );
-      return TransferRecord.fromJson(_single(row));
-    } on PostgrestException catch (e) {
-      throw _translate(e);
-    }
-  }
-
-  @override
-  Future<TransferRecord> confirmTransfer(
-    String transferId, {
-    required String orgId,
-  }) async {
-    try {
-      final row = await _client.rpc(
-        'confirm_transfer',
-        params: {'p_transfer_id': transferId},
       );
       return TransferRecord.fromJson(_single(row));
     } on PostgrestException catch (e) {
@@ -691,11 +650,13 @@ class SupabasePumpRepository implements PumpRepository {
         }
       }
 
+      // Any return at all counts — once raised, a claim is resolved in the
+      // same step (see AppState.submitEscalation), so it's never actually
+      // 'pending' by the time this query runs.
       final open = await _client
           .from('returns')
           .select('serial')
-          .eq('dealer_org_id', orgId)
-          .eq('status', 'pending');
+          .eq('dealer_org_id', orgId);
       final escalated = (open as List)
           .map((r) => (r as Map<String, dynamic>)['serial'] as String)
           .toSet();

@@ -160,17 +160,16 @@ The point of moving this off mock data is that the rules stop being suggestions:
   the same serial cannot both succeed — the second gets `ALREADY_SOLD`.
 - **A distributor or dealer can only move stock it holds.** `create_transfer()`
   counts the serials in the requested range that the caller owns and are
-  `in_stock`; anything less than the full range is `RANGE_NOT_OWNED`.
-  Ownership itself only changes when the receiver calls `confirm_transfer()`.
-  **Admin is exempt** — as the manufacturer/warehouse of record, any serial in
-  the range that is missing or held elsewhere as `in_stock` is pulled in
-  before the transfer is recorded, so admin can send any range with no
-  ownership check and no size limit. An admin-initiated transfer also skips
-  the created/shipped stopover entirely — there is no separate party who
-  needs to accept delivery, so ownership moves straight to the receiver and
-  the transfer is recorded already `delivered`. Serials already `sold`,
-  `returned` or `replaced` are left alone regardless of role, since that
-  status tracks a farmer's warranty rather than a stock count.
+  `in_stock`; anything less than the full range is `RANGE_NOT_OWNED`. There
+  is no separate party who needs to accept delivery — ownership moves and
+  the transfer is recorded already `delivered` in the same step, for every
+  role. **Admin is exempt** from the ownership check only — as the
+  manufacturer/warehouse of record, any serial in the range that is missing
+  or held elsewhere as `in_stock` is pulled in before the transfer is
+  recorded, so admin can send any range with no ownership check and no size
+  limit. Serials already `sold`, `returned` or `replaced` are left alone
+  regardless of role, since that status tracks a farmer's warranty rather
+  than a stock count.
 - **A warranty follows the farmer, not the hardware.** `replace_unit()`
   repoints the existing sale row at the new serial, keeping the original
   `sold_on` and `warranty_end`, and leaves the faulty unit with the dealer as
@@ -189,7 +188,7 @@ The point of moving this off mock data is that the rules stop being suggestions:
 
 | File | Contents |
 |---|---|
-| `schema.sql` | Tables, enums, indexes, sequences, and the functions: `sell_pump`, `create_transfer`, `confirm_transfer`, `replace_unit`, `raise_return`, `resolve_return`, `create_organization`, `stock_ranges`, `org_directory`, `dashboard_metrics`, `sales_by_month`, `serial_history` |
+| `schema.sql` | Tables, enums, indexes, sequences, and the functions: `sell_pump`, `create_transfer`, `replace_unit`, `raise_return`, `resolve_return`, `create_organization`, `stock_ranges`, `org_directory`, `dashboard_metrics`, `sales_by_month`, `serial_history` |
 | `policies.sql` | Row level security, plus function grants |
 | `seed.sql` | Organizations, demo auth users, 1,090 serials, transfers, twelve sales, swapped-out units, escalations and notifications |
 | `functions/invite-org/` | Edge function: creates an organization, its auth user and its profile together, then emails a single-use link for setting a password. Also serves *resend* and *forgot password* |
