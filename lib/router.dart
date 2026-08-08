@@ -18,6 +18,7 @@ import 'screens/admin/admin_distributor_new_screen.dart';
 import 'screens/admin/admin_distributor_detail_screen.dart';
 import 'screens/admin/admin_transfers_screen.dart';
 import 'screens/admin/admin_transfer_new_screen.dart';
+import 'screens/admin/admin_transfer_done_screen.dart';
 import 'screens/admin/admin_transfer_detail_screen.dart';
 import 'screens/admin/admin_returns_screen.dart';
 import 'screens/admin/admin_return_detail_screen.dart';
@@ -52,7 +53,9 @@ import 'screens/org_created_screen.dart';
 import 'screens/system/profile_screen.dart';
 import 'screens/system/loading_screen.dart';
 import 'screens/system/offline_screen.dart';
+import 'widgets/account_sheet.dart';
 import 'widgets/org_manage_sheet.dart';
+import 'widgets/org_picker_sheet.dart';
 
 /// Screens that show the Admin bottom tab bar, and the tab list itself —
 /// ported 1:1 from the prototype's `tabsAdmin`/`tabC` sets.
@@ -135,12 +138,11 @@ class AppRouter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screen = state.screen;
-    // `sysProfile` is role-neutral: it keeps whichever role's tab bar the user
-    // arrived with, matching the prototype's `tabsAdmin/tabsDist/tabsDealer`
-    // which each also fire on `sysProfile && role === <theirs>`.
-    final tabRole = screen == 'sysProfile'
-        ? state.role
-        : _adminTabScreens.contains(screen)
+    // `sysProfile` now has its own back button (see ProfileScreen), so it
+    // drops the tab bar rather than keeping whichever role's the user
+    // arrived with — a screen you leave by pressing back doesn't also need a
+    // second way out.
+    final tabRole = _adminTabScreens.contains(screen)
         ? 'admin'
         : _distTabScreens.contains(screen)
         ? 'dist'
@@ -180,6 +182,12 @@ class AppRouter extends StatelessWidget {
 
     final scaffold = Scaffold(
       backgroundColor: isSignIn ? AppColors.forest : AppColors.pageBackground,
+      // The nav bar lives inside this same Stack, as a Positioned sibling of
+      // the screen content, rather than in Scaffold's own `bottomNavigationBar`
+      // slot. That slot sits *outside* the body, so a sheet's Positioned.fill
+      // — sized to the body alone — used to leave the tab bar showing (and
+      // tappable) beneath every open sheet. One Stack for both means the
+      // sheets' scrim and slide-up panel cover the tab bar too.
       body: SafeArea(
         child: Stack(
           children: [
@@ -188,15 +196,48 @@ class AppRouter extends StatelessWidget {
             // pushes come in from the trailing edge, a back press reverses it,
             // and tab hops fade through — tabs are siblings, not a stack.
             Positioned.fill(
-              child: ScreenTransition(
-                screenId: screen,
-                direction: NavDirection.fromSign(state.navDirection),
-                child: _buildScreen(screen),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ScreenTransition(
+                      screenId: screen,
+                      direction: NavDirection.fromSign(state.navDirection),
+                      child: _buildScreen(screen),
+                    ),
+                  ),
+                  // The bar itself comes and goes as the user moves between
+                  // tabbed screens and the forms opened from them, so that
+                  // swap is animated too rather than snapping a 60px block in
+                  // and out of the layout.
+                  //
+                  // Kept deliberately short. This is a *height* animation, and
+                  // the body it is resizing has two whole screens mounted in
+                  // it mid-transition — every frame of this re-lays-out both
+                  // of them. Getting it done inside the handoff gap, before
+                  // the incoming screen has begun to fade up, keeps that work
+                  // off the frames where the screen change is what the eye is
+                  // actually following.
+                  AnimatedSwitcher(
+                    duration: AppDurations.fast,
+                    switchInCurve: AppCurves.enter,
+                    switchOutCurve: AppCurves.exit,
+                    transitionBuilder: (child, animation) => SizeTransition(
+                      sizeFactor: animation,
+                      alignment: Alignment.topCenter,
+                      child: FadeTransition(opacity: animation, child: child),
+                    ),
+                    child:
+                        bottomNav ??
+                        const SizedBox.shrink(key: ValueKey('nav-none')),
+                  ),
+                ],
               ),
             ),
-            // Sheets sit over the screen they were opened from, above it but
-            // below the toast so a confirmation is never hidden by the sheet
-            // that produced it. Keyed by org id so switching rows rebuilds the
+            // Sheets sit over the screen they were opened from — and, now
+            // that the nav bar is inside this Stack rather than Scaffold's
+            // separate slot, over the tab bar too — above both but below the
+            // toast so a confirmation is never hidden by the sheet that
+            // produced it. Keyed by org id so switching rows rebuilds the
             // fields rather than reusing the previous row's controllers.
             //
             // The host stays mounted with a null child once the sheet closes:
@@ -214,6 +255,37 @@ class AppRouter extends StatelessWidget {
                       ),
               ),
             ),
+            // The account editors reached from the profile screen. Its own
+            // host rather than a branch of the one above: the two are opened
+            // from different screens and never coexist, and sharing a slot
+            // would cross-fade one into the other on the way out.
+            Positioned.fill(
+              child: BottomSheetPresence(
+                onDismiss: state.closeAccountSheet,
+                dismissible: !state.busyOnAccountSheet,
+                child: state.accountSheet == null
+                    ? null
+                    : AccountSheetPanel(
+                        key: ValueKey(state.accountSheet),
+                        state: state,
+                        sheet: state.accountSheet!,
+                      ),
+              ),
+            ),
+            // The "send to distributor/dealer" picker opened from the
+            // transfer screens. Its own host since it can be open alongside
+            // neither of the two sheets above.
+            Positioned.fill(
+              child: BottomSheetPresence(
+                onDismiss: state.closeOrgPicker,
+                child: state.orgPicker == null
+                    ? null
+                    : OrgPickerSheet(
+                        key: ValueKey(state.orgPicker),
+                        state: state,
+                      ),
+              ),
+            ),
             // Flash messages float above whatever screen is showing. They used
             // to be rendered inline by four screens only, so half the app's
             // confirmations and error messages were raised and never seen.
@@ -224,20 +296,15 @@ class AppRouter extends StatelessWidget {
               child: IgnorePointer(
                 child: AnimatedPresence(
                   duration: AppDurations.base,
-                  transitionBuilder: (context, animation, child) {
-                    final eased = animation.drive(
-                      CurveTween(curve: AppCurves.standard),
-                    );
-                    return FadeTransition(
-                      opacity: eased,
-                      child: SlideTransition(
-                        position: eased.drive(
-                          Tween(begin: const Offset(0, 0.6), end: Offset.zero),
-                        ),
-                        child: child,
+                  transitionBuilder: (context, eased, child) => FadeTransition(
+                    opacity: eased,
+                    child: SlideTransition(
+                      position: eased.drive(
+                        Tween(begin: const Offset(0, 0.6), end: Offset.zero),
                       ),
-                    );
-                  },
+                      child: child,
+                    ),
+                  ),
                   child: state.toast.isEmpty
                       ? null
                       : ToastBanner(message: state.toast),
@@ -246,20 +313,6 @@ class AppRouter extends StatelessWidget {
             ),
           ],
         ),
-      ),
-      // The bar itself comes and goes as the user moves between tabbed screens
-      // and the forms opened from them, so that swap is animated too rather
-      // than snapping a 60px block in and out of the layout.
-      bottomNavigationBar: AnimatedSwitcher(
-        duration: AppDurations.base,
-        switchInCurve: AppCurves.enter,
-        switchOutCurve: AppCurves.exit,
-        transitionBuilder: (child, animation) => SizeTransition(
-          sizeFactor: animation,
-          alignment: Alignment.topCenter,
-          child: FadeTransition(opacity: animation, child: child),
-        ),
-        child: bottomNav ?? const SizedBox.shrink(key: ValueKey('nav-none')),
       ),
     );
 
@@ -323,6 +376,8 @@ class AppRouter extends StatelessWidget {
         return AdminTransfersScreen(state: state);
       case 'aTransferNew':
         return AdminTransferNewScreen(state: state);
+      case 'aTransferDone':
+        return AdminTransferDoneScreen(state: state);
       case 'aTransferDetail':
         return AdminTransferDetailScreen(state: state);
       case 'aReturns':

@@ -4,7 +4,6 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
-import '../../widgets/radio_option_tile.dart';
 
 class DistributorTransferNewScreen extends StatefulWidget {
   const DistributorTransferNewScreen({super.key, required this.state});
@@ -52,15 +51,14 @@ class _DistributorTransferNewScreenState
                 children: [
                   const EyebrowLabel('Dealer'),
                   const SizedBox(height: 9),
-                  for (final d in s.dealers.take(3)) ...[
-                    RadioOptionTile(
-                      title: d.name,
-                      subtitle: '${d.place} · ${d.stockCount} in stock',
-                      selected: s.dtTo == d.id,
-                      onTap: () => s.setDtTo(d.id),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
+                  PickerField(
+                    placeholder: 'Type a dealer name',
+                    title: s.dtToOrg?.name,
+                    subtitle: s.dtToOrg == null
+                        ? null
+                        : '${s.dtToOrg!.place} · ${s.dtToOrg!.stockCount} in stock',
+                    onTap: s.openDealerPicker,
+                  ),
                   const SizedBox(height: 10),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -138,18 +136,54 @@ class _DistributorTransferNewScreenState
                       ],
                     ),
                   ),
-                  if (s.dtErr.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    ErrorBanner(message: s.dtErr),
+                  if (s.dtSerials.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final serial in s.dtSerials) SerialChip(text: serial),
+                      ],
+                    ),
+                    if (s.dtSerialsRemaining > 0) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '+ ${s.dtSerialsRemaining} more serial'
+                        '${s.dtSerialsRemaining == 1 ? '' : 's'} not shown',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.gold,
+                        ),
+                      ),
+                    ],
                   ],
-                  const SizedBox(height: 20),
-                  PrimaryPillButton(
-                    label: s.creatingTransfer ? 'Sending…' : 'Send stock',
-                    loading: s.creatingTransfer,
-                    onPressed: s.creatingTransfer ? null : s.createDealerTransfer,
-                  ),
                 ],
               ),
+            ),
+          ),
+          // Pinned below the scroll area so the button stays reachable once
+          // the serial preview grows the content past the viewport.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (s.dtErr.isNotEmpty) ...[
+                  ErrorBanner(message: s.dtErr),
+                  const SizedBox(height: 12),
+                ],
+                PrimaryPillButton(
+                  label: s.creatingTransfer ? 'Sending…' : 'Send stock',
+                  loading: s.creatingTransfer,
+                  onPressed: s.creatingTransfer ? null : s.createDealerTransfer,
+                ),
+              ],
             ),
           ),
         ],

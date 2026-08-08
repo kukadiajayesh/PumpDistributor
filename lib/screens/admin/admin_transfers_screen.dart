@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -50,6 +51,7 @@ class AdminTransfersScreen extends StatelessWidget {
         Expanded(
           child: list.isEmpty
               ? const EmptyState(
+                  icon: AppIcons.package,
                   title: 'Nothing here yet',
                   body: 'No transfers match this status. Try another filter.',
                 )

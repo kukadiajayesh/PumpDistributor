@@ -294,6 +294,7 @@ class DealerDashboardScreen extends StatelessWidget {
                     const EntranceIn(
                       index: 4,
                       child: EmptyState(
+                        icon: AppIcons.receipt,
                         title: 'No sales yet',
                         body:
                             'Record your first sale and it will show up here.',

@@ -18,6 +18,12 @@ import '../util/dates.dart';
 import '../util/debug_fill.dart';
 import '../util/format.dart';
 
+/// Which account sheet the profile screen has open, if any.
+enum AccountSheet { name, company, password }
+
+/// Which "send to" org picker sheet a transfer screen has open, if any.
+enum OrgPickerTarget { distributor, dealer }
+
 /// Single flat app state + business logic, ported 1:1 from the prototype's
 /// `class Component extends DCLogic { state = {...} ... }`. One instance is
 /// created in `main.dart` and the whole screen tree listens to it — this
@@ -77,9 +83,10 @@ class AppState extends ChangeNotifier {
   /// screen rather than travelling to it.
   int navDirection = 0;
 
-  /// Which role's shell the app is in — drives the profile record and the
-  /// bottom tab bar shown on role-neutral screens (`sysProfile`). Ported from
-  /// the prototype's `role` state + `SECTION_ROLE(screen)`.
+  /// Which role's shell the app is in — drives the profile record shown on
+  /// role-neutral screens (`sysProfile`) and the bottom tab bar on the
+  /// screens that have one. Ported from the prototype's `role` state +
+  /// `SECTION_ROLE(screen)`.
   String role = 'dealer';
 
   /// Role implied by a screen id: `a*` admin, `d*` distributor, `l*` dealer.
@@ -178,6 +185,10 @@ class AppState extends ChangeNotifier {
   bool handleSystemBack() {
     // A sheet is the topmost thing on screen, so it is what a back press
     // dismisses — not the screen underneath it.
+    if (accountSheet != null) {
+      closeAccountSheet();
+      return true;
+    }
     if (manageOrg != null) {
       closeManage();
       return true;
@@ -337,6 +348,191 @@ class AppState extends ChangeNotifier {
   /// and metrics rather than a static table.
   ProfileView get profile =>
       ProfileView.from(user: user, org: myOrg, metrics: metrics);
+
+  // ---- account sheets (profile screen) ------------------------------------
+  //
+  // One slot rather than three flags: they open from the same card, only ever
+  // one at a time, and the router renders whichever is set.
+
+  AccountSheet? accountSheet;
+
+  /// Personal name.
+  String anName = '', anErr = '';
+  bool savingName = false;
+
+  /// Company name.
+  String acName = '', acErr = '';
+  bool savingCompany = false;
+
+  /// Password change.
+  String cpCurrent = '', cpNew = '', cpConfirm = '', cpErr = '';
+  bool savingChangePw = false;
+
+  bool get busyOnAccountSheet => savingName || savingCompany || savingChangePw;
+
+  void openEditName() {
+    anName = user?.fullName ?? '';
+    anErr = '';
+    accountSheet = AccountSheet.name;
+    _notify();
+  }
+
+  void openEditCompany() {
+    acName = myOrg?.name ?? user?.orgName ?? '';
+    acErr = '';
+    accountSheet = AccountSheet.company;
+    _notify();
+  }
+
+  void openChangePassword() {
+    cpCurrent = cpNew = cpConfirm = cpErr = '';
+    accountSheet = AccountSheet.password;
+    _notify();
+  }
+
+  /// Refused mid-save so a half-written change cannot be dismissed out from
+  /// under itself, matching how the org sheet guards its own close.
+  void closeAccountSheet() {
+    if (busyOnAccountSheet) return;
+    accountSheet = null;
+    anErr = acErr = cpErr = '';
+    cpCurrent = cpNew = cpConfirm = '';
+    _notify();
+  }
+
+  void setAnName(String v) {
+    anName = v;
+    notifyListeners();
+  }
+
+  void setAcName(String v) {
+    acName = v;
+    notifyListeners();
+  }
+
+  void setCpCurrent(String v) {
+    cpCurrent = v;
+    notifyListeners();
+  }
+
+  void setCpNew(String v) {
+    cpNew = v;
+    notifyListeners();
+  }
+
+  void setCpConfirm(String v) {
+    cpConfirm = v;
+    notifyListeners();
+  }
+
+  Future<void> saveDisplayName() async {
+    if (savingName) return;
+    if (anName.trim().isEmpty) {
+      anErr = 'Enter your name.';
+      _notify();
+      return;
+    }
+
+    anErr = '';
+    savingName = true;
+    _notify();
+
+    try {
+      final updated = await auth.updateDisplayName(anName);
+      if (_disposed) return;
+      user = updated;
+      savingName = false;
+      accountSheet = null;
+      flash('Name updated');
+      _notify();
+    } on AuthFailure catch (e) {
+      if (_disposed) return;
+      savingName = false;
+      anErr = e.message;
+      _notify();
+    }
+  }
+
+  Future<void> saveCompanyName() async {
+    final org = myOrg;
+    if (savingCompany || org == null) return;
+    if (acName.trim().isEmpty) {
+      acErr = 'Enter a company name.';
+      _notify();
+      return;
+    }
+
+    acErr = '';
+    savingCompany = true;
+    _notify();
+
+    try {
+      final updated = await repository.updateOrganization(
+        orgId: org.id,
+        name: acName,
+      );
+      if (_disposed) return;
+      myOrg = updated;
+      savingCompany = false;
+      accountSheet = null;
+      // The signed-in user carries its own copy of the org name, and the header
+      // reads from that whenever no personal name is set.
+      final u = user;
+      if (u != null) user = u.copyWith(orgName: updated.name);
+      flash('Company name updated');
+      _notify();
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      savingCompany = false;
+      acErr = e.message;
+      _notify();
+    }
+  }
+
+  Future<void> submitChangePassword() async {
+    if (savingChangePw) return;
+    if (cpCurrent.isEmpty) {
+      cpErr = 'Enter your current password.';
+      _notify();
+      return;
+    }
+    // Same two rules, same wording as the mailed-link flow in
+    // [submitNewPassword] — one way for a password to be wrong, not two.
+    if (cpNew.length < minPasswordLength) {
+      cpErr = 'Use at least $minPasswordLength characters.';
+      _notify();
+      return;
+    }
+    if (cpNew != cpConfirm) {
+      cpErr = 'Both passwords must match.';
+      _notify();
+      return;
+    }
+    if (cpNew == cpCurrent) {
+      cpErr = 'That is already your password.';
+      _notify();
+      return;
+    }
+
+    cpErr = '';
+    savingChangePw = true;
+    _notify();
+
+    try {
+      await auth.changePassword(current: cpCurrent, next: cpNew);
+      if (_disposed) return;
+      savingChangePw = false;
+      accountSheet = null;
+      cpCurrent = cpNew = cpConfirm = '';
+      flash('Password changed');
+      _notify();
+    } on AuthFailure catch (e) {
+      if (_disposed) return;
+      savingChangePw = false;
+      cpErr = e.message;
+      _notify();
+    }
+  }
 
   void fillDemo(String demoEmail) {
     email = demoEmail;
@@ -706,6 +902,72 @@ class AppState extends ChangeNotifier {
   /// list rather than render a card full of blanks.
   bool get hasOrgCreated => orgDoneId.isNotEmpty;
 
+  // ---- org picker sheet (used by the transfer screens) ---------------------
+  // Tapping the "send to" field opens a full-list, searchable sheet rather
+  // than filtering inline on the page — the directory can be much longer
+  // than fits comfortably in a page-level picker. Picking a row both applies
+  // the selection and closes the sheet.
+  OrgPickerTarget? orgPicker;
+  String orgPickerQuery = '';
+
+  void openDistributorPicker() {
+    orgPicker = OrgPickerTarget.distributor;
+    orgPickerQuery = '';
+    notifyListeners();
+  }
+
+  void openDealerPicker() {
+    orgPicker = OrgPickerTarget.dealer;
+    orgPickerQuery = '';
+    notifyListeners();
+  }
+
+  void closeOrgPicker() {
+    orgPicker = null;
+    notifyListeners();
+  }
+
+  void setOrgPickerQuery(String v) {
+    orgPickerQuery = v;
+    notifyListeners();
+  }
+
+  void pickOrg(String id) {
+    switch (orgPicker) {
+      case OrgPickerTarget.distributor:
+        tTo = id;
+      case OrgPickerTarget.dealer:
+        dtTo = id;
+      case null:
+        break;
+    }
+    orgPicker = null;
+    notifyListeners();
+  }
+
+  /// Ranks orgs by how often this account has sent to them (via [transfers]),
+  /// most-used first — the picker sheet's default, unfiltered ordering.
+  List<OrgSummary> _rankedByRecentTransfers(List<OrgSummary> orgs) {
+    final counts = <String, int>{};
+    for (final t in transfers) {
+      counts[t.toOrgId] = (counts[t.toOrgId] ?? 0) + 1;
+    }
+    final ranked = [...orgs]..sort((a, b) {
+      final byFrequency = (counts[b.id] ?? 0).compareTo(counts[a.id] ?? 0);
+      return byFrequency != 0 ? byFrequency : a.name.compareTo(b.name);
+    });
+    return ranked;
+  }
+
+  /// Orgs listed in the open picker sheet: most-used first with no search
+  /// text, narrowed to name matches once the user types.
+  List<OrgSummary> get orgPickerResults {
+    final source = orgPicker == OrgPickerTarget.dealer ? dealers : distributors;
+    final needle = orgPickerQuery.trim().toLowerCase();
+    if (needle.isEmpty) return _rankedByRecentTransfers(source);
+    return source.where((o) => o.name.toLowerCase().contains(needle)).toList();
+  }
+
   // ---- admin: new transfer -------------------------------------------------
   String tTo = 'DST-014', tStart = '', tEnd = '', tErr = '';
   String tFilter = 'all';
@@ -729,6 +991,35 @@ class AppState extends ChangeNotifier {
     tFilter = f;
     notifyListeners();
   }
+
+  OrgSummary? get tToOrg => distributors.where((o) => o.id == tTo).firstOrNull;
+
+  /// Serials generated for the live range preview, capped so a huge or
+  /// mistyped range (eg. a missing digit) can't hang the UI rendering
+  /// thousands of chips; [_serialPreviewRemaining] reports what got cut.
+  static const int _serialPreviewCap = 300;
+
+  ({List<String> serials, int remaining}) _serialPreview(
+    String start,
+    String end,
+  ) {
+    if (start.length != 8 || end.length != 8) {
+      return (serials: const [], remaining: 0);
+    }
+    final s = int.tryParse(start), e = int.tryParse(end);
+    if (s == null || e == null || e < s) {
+      return (serials: const [], remaining: 0);
+    }
+    final count = e - s + 1;
+    final take = count > _serialPreviewCap ? _serialPreviewCap : count;
+    return (
+      serials: List.generate(take, (i) => (s + i).toString().padLeft(8, '0')),
+      remaining: count - take,
+    );
+  }
+
+  List<String> get tSerials => _serialPreview(tStart, tEnd).serials;
+  int get tSerialsRemaining => _serialPreview(tStart, tEnd).remaining;
 
   String get tCount {
     if (tStart.length == 8 && tEnd.length == 8) {
@@ -763,19 +1054,31 @@ class AppState extends ChangeNotifier {
     try {
       // Whether the whole range is actually free to send is the database's
       // call, not the client's — it checks every serial in one statement.
+      // Admin ships and the receiver's confirmation happen in the same step
+      // (see create_transfer() in supabase/schema.sql), so this always comes
+      // back already delivered.
       final created = await repository.createTransfer(
         fromOrgId: orgId,
         toOrgId: tTo,
         serialStart: tStart,
         serialEnd: tEnd,
-        markShipped: false,
       );
       if (_disposed) return;
       creatingTransfer = false;
       selectedTransfer = created;
-      transfers = await repository.transfersFrom(orgId);
       tStart = tEnd = '';
-      go('aTransferDetail');
+      // Ownership already moved, so admin's own stock and the distributor's
+      // count in the directory are both stale until this lands.
+      final refreshed = await Future.wait([
+        repository.stockFor(orgId),
+        repository.directory(OrgRole.distributor),
+        repository.transfersFrom(orgId),
+      ]);
+      if (_disposed) return;
+      stock = refreshed[0] as StockSnapshot;
+      distributors = refreshed[1] as List<OrgSummary>;
+      transfers = refreshed[2] as List<TransferRecord>;
+      go('aTransferDone');
     } on RepositoryException catch (e) {
       if (_disposed) return;
       creatingTransfer = false;
@@ -842,7 +1145,7 @@ class AppState extends ChangeNotifier {
   OrgUsage? manageUsage;
   bool loadingUsage = false;
 
-  String moMobile = '', moPlace = '', moGst = '', moErr = '';
+  String moName = '', moMobile = '', moPlace = '', moGst = '', moErr = '';
   bool savingOrgEdit = false;
   bool deletingOrg = false;
   bool resendingInvite = false;
@@ -863,6 +1166,7 @@ class AppState extends ChangeNotifier {
     manageOrg = record;
     manageUsage = null;
     moErr = '';
+    moName = record.org.name;
     moMobile = record.org.mobile ?? '';
     moPlace = record.org.place ?? '';
     moGst = record.org.gst ?? '';
@@ -884,7 +1188,7 @@ class AppState extends ChangeNotifier {
     manageUsage = null;
     loadingUsage = false;
     resendingInvite = false;
-    moMobile = moPlace = moGst = moErr = '';
+    moName = moMobile = moPlace = moGst = moErr = '';
   }
 
   Future<void> _loadOrgUsage(String targetOrgId) async {
@@ -903,6 +1207,11 @@ class AppState extends ChangeNotifier {
         _notify();
       }
     }
+  }
+
+  void setMoName(String v) {
+    moName = v;
+    notifyListeners();
   }
 
   void setMoMobile(String v) {
@@ -956,6 +1265,11 @@ class AppState extends ChangeNotifier {
     final target = manageOrg;
     if (target == null || savingOrgEdit) return;
 
+    if (moName.trim().isEmpty) {
+      moErr = 'Name is required.';
+      _notify();
+      return;
+    }
     if (moPlace.trim().isEmpty) {
       moErr = 'Place is required.';
       _notify();
@@ -979,6 +1293,7 @@ class AppState extends ChangeNotifier {
     try {
       await repository.updateOrganization(
         orgId: target.id,
+        name: moName,
         place: moPlace,
         mobile: moMobile,
         gst: moGst,
@@ -1052,6 +1367,13 @@ class AppState extends ChangeNotifier {
         distributors = refreshed;
       } else {
         dealers = refreshed;
+      }
+      // The detail screen behind the sheet holds its own copy of the record
+      // (`selectedOrg`) rather than reading it live off the list — without
+      // this it would keep showing the pre-edit name and contact details
+      // until the user left and re-opened it.
+      if (selectedOrg?.id == target.id) {
+        selectedOrg = refreshed.where((o) => o.id == target.id).firstOrNull;
       }
     } on RepositoryException {
       // The write succeeded; a stale list is a cosmetic problem that the next
@@ -1236,6 +1558,11 @@ class AppState extends ChangeNotifier {
     dtTo = id;
     notifyListeners();
   }
+
+  OrgSummary? get dtToOrg => dealers.where((o) => o.id == dtTo).firstOrNull;
+
+  List<String> get dtSerials => _serialPreview(dtStart, dtEnd).serials;
+  int get dtSerialsRemaining => _serialPreview(dtStart, dtEnd).remaining;
 
   String get dtCount {
     if (dtStart.length == 8 && dtEnd.length == 8) {

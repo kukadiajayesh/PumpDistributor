@@ -143,13 +143,20 @@ abstract class PumpRepository {
   /// account behind it or no address to send to.
   Future<void> resendInvite(String orgId);
 
-  /// Corrects an organization's contact details. Name, id, type and parent are
-  /// deliberately not editable: sales and transfers already reference the org
-  /// under those, so changing them would rewrite recorded history.
+  /// Corrects an organization's details. Id, type and parent stay fixed: every
+  /// sale and transfer points at the org by id, so changing those would orphan
+  /// recorded history.
+  ///
+  /// [name] is editable — nothing joins on it, so a rename breaks no record.
+  /// It is displayed rather than referenced, which does mean past transfers and
+  /// sales will show the new name: right for a typo or a rebrand, wrong if the
+  /// business has actually changed hands. That call belongs to whoever is
+  /// renaming it, so the repository allows it.
   ///
   /// Omitted arguments are left alone; an empty [gst] clears it.
   Future<Organization> updateOrganization({
     required String orgId,
+    String? name,
     String? place,
     String? mobile,
     String? gst,

@@ -148,7 +148,7 @@ class PlainField extends StatelessWidget {
           hintStyle: const TextStyle(color: Color(0xFFB0B0B0)),
           filled: true,
           fillColor: fillColor,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.sm),
             borderSide: BorderSide(
@@ -290,7 +290,7 @@ class DarkLabeledField extends StatelessWidget {
               hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.45)),
               filled: true,
               fillColor: Colors.white.withValues(alpha: 0.08),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.sm),
                 borderSide: BorderSide(
@@ -348,7 +348,7 @@ class SearchField extends StatelessWidget {
           hintStyle: const TextStyle(color: Color(0xFFB0B0B0)),
           filled: true,
           fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.sm),
             borderSide: const BorderSide(color: AppColors.border),
@@ -360,6 +360,91 @@ class SearchField extends StatelessWidget {
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.sm),
             borderSide: const BorderSide(color: AppColors.gold),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Looks like [SearchField] but opens a picker sheet instead of accepting
+/// text directly — used where the full list to search (eg. every
+/// distributor) is too long to browse inline on the page it's chosen from.
+class PickerField extends StatelessWidget {
+  const PickerField({
+    super.key,
+    required this.placeholder,
+    required this.onTap,
+    this.title,
+    this.subtitle,
+  });
+
+  final String placeholder;
+  final String? title;
+  final String? subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasSelection = title != null && title!.isNotEmpty;
+    return TapScale(
+      scale: 0.98,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.sm),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+            ),
+            child: Row(
+              children: [
+                const AppIcon(AppIcons.search, size: 16, color: AppColors.textFaint),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: hasSelection
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              title!,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            if (subtitle != null && subtitle!.isNotEmpty)
+                              Text(
+                                subtitle!,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                          ],
+                        )
+                      : Text(
+                          placeholder,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFFB0B0B0),
+                          ),
+                        ),
+                ),
+                const AppIcon(
+                  AppIcons.chevronRight,
+                  size: 18,
+                  color: AppColors.textFaint,
+                ),
+              ],
+            ),
           ),
         ),
       ),

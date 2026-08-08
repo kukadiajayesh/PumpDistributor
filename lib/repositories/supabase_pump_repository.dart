@@ -364,15 +364,17 @@ class SupabasePumpRepository implements PumpRepository {
   @override
   Future<Organization> updateOrganization({
     required String orgId,
+    String? name,
     String? place,
     String? mobile,
     String? gst,
   }) async {
     // No RPC needed: the `organizations_update` policy already scopes this to
-    // admin, the org itself, and the parent distributor. Only the three
-    // editable columns are sent, so the policy's breadth cannot be used to
-    // move an org to another parent or change its type.
+    // admin, the org itself, and the parent distributor. Only the editable
+    // columns are sent, so the policy's breadth cannot be used to move an org
+    // to another parent or change its type.
     final patch = <String, dynamic>{
+      if (name != null) 'name': name.trim(),
       if (place != null) 'place': place.trim(),
       if (mobile != null) 'mobile': mobile.trim(),
       if (gst != null) 'gst': gst.trim().isEmpty ? null : gst.trim(),

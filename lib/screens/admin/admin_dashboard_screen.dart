@@ -7,6 +7,7 @@ import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
 import '../../theme/status_styles.dart';
+import '../../models/metrics.dart';
 import '../../models/transfer.dart';
 import '../../util/format.dart';
 
@@ -112,23 +113,7 @@ class AdminDashboardScreen extends StatelessWidget {
                   // The dashboard reveals itself top to bottom on arrival:
                   // figures first, then what to do about them, then the log.
                   EntranceIn(
-                    child: Row(
-                      children: [
-                        StatCard(
-                          label: 'Sales this month',
-                          value: thousands(metrics.salesThisMonth),
-                          delta: metrics.salesDeltaLabel,
-                        ),
-                        const SizedBox(width: 12),
-                        StatCard(
-                          label: 'Stock in network',
-                          value: thousands(metrics.networkStock),
-                          delta:
-                              'across ${metrics.distributorCount} distributors',
-                          deltaColor: AppColors.textSecondary,
-                        ),
-                      ],
-                    ),
+                    child: _overviewCard(metrics, () => state.go('aDist')),
                   ),
                   const SizedBox(height: 22),
                   const EntranceIn(
@@ -216,6 +201,7 @@ class AdminDashboardScreen extends StatelessWidget {
                     const EntranceIn(
                       index: 4,
                       child: EmptyState(
+                        icon: AppIcons.package,
                         title: 'No transfers yet',
                         body:
                             'Stock you send to distributors will appear here.',
@@ -246,6 +232,150 @@ class AdminDashboardScreen extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  /// Sales/stock figures and the network directory used to be two separate
+  /// cards. One glance at either only half-answers "how's the network doing",
+  /// so they're one card now — the network row stays its own tap target
+  /// (goes to the directory) rather than the whole card, since the top
+  /// figures aren't navigable anywhere.
+  Widget _overviewCard(DashboardMetrics metrics, VoidCallback onNetworkTap) {
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _figureColumn(
+                label: 'Sales this month',
+                value: thousands(metrics.salesThisMonth),
+                delta: metrics.salesDeltaLabel,
+              ),
+              Container(
+                width: 1,
+                height: 46,
+                color: AppColors.divider,
+                margin: const EdgeInsets.symmetric(horizontal: 14),
+              ),
+              _figureColumn(
+                label: 'Stock in network',
+                value: thousands(metrics.networkStock),
+                delta: 'across ${metrics.distributorCount} distributors',
+                deltaColor: AppColors.textSecondary,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: AppColors.divider),
+          const SizedBox(height: 12),
+          TapScale(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onNetworkTap,
+                child: Column(
+                  key: const ValueKey('adminNetworkSection'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(child: EyebrowLabel('Network')),
+                        const AppIcon(
+                          AppIcons.chevronRight,
+                          color: AppColors.iconMuted,
+                          size: 16,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _cellColumn(
+                          'Distributors',
+                          thousands(metrics.distributorCount),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 34,
+                          color: AppColors.divider,
+                          margin: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        _cellColumn('Dealers', thousands(metrics.dealerCount)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _figureColumn({
+    required String label,
+    required String value,
+    String? delta,
+    Color deltaColor = AppColors.green,
+  }) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          EyebrowLabel(label),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
+              color: AppColors.forest,
+            ),
+          ),
+          if (delta != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              delta,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: deltaColor,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _cellColumn(String label, String value) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: AppColors.forest,
+              height: 1.1,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            label.toUpperCase(),
+            style: eyebrowStyle(color: AppColors.textFaint),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
     );
   }
 

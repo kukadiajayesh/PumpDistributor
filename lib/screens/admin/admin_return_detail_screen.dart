@@ -13,6 +13,7 @@ class AdminReturnDetailScreen extends StatelessWidget {
     final item = state.selectedReturn;
     if (item == null) {
       return const EmptyState(
+        icon: AppIcons.rotateCcw,
         title: 'No escalation selected',
         body: 'Pick one from the returns queue to review it.',
       );

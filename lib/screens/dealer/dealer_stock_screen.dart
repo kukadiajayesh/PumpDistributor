@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/stock.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -118,10 +119,10 @@ class DealerStockScreen extends StatelessWidget {
     }
     if (s.stockIsEmpty) {
       return const EmptyState(
+        icon: AppIcons.package,
         title: 'No stock on hand',
         body:
             "You've sold everything you were sent. Ask Krishna Agri Distributors to send another serial range.",
-        ctaLabel: 'Request stock',
       );
     }
 

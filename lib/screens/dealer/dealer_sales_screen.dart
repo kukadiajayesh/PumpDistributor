@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -51,6 +52,7 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
               final sales = s.mySalesFiltered;
               if (sales.isEmpty) {
                 return EmptyState(
+                  icon: s.q.isEmpty ? AppIcons.receipt : AppIcons.search,
                   title: s.q.isEmpty ? 'No sales yet' : 'No matches',
                   body: s.q.isEmpty
                       ? 'Sales you record show up here with their warranty.'

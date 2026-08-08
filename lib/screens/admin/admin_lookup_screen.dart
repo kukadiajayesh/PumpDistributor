@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/trace.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -97,6 +98,7 @@ class _AdminLookupScreenState extends State<AdminLookupScreen> {
                     EntranceIn(
                       key: ValueKey('missing-${s.trace!.serial}'),
                       child: const EmptyState(
+                        icon: AppIcons.search,
                         title: 'Serial not found',
                         body:
                             'No pump with this serial exists in the system. Check the digits on the nameplate.',

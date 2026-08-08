@@ -155,7 +155,7 @@ void main() {
           .widgetList<TextField>(find.byType(TextField))
           .map((f) => f.controller?.text)
           .toList();
-      expect(fields, ['99700 12238', 'Sinnar', '']);
+      expect(fields, ['Sai Pump Center', '99700 12238', 'Sinnar', '']);
     });
 
     testWidgets('a dealer with stock cannot be deleted, and says why', (

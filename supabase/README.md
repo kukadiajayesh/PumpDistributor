@@ -158,10 +158,19 @@ The point of moving this off mock data is that the rules stop being suggestions:
 - **A pump can only be sold once.** `sales.serial` is `UNIQUE`, and `sell_pump()`
   locks the row with `SELECT … FOR UPDATE` before writing. Two dealers scanning
   the same serial cannot both succeed — the second gets `ALREADY_SOLD`.
-- **You can only move stock you hold.** `create_transfer()` counts the serials
-  in the requested range that the caller owns and are `in_stock`; anything less
-  than the full range is `RANGE_NOT_OWNED`. Ownership itself only changes when
-  the receiver calls `confirm_transfer()`.
+- **A distributor or dealer can only move stock it holds.** `create_transfer()`
+  counts the serials in the requested range that the caller owns and are
+  `in_stock`; anything less than the full range is `RANGE_NOT_OWNED`.
+  Ownership itself only changes when the receiver calls `confirm_transfer()`.
+  **Admin is exempt** — as the manufacturer/warehouse of record, any serial in
+  the range that is missing or held elsewhere as `in_stock` is pulled in
+  before the transfer is recorded, so admin can send any range with no
+  ownership check and no size limit. An admin-initiated transfer also skips
+  the created/shipped stopover entirely — there is no separate party who
+  needs to accept delivery, so ownership moves straight to the receiver and
+  the transfer is recorded already `delivered`. Serials already `sold`,
+  `returned` or `replaced` are left alone regardless of role, since that
+  status tracks a farmer's warranty rather than a stock count.
 - **A warranty follows the farmer, not the hardware.** `replace_unit()`
   repoints the existing sale row at the new serial, keeping the original
   `sold_on` and `warranty_end`, and leaves the faulty unit with the dealer as

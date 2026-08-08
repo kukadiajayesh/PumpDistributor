@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -79,6 +80,7 @@ class DistributorStockScreen extends StatelessWidget {
                 children: [
                   if (ranges.isEmpty)
                     const EmptyState(
+                      icon: AppIcons.package,
                       title: 'No stock on hand',
                       body:
                           'Confirm an incoming transfer from Admin to add serials to your stock.',

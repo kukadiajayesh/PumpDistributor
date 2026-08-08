@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -37,6 +38,7 @@ class DistributorSalesScreen extends StatelessWidget {
             children: [
               if (state.networkSales.isEmpty)
                 const EmptyState(
+                  icon: AppIcons.receipt,
                   title: 'No sales yet',
                   body: 'Sales recorded by your dealers will appear here.',
                 )

@@ -64,6 +64,21 @@ abstract class AuthService {
   /// Sets [password] on the session opened by a link, and resolves who it
   /// belongs to. This is the only way an account ever gets a password.
   Future<AppUser> setPassword(String password);
+
+  /// Replaces the signed-in account's password.
+  ///
+  /// Distinct from [setPassword], which acts on a session a mailed link just
+  /// opened and so has nothing to check against. Here the account is already
+  /// signed in, and [current] is verified before [next] is written — otherwise
+  /// an unattended phone would be enough to take the account over.
+  Future<void> changePassword({
+    required String current,
+    required String next,
+  });
+
+  /// Sets the signed-in person's own name, and returns the refreshed identity.
+  /// Separate from the organization's name — see `PumpRepository`.
+  Future<AppUser> updateDisplayName(String name);
 }
 
 /// Offline stand-in used when no Supabase project is configured.
@@ -73,6 +88,15 @@ abstract class AuthService {
 /// widget tests behave exactly as before.
 class InMemoryAuthService implements AuthService {
   static const demoPassword = 'pump1234';
+
+  /// Passwords that have been changed away from [demoPassword], by email.
+  /// Without this a change would report success and then be forgotten, which
+  /// is a worse lie than not offering the feature.
+  final Map<String, String> _passwords = {};
+
+  /// Names set through [updateDisplayName], by email. Held here because
+  /// [_demoUserFor] rebuilds the user from scratch on every sign-in.
+  final Map<String, String> _names = {};
 
   AppUser? _current;
 
@@ -94,12 +118,40 @@ class InMemoryAuthService implements AuthService {
     required String email,
     required String password,
   }) async {
-    if (password != demoPassword) {
+    final normalized = email.trim().toLowerCase();
+    if (password != (_passwords[normalized] ?? demoPassword)) {
       throw const AuthFailure(
         'That email and password don’t match. Check your password or reset it below.',
       );
     }
     _current = _demoUserFor(email);
+    return _current!;
+  }
+
+  @override
+  Future<void> changePassword({
+    required String current,
+    required String next,
+  }) async {
+    final email = _current?.email;
+    if (email == null) {
+      throw const AuthFailure('You are not signed in.');
+    }
+    if (current != (_passwords[email] ?? demoPassword)) {
+      throw const AuthFailure('Your current password is not right.');
+    }
+    _passwords[email] = next;
+  }
+
+  @override
+  Future<AppUser> updateDisplayName(String name) async {
+    final user = _current;
+    if (user == null) {
+      throw const AuthFailure('You are not signed in.');
+    }
+    final trimmed = name.trim();
+    _names[user.email] = trimmed;
+    _current = user.copyWith(fullName: trimmed);
     return _current!;
   }
 
@@ -154,6 +206,7 @@ class InMemoryAuthService implements AuthService {
     return AppUser(
       id: 'demo-${role.wire}',
       email: normalized,
+      fullName: _names[normalized],
       orgId: switch (role) {
         OrgRole.admin => DemoOrgs.admin,
         OrgRole.distributor => DemoOrgs.distributor,
@@ -235,14 +288,33 @@ class SupabaseAuthService implements AuthService {
   }
 
   /// Restores the session on cold start, if one is still valid.
+  ///
+  /// Goes through [sb.GoTrueClient.getSession] rather than the synchronous
+  /// `currentUser` getter, because the persisted session Supabase restores at
+  /// startup is trusted as-is, expired access token and all — the network
+  /// refresh that would catch that runs unawaited in the background.
+  /// `getSession` waits for that refresh, so a token that expired while the
+  /// app was closed doesn't reach [_loadProfile] and fail there instead.
   Future<AppUser?> restore() async {
-    final user = _client.auth.currentUser;
+    final sb.Session? session;
+    try {
+      session = await _client.auth.getSession();
+    } on sb.AuthException {
+      return null;
+    }
+    final user = session?.user;
     if (user == null) return null;
     try {
       _current = await _loadProfile(user.id, user.email ?? '');
       return _current;
     } on AuthFailure {
       await signOut();
+      return null;
+    } catch (_) {
+      // A transient failure here (network drop, PostgREST hiccup) means
+      // "not signed in right now", not "Supabase is unreachable" — the
+      // caller's broader catch would otherwise mistake it for the latter and
+      // fall back to the offline demo backend for the rest of the session.
       return null;
     }
   }
@@ -358,6 +430,55 @@ class SupabaseAuthService implements AuthService {
     }
 
     _current = await _loadProfile(user.id, user.email ?? '');
+    return _current!;
+  }
+
+  @override
+  Future<void> changePassword({
+    required String current,
+    required String next,
+  }) async {
+    final email = _current?.email;
+    if (email == null) {
+      throw const AuthFailure('You are not signed in.');
+    }
+
+    // GoTrue's updateUser will change a password without ever asking for the
+    // old one, so the check has to happen here. Re-signing in is the only way
+    // to verify it — there is no "confirm password" endpoint — and it reissues
+    // the session this call then updates.
+    try {
+      await _client.auth.signInWithPassword(email: email, password: current);
+    } on sb.AuthException {
+      throw const AuthFailure('Your current password is not right.');
+    }
+
+    try {
+      await _client.auth.updateUser(sb.UserAttributes(password: next));
+    } on sb.AuthException catch (e) {
+      // Names the project's own strength rule when it is what failed, which is
+      // more use than anything generic written here.
+      throw AuthFailure(e.message);
+    }
+  }
+
+  @override
+  Future<AppUser> updateDisplayName(String name) async {
+    final user = _current;
+    if (user == null) {
+      throw const AuthFailure('You are not signed in.');
+    }
+
+    try {
+      await _client
+          .from('profiles')
+          .update({'full_name': name.trim()})
+          .eq('id', user.id);
+    } on sb.PostgrestException catch (e) {
+      throw AuthFailure(e.message);
+    }
+
+    _current = await _loadProfile(user.id, user.email);
     return _current!;
   }
 

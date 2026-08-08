@@ -5,9 +5,14 @@ Step-by-step instructions for running this Flutter app on **Web**, **Android** a
 The app is a UI ported from the Claude Design project
 `Pump Warranty App.dc.html`.
 
-**It still runs with no configuration.** With no Supabase project set up it uses
-`InMemoryPumpRepository` — real repository code over seeded data — so nothing
-needs to be configured or signed in to.
+**Always run and build with `--dart-define-from-file=.env`.** Every command in
+this doc — on every platform — includes that flag, and you should too. Without
+it the app silently falls back to `InMemoryPumpRepository`, an in-memory
+stand-in over seeded data with its own fake, non-persistent sign-in. It's real
+repository code and useful for hermetic tests, but it is *not* the live app: no
+Supabase session survives a restart in that mode, and nothing you do there
+touches the real database. Set up `.env` once (below) and pass the flag every
+time so you're always driving the real backend.
 
 Every screen now reads from the database. There is no mock-data file left:
 dashboards, transfers, the distributor and dealer directories, the returns
@@ -17,15 +22,15 @@ delivery, swap a unit under warranty, escalate, accept/reject) enforce the same
 rules the database does — a pump cannot be sold twice, a range you do not hold
 cannot be transferred, only Admin resolves an escalation.
 
-### Connecting to a Live Backend
-To point the application at a real Postgres database via Supabase:
+### One-time: point the app at Supabase
 1. See [`supabase/README.md`](supabase/README.md) to set up your database schema.
 2. Copy `.env.example` to `.env` and fill in your Supabase credentials.
-3. Run or build the app using Flutter's native `--dart-define-from-file` flag:
-   ```bash
-   flutter run --dart-define-from-file=.env
-   ```
-*(Alternatively, you can pass individual variables on the command line using `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...` if preferred).*
+3. Pass `--dart-define-from-file=.env` on every `flutter run` / `flutter build`
+   from here on — every command below already includes it.
+
+*(Alternatively, you can pass individual variables on the command line using
+`--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...` if
+you prefer that to the env file).*
 
 ---
 
@@ -67,6 +72,10 @@ flutter test
 
 Expected: `No issues found!` and `All tests passed!`
 
+`flutter test` is the one command in this doc that deliberately runs *without*
+`--dart-define-from-file=.env` — the suite is written against the in-memory
+backend so it stays hermetic and doesn't touch a real database.
+
 ### See which devices Flutter can target
 
 ```bash
@@ -90,7 +99,7 @@ The middle column is the **device id** you pass to `-d`.
 ### Run in debug (hot reload)
 
 ```bash
-flutter run -d chrome
+flutter run -d chrome --dart-define-from-file=.env
 ```
 
 Chrome opens automatically with the app. Press `r` in the terminal for hot reload,
@@ -99,20 +108,20 @@ Chrome opens automatically with the app. Press `r` in the terminal for hot reloa
 To pin the port (useful if you want a stable URL):
 
 ```bash
-flutter run -d chrome --web-port=8080
+flutter run -d chrome --web-port=8080 --dart-define-from-file=.env
 # then open http://localhost:8080
 ```
 
 To run without Flutter launching a browser for you (open the URL yourself):
 
 ```bash
-flutter run -d web-server --web-port=8080
+flutter run -d web-server --web-port=8080 --dart-define-from-file=.env
 ```
 
 ### Build a production bundle
 
 ```bash
-flutter build web --no-tree-shake-icons
+flutter build web --no-tree-shake-icons --dart-define-from-file=.env
 ```
 
 Output lands in `build/web/`. Serve it over HTTP — opening `index.html` directly
@@ -190,10 +199,10 @@ flutter devices
 
 ```bash
 # if exactly one Android device is attached
-flutter run
+flutter run --dart-define-from-file=.env
 
 # or target it explicitly by id
-flutter run -d emulator-5554
+flutter run -d emulator-5554 --dart-define-from-file=.env
 ```
 
 Hot reload with `r`, hot restart with `R`, quit with `q`.
@@ -202,14 +211,14 @@ Hot reload with `r`, hot restart with `R`, quit with `q`.
 
 ```bash
 # Debug APK — installable, no signing needed
-flutter build apk --debug
+flutter build apk --debug --dart-define-from-file=.env
 # -> build/app/outputs/flutter-apk/app-debug.apk
 
 # Release APK — needs a signing config (see the warning below)
-flutter build apk --release
+flutter build apk --release --dart-define-from-file=.env
 
 # Android App Bundle, the Play Store format
-flutter build appbundle --release
+flutter build appbundle --release --dart-define-from-file=.env
 ```
 
 Install a built APK onto a running device:
@@ -283,26 +292,26 @@ Or simply `open -a Simulator` and pick a device from **File → Open Simulator**
 
 ```bash
 # on the booted simulator
-flutter run -d "iPhone 15 Pro"
+flutter run -d "iPhone 15 Pro" --dart-define-from-file=.env
 
 # or let Flutter pick the only attached iOS device
-flutter run
+flutter run --dart-define-from-file=.env
 ```
 
 ### 4e. Build
 
 ```bash
 # Simulator build (no signing required)
-flutter build ios --simulator
+flutter build ios --simulator --dart-define-from-file=.env
 
 # Device build, unsigned — useful for CI
-flutter build ios --release --no-codesign
+flutter build ios --release --no-codesign --dart-define-from-file=.env
 
 # Device build, signed (needs a configured Apple Developer team)
-flutter build ios --release
+flutter build ios --release --dart-define-from-file=.env
 
 # Distributable archive
-flutter build ipa --release
+flutter build ipa --release --dart-define-from-file=.env
 ```
 
 ### 4f. Running on a physical iPhone
@@ -316,7 +325,7 @@ Signing must be configured in Xcode first:
    taken on your account
 5. Trust the developer certificate on the phone:
    **Settings → General → VPN & Device Management**
-6. Back in the terminal: `flutter run -d <your-iphone>`
+6. Back in the terminal: `flutter run -d <your-iphone> --dart-define-from-file=.env`
 
 ### iOS app identity
 
@@ -328,11 +337,11 @@ Signing must be configured in Xcode first:
 ## 5. Useful during development
 
 ```bash
-flutter run --debug        # default: hot reload, assertions on
-flutter run --profile      # performance profiling build
-flutter run --release      # production performance
+flutter run --debug   --dart-define-from-file=.env   # default: hot reload, assertions on
+flutter run --profile --dart-define-from-file=.env   # performance profiling build
+flutter run --release --dart-define-from-file=.env   # production performance
 
-flutter test                        # all tests
+flutter test                                # all tests — hermetic, no .env needed (see §1)
 flutter test test/screen_render_test.dart   # render every screen, catch overflows
 
 flutter clean && flutter pub get    # nuke build artifacts and re-fetch
@@ -340,8 +349,10 @@ flutter clean && flutter pub get    # nuke build artifacts and re-fetch
 
 ### Navigating the app
 
-There is no real authentication. On the sign-in screen, tap one of the
-**demo account** chips at the bottom to fill credentials, then **Sign in**:
+On the sign-in screen, tap one of the **demo account** chips at the bottom to
+fill credentials, then **Sign in**. These are real seeded accounts in the
+Supabase project when you're running with `.env` (and the offline demo login
+when you're not):
 
 | Chip | Email | Lands on |
 |---|---|---|
@@ -376,6 +387,12 @@ The more robust alternative is to bundle the `.ttf` files as assets and drop the
 
 **`flutter run` says "No supported devices connected"**
 Run `flutter devices`. If empty, start an emulator/simulator or pass `-d chrome`.
+
+**Signed in, closed the app, and it asked to sign in again**
+Almost always means the app was launched without `--dart-define-from-file=.env`
+and silently ran on the offline in-memory backend, which never persists a
+session — see the callout at the top of this doc. Confirm the flag is on the
+command you actually ran.
 
 **Android build fails on licences**
 `flutter doctor --android-licenses`, accept everything, then rebuild.

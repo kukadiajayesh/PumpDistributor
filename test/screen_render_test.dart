@@ -17,6 +17,7 @@ const screens = [
   'aDistDetail',
   'aTransfers',
   'aTransferNew',
+  'aTransferDone',
   'aTransferDetail',
   'aReturns',
   'aReturnDetail',

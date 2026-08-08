@@ -60,6 +60,7 @@ class _AdminDistributorsScreenState extends State<AdminDistributorsScreen> {
               final list = s.distributorsFiltered;
               if (list.isEmpty) {
                 return EmptyState(
+                  icon: s.q.isEmpty ? AppIcons.users : AppIcons.search,
                   title: s.q.isEmpty ? 'No distributors yet' : 'No matches',
                   body: s.q.isEmpty
                       ? 'Add your first distributor to start moving stock.'

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -36,6 +37,7 @@ class DistributorDealersScreen extends StatelessWidget {
         Expanded(
           child: state.dealers.isEmpty
               ? const EmptyState(
+                  icon: AppIcons.users,
                   title: 'No dealers yet',
                   body: 'Add a dealer to start sending them stock.',
                 )

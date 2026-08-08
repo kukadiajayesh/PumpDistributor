@@ -15,6 +15,7 @@ class AdminTransferDetailScreen extends StatelessWidget {
     final transfer = state.selectedTransfer;
     if (transfer == null) {
       return const EmptyState(
+        icon: AppIcons.package,
         title: 'No transfer selected',
         body: 'Pick one from the transfers list to see its details.',
       );

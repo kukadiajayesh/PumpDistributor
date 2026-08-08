@@ -13,6 +13,7 @@ class DealerSaleDetailScreen extends StatelessWidget {
     final sale = state.selectedSale;
     if (sale == null) {
       return const EmptyState(
+        icon: AppIcons.receipt,
         title: 'No sale selected',
         body: 'Pick a sale from the list to see its warranty card.',
       );

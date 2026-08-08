@@ -28,4 +28,13 @@ class AppUser {
   };
 
   String get displayName => fullName?.isNotEmpty == true ? fullName! : orgName;
+
+  AppUser copyWith({String? orgName, String? fullName}) => AppUser(
+    id: id,
+    email: email,
+    orgId: orgId,
+    orgName: orgName ?? this.orgName,
+    role: role,
+    fullName: fullName ?? this.fullName,
+  );
 }

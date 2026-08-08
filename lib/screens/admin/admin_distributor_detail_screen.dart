@@ -14,6 +14,7 @@ class AdminDistributorDetailScreen extends StatelessWidget {
     final org = state.selectedOrg;
     if (org == null) {
       return const EmptyState(
+        icon: AppIcons.users,
         title: 'No distributor selected',
         body: 'Pick one from the distributor list to see its details.',
       );
@@ -100,14 +101,11 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   if (ranges.isEmpty)
-                    const AppCard(
-                      child: Text(
-                        'No unallocated serials on hand.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
+                    const EmptyState(
+                      icon: AppIcons.package,
+                      title: 'No unallocated serials on hand',
+                      body:
+                          'Serial ranges transferred to this distributor will appear here.',
                     )
                   else
                     AppCard(
@@ -138,32 +136,42 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: PrimaryPillButton(
-                          label: 'Transfer stock',
-                          height: 48,
-                          onPressed: () => state.go('aTransferNew'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      // Replaces the prototype's inert "deactivate" button:
-                      // edit the contact details, or delete the record when
-                      // nothing references it.
-                      Expanded(
-                        child: OutlinePillButton(
-                          label: 'Manage',
-                          height: 48,
-                          onPressed: () => state.openManage(org),
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
+          ),
+        ),
+        // Pinned to the bottom rather than sitting at the end of the scroll:
+        // a distributor holding many serial ranges pushed these buttons off
+        // screen, reachable only after scrolling all the way down.
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: PrimaryPillButton(
+                  label: 'Transfer stock',
+                  height: 48,
+                  onPressed: () => state.go('aTransferNew'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Replaces the prototype's inert "deactivate" button: edit the
+              // contact details, or delete the record when nothing
+              // references it.
+              Expanded(
+                child: OutlinePillButton(
+                  label: 'Manage',
+                  height: 48,
+                  onPressed: () => state.openManage(org),
+                ),
+              ),
+            ],
           ),
         ),
       ],

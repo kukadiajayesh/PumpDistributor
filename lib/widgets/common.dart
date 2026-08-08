@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 
@@ -586,11 +587,17 @@ class EmptyState extends StatelessWidget {
     super.key,
     required this.title,
     required this.body,
+    this.icon = AppIcons.inbox,
     this.ctaLabel,
     this.onCta,
   });
   final String title;
   final String body;
+
+  /// What the empty state is standing in for — a search miss, an unpicked
+  /// record, an empty queue. Defaults to a generic inbox rather than forcing
+  /// every call site to pick one.
+  final LucideGlyph icon;
   final String? ctaLabel;
   final VoidCallback? onCta;
 
@@ -606,6 +613,9 @@ class EmptyState extends StatelessWidget {
             decoration: const BoxDecoration(
               color: AppColors.emptyDot,
               shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: AppIcon(icon, size: 28, color: AppColors.textFaint),
             ),
           ),
           const SizedBox(height: 18),

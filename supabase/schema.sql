@@ -454,7 +454,8 @@ returns table (
   parent_id     text,
   stock_count   int,
   sold_count    int,
-  dealer_count  int
+  dealer_count  int,
+  has_password  boolean
 )
 language sql
 stable
@@ -471,7 +472,17 @@ as $$
       where s.dealer_org_id = o.id
          or (o.type = 'distributor' and s.dealer_org_id in
               (select c.id from organizations c where c.parent_id = o.id)))::int,
-    (select count(*) from organizations c where c.parent_id = o.id)::int
+    (select count(*) from organizations c where c.parent_id = o.id)::int,
+    -- Whether the login behind this org has ever chosen a password. GoTrue's
+    -- admin API has no flag for this (see invite-org's handleResend), but the
+    -- function runs as the DB owner, which can read `auth.users` directly.
+    coalesce((
+      select u.encrypted_password is not null
+      from profiles pr
+      join auth.users u on u.id = pr.id
+      where pr.org_id = o.id
+      limit 1
+    ), false)
   from organizations o
   where o.type = p_type
     and app_can_see_org(o.id)
@@ -574,7 +585,20 @@ $$;
 -- =============================================================================
 -- Validates that the caller actually owns every serial in the range and that
 -- none of them are already sold, then records the movement. Ownership itself
--- only changes when the receiver calls confirm_transfer().
+-- only changes when the receiver calls confirm_transfer() — except for admin,
+-- see below.
+--
+-- Admin is the exception, in two ways. First, as the manufacturer/warehouse
+-- of record, admin is never blocked by who currently holds a serial: any
+-- serial in the range that is missing or held elsewhere as 'in_stock' is
+-- pulled in before the transfer is recorded — admin's stock is authoritative,
+-- not a count to run out of. Second, an admin-initiated transfer has no
+-- separate party who needs to accept delivery, so it skips the
+-- created/shipped stopover entirely: ownership moves straight to p_to_org
+-- and the transfer is recorded already 'delivered'. Units already 'sold',
+-- 'returned' or 'replaced' are left alone regardless of role: that status
+-- tracks a farmer's warranty, not a stock limit, and pulling one of those
+-- into a transfer would silently un-sell it.
 --
 -- Raises: RANGE_NOT_OWNED, RANGE_INVALID, NOT_AUTHENTICATED
 create or replace function create_transfer(
@@ -606,6 +630,34 @@ begin
 
   v_expected := p_serial_end::bigint - p_serial_start::bigint + 1;
 
+  v_id := case when v_role = 'admin'
+            then 'TRF-'   || nextval('transfer_id_seq')
+            else 'TRF-D-' || lpad(nextval('dealer_transfer_id_seq')::text, 4, '0')
+          end;
+
+  if v_role = 'admin' then
+    insert into pumps (serial, owner_org_id, status, manufactured_on,
+                       received_on, received_via)
+    select lpad(n::text, 8, '0'), p_to_org, 'in_stock', current_date,
+           current_date, v_id
+      from generate_series(p_serial_start::bigint, p_serial_end::bigint) as n
+    on conflict (serial) do update
+      set owner_org_id = p_to_org,
+          status        = 'in_stock',
+          received_on   = current_date,
+          received_via  = v_id,
+          updated_at    = now()
+      where pumps.status = 'in_stock';
+
+    insert into transfers (id, from_org_id, to_org_id, serial_start, serial_end,
+                           qty, status, created_at, shipped_at, delivered_at)
+    values (v_id, v_org, p_to_org, p_serial_start, p_serial_end,
+            v_expected, 'delivered', now(), now(), now())
+    returning * into v_transfer;
+
+    return v_transfer;
+  end if;
+
   select count(*) into v_owned
     from pumps
    where serial between p_serial_start and p_serial_end
@@ -615,11 +667,6 @@ begin
   if v_owned <> v_expected then
     raise exception 'RANGE_NOT_OWNED' using errcode = 'P0002';
   end if;
-
-  v_id := case when v_role = 'admin'
-            then 'TRF-'   || nextval('transfer_id_seq')
-            else 'TRF-D-' || lpad(nextval('dealer_transfer_id_seq')::text, 4, '0')
-          end;
 
   insert into transfers (id, from_org_id, to_org_id, serial_start, serial_end,
                          qty, status, created_at, shipped_at)

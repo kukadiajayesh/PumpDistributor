@@ -59,6 +59,7 @@ class NotificationsScreen extends StatelessWidget {
         Expanded(
           child: state.notifications.isEmpty
               ? const EmptyState(
+                  icon: AppIcons.bell,
                   title: 'Nothing new',
                   body:
                       'Deliveries, escalations and warranty alerts show up here.',

@@ -112,6 +112,7 @@ class InMemoryPumpRepository implements PumpRepository {
       String? gst,
       String? initials,
       String? parent,
+      bool hasPassword = false,
     }) {
       _orgs[id] = Organization(
         id: id,
@@ -123,11 +124,14 @@ class InMemoryPumpRepository implements PumpRepository {
         gst: gst,
         initials: initials,
         parentId: parent,
+        hasPassword: hasPassword,
       );
     }
 
     // The three addresses that match seed.sql's demo auth users come first;
-    // the rest are plausible stand-ins so no directory row renders blank.
+    // the rest are plausible stand-ins so no directory row renders blank. Only
+    // those three actually have a password behind them in seed.sql (the demo
+    // sign-in accounts), so they are the only ones seeded with hasPassword.
     add(
       DemoOrgs.admin,
       OrgRole.admin,
@@ -137,6 +141,7 @@ class InMemoryPumpRepository implements PumpRepository {
       email: 'admin@pumpco.in',
       gst: '27AAAPS0000A1Z1',
       initials: 'SP',
+      hasPassword: true,
     );
 
     add(
@@ -149,6 +154,7 @@ class InMemoryPumpRepository implements PumpRepository {
       gst: '27AABCK1111B1Z2',
       initials: 'KA',
       parent: DemoOrgs.admin,
+      hasPassword: true,
     );
     add(
       'DST-011',
@@ -193,6 +199,7 @@ class InMemoryPumpRepository implements PumpRepository {
       email: 'dealer@saipump.in',
       initials: 'SP',
       parent: DemoOrgs.distributor,
+      hasPassword: true,
     );
     add(
       DemoOrgs.dealerJaiKisan,
@@ -1167,6 +1174,7 @@ class InMemoryPumpRepository implements PumpRepository {
   @override
   Future<Organization> updateOrganization({
     required String orgId,
+    String? name,
     String? place,
     String? mobile,
     String? gst,
@@ -1179,7 +1187,12 @@ class InMemoryPumpRepository implements PumpRepository {
       );
     }
 
-    final updated = existing.copyWith(place: place, mobile: mobile, gst: gst);
+    final updated = existing.copyWith(
+      name: name,
+      place: place,
+      mobile: mobile,
+      gst: gst,
+    );
     _orgs[orgId] = updated;
     return updated;
   }
@@ -1260,26 +1273,73 @@ class InMemoryPumpRepository implements PumpRepository {
       );
     }
 
-    // Every serial in the range must be held and sellable by the sender.
-    for (var n = start; n <= end; n++) {
-      final row = _rows[_fmt(n)];
-      if (row == null ||
-          row.ownerOrgId != fromOrgId ||
-          row.status != PumpStatus.inStock) {
-        throw const RepositoryException(
-          RepoFailureKind.rangeNotOwned,
-          'That range includes serials you do not hold. '
-          'Check your stock and try a narrower range.',
-        );
-      }
-    }
-
     final isAdmin = _orgs[fromOrgId]?.role == OrgRole.admin;
     final id = isAdmin
         ? 'TRF-${_transferSeq++}'
         : 'TRF-D-${(_dealerTransferSeq++).toString().padLeft(4, '0')}';
-
     final now = DateTime.now();
+
+    if (isAdmin) {
+      // Admin is the manufacturer/warehouse of record and is never blocked
+      // by who currently holds a serial: anything missing or held elsewhere
+      // as in-stock is pulled in. An admin-initiated transfer also skips the
+      // created/shipped stopover — there is no separate party who needs to
+      // accept delivery, so ownership moves straight to the receiver below.
+      // Units already sold, returned or replaced are left alone — that
+      // status tracks a farmer's warranty, not a stock limit — so this
+      // mirrors create_transfer() in supabase/schema.sql.
+      for (var n = start; n <= end; n++) {
+        final serial = _fmt(n);
+        final row = _rows[serial];
+        if (row == null) {
+          _rows[serial] = _Row(
+            serial: serial,
+            ownerOrgId: toOrgId,
+            status: PumpStatus.inStock,
+          )
+            ..transferId = id
+            ..receivedOn = now;
+        } else if (row.status == PumpStatus.inStock) {
+          row
+            ..ownerOrgId = toOrgId
+            ..transferId = id
+            ..receivedOn = now;
+        }
+      }
+
+      final record = TransferRecord(
+        id: id,
+        fromOrgId: fromOrgId,
+        toOrgId: toOrgId,
+        fromName: _orgs[fromOrgId]?.name,
+        toName: _orgs[toOrgId]?.name,
+        toPlace: _orgs[toOrgId]?.place,
+        serialStart: serialStart,
+        serialEnd: serialEnd,
+        qty: end - start + 1,
+        status: TransferStatus.delivered,
+        createdAt: now,
+        shippedAt: now,
+        deliveredAt: now,
+      );
+      _transfers[id] = record;
+      return record;
+    } else {
+      // Every serial in the range must be held and sellable by the sender.
+      for (var n = start; n <= end; n++) {
+        final row = _rows[_fmt(n)];
+        if (row == null ||
+            row.ownerOrgId != fromOrgId ||
+            row.status != PumpStatus.inStock) {
+          throw const RepositoryException(
+            RepoFailureKind.rangeNotOwned,
+            'That range includes serials you do not hold. '
+            'Check your stock and try a narrower range.',
+          );
+        }
+      }
+    }
+
     final record = TransferRecord(
       id: id,
       fromOrgId: fromOrgId,

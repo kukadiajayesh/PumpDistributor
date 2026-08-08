@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -52,6 +53,7 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
               final sales = s.networkSalesFiltered;
               if (sales.isEmpty) {
                 return EmptyState(
+                  icon: s.q.isEmpty ? AppIcons.receipt : AppIcons.search,
                   title: s.q.isEmpty ? 'No sales yet' : 'No matches',
                   body: s.q.isEmpty
                       ? 'Sales recorded by dealers across the network appear here.'

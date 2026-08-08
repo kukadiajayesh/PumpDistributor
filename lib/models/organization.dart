@@ -37,6 +37,7 @@ class Organization {
     this.gst,
     this.initials,
     this.parentId,
+    this.hasPassword = false,
   });
 
   final String id;
@@ -53,6 +54,12 @@ class Organization {
   final String? gst;
   final String? initials;
   final String? parentId;
+
+  /// Whether the login behind this org has ever chosen a password, per
+  /// `org_directory()`. Only that function knows this — a plain `organizations`
+  /// row (as read by e.g. serial trace lookups) always defaults this to false,
+  /// since nothing outside the manage sheet reads it.
+  final bool hasPassword;
 
   /// Falls back to the first letters of the name when the column is empty, so
   /// avatars never render blank for records created through the app.
@@ -71,17 +78,20 @@ class Organization {
     mobile,
   ].whereType<String>().where((e) => e.isNotEmpty).join(' · ');
 
-  /// Only the contact columns are ever replaced — id, role, name and parent are
-  /// what the rest of the data references, so they are not parameters here.
+  /// Id, role and parent are what the rest of the data references, so they are
+  /// not parameters here. [name] is: nothing joins on it, so a rename is a
+  /// display change rather than a structural one.
   ///
   /// Omitting an argument leaves that column alone. Passing an empty [gst]
   /// clears it, which is a real edit: GST is optional for dealers, so a number
-  /// entered by mistake has to be removable.
+  /// entered by mistake has to be removable. An empty [name] is ignored — an
+  /// organization with no name renders as a blank row everywhere.
   ///
   /// [email] is deliberately *not* clearable the same way — it is the address
   /// the account signs in with, so an empty string leaves it untouched rather
   /// than orphaning the login.
   Organization copyWith({
+    String? name,
     String? place,
     String? mobile,
     String? email,
@@ -89,10 +99,14 @@ class Organization {
   }) {
     final trimmedGst = gst?.trim();
     final trimmedEmail = email?.trim();
+    final trimmedName = name?.trim();
+    final nextName = (trimmedName == null || trimmedName.isEmpty)
+        ? this.name
+        : trimmedName;
     return Organization(
       id: id,
       role: role,
-      name: name,
+      name: nextName,
       place: place?.trim() ?? this.place,
       mobile: mobile?.trim() ?? this.mobile,
       email: (trimmedEmail == null || trimmedEmail.isEmpty)
@@ -101,8 +115,12 @@ class Organization {
       gst: trimmedGst == null
           ? this.gst
           : (trimmedGst.isEmpty ? null : trimmedGst),
-      initials: initials,
+      // Dropped when the name changes so [badgeInitials] re-derives from the
+      // new one — a renamed org keeping the old letters on its avatar is the
+      // sort of thing nobody notices until it looks broken.
+      initials: nextName == this.name ? initials : null,
       parentId: parentId,
+      hasPassword: hasPassword,
     );
   }
 
@@ -116,6 +134,7 @@ class Organization {
     gst: json['gst'] as String?,
     initials: json['initials'] as String?,
     parentId: json['parent_id'] as String?,
+    hasPassword: json['has_password'] as bool? ?? false,
   );
 }
 

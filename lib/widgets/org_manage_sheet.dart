@@ -9,9 +9,10 @@ import 'inputs.dart';
 /// Edit-and-delete sheet for one organization, shared by the admin's
 /// distributor list and the distributor's dealer list.
 ///
-/// Only the contact details are editable. The name and id are shown but fixed:
-/// transfers and sales already reference the org under those, so changing them
-/// would rewrite recorded history rather than correct a typo.
+/// Name and contact details are editable; the id is shown but fixed —
+/// transfers and sales already reference the org by id, so changing it would
+/// rewrite recorded history rather than correct a typo. A rename is a display
+/// change only (see [Organization.copyWith]), so it carries no such risk.
 ///
 /// Deleting is allowed only when nothing points at the record. Rather than
 /// hiding the control, it stays visible and disabled with the blocking counts
@@ -25,12 +26,13 @@ class OrgManageSheet extends StatefulWidget {
 }
 
 class _OrgManageSheetState extends State<OrgManageSheet> {
-  late final TextEditingController _mobile, _place, _gst;
+  late final TextEditingController _name, _mobile, _place, _gst;
 
   @override
   void initState() {
     super.initState();
     final s = widget.state;
+    _name = TextEditingController(text: s.moName);
     _mobile = TextEditingController(text: s.moMobile);
     _place = TextEditingController(text: s.moPlace);
     _gst = TextEditingController(text: s.moGst);
@@ -38,6 +40,7 @@ class _OrgManageSheetState extends State<OrgManageSheet> {
 
   @override
   void dispose() {
+    _name.dispose();
     _mobile.dispose();
     _place.dispose();
     _gst.dispose();
@@ -83,6 +86,16 @@ class _OrgManageSheetState extends State<OrgManageSheet> {
                   const SizedBox(height: 14),
                   _Header(target: target),
                   const SizedBox(height: 18),
+                  LabeledField(
+                    label: '${noun[0].toUpperCase()}${noun.substring(1)} name',
+                    controller: _name,
+                    placeholder: isDistributor
+                        ? 'Krishna Agri Distributors'
+                        : 'Ramesh Traders',
+                    textCapitalization: TextCapitalization.words,
+                    onChanged: s.setMoName,
+                  ),
+                  const SizedBox(height: 14),
                   LabeledField(
                     label: 'Mobile number',
                     controller: _mobile,
@@ -131,32 +144,37 @@ class _OrgManageSheetState extends State<OrgManageSheet> {
                     loading: s.savingOrgEdit,
                     onPressed: busy ? null : s.saveOrgEdits,
                   ),
-                  const SizedBox(height: 12),
-                  // Set-password links are single-use and expire within the
-                  // hour, so re-issuing one is routine rather than exceptional
-                  // — it belongs next to the everyday edit, not down with the
-                  // destructive action.
-                  IgnorePointer(
-                    ignoring: busy,
-                    child: OutlinePillButton(
-                      label: s.resendingInvite
-                          ? 'Sending…'
-                          : 'Resend password link',
-                      height: 48,
-                      onPressed: s.resendOrgInvite,
+                  // Once the org has chosen a password there is nothing left
+                  // to resend — the link is single-use and this org already
+                  // used one (or was created with one already set).
+                  if (!target.org.hasPassword) ...[
+                    const SizedBox(height: 12),
+                    // Set-password links are single-use and expire within the
+                    // hour, so re-issuing one is routine rather than
+                    // exceptional — it belongs next to the everyday edit, not
+                    // down with the destructive action.
+                    IgnorePointer(
+                      ignoring: busy,
+                      child: OutlinePillButton(
+                        label: s.resendingInvite
+                            ? 'Sending…'
+                            : 'Resend password link',
+                        height: 48,
+                        onPressed: s.resendOrgInvite,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Emails ${target.org.email ?? 'their address'} a new '
-                    'link to set a password. Any earlier link stops '
-                    'working.',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textFaint,
-                      height: 1.5,
+                    const SizedBox(height: 8),
+                    Text(
+                      'Emails ${target.org.email ?? 'their address'} a new '
+                      'link to set a password. Any earlier link stops '
+                      'working.',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textFaint,
+                        height: 1.5,
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 18),
                   const Divider(height: 1, color: AppColors.divider),
                   const SizedBox(height: 16),
@@ -217,23 +235,14 @@ class _Header extends StatelessWidget {
         EyebrowLabel(target.id),
         const SizedBox(height: 6),
         Text(
-          target.name,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
           '${target.stockCount} in stock · ${target.soldCount} sold'
           '${target.dealerCount > 0 ? ' · ${target.dealerCount} dealers' : ''}',
           style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 10),
         const Text(
-          'Name and ID cannot be changed — past transfers and sales refer to '
-          'this record under them.',
+          'ID cannot be changed — past transfers and sales refer to this '
+          'record under it.',
           style: TextStyle(
             fontSize: 11,
             color: AppColors.textFaint,

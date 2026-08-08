@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -19,6 +20,7 @@ class DistributorIncomingScreen extends StatelessWidget {
         Expanded(
           child: state.incoming.isEmpty
               ? const EmptyState(
+                  icon: AppIcons.inbox,
                   title: 'Nothing incoming',
                   body:
                       'Stock sent to you by Admin will appear here to confirm.',

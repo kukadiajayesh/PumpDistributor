@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -60,6 +61,7 @@ class AdminReturnsScreen extends StatelessWidget {
         Expanded(
           child: state.returns.isEmpty
               ? const EmptyState(
+                  icon: AppIcons.rotateCcw,
                   title: 'Nothing escalated',
                   body: 'Damaged units sent up by dealers will appear here.',
                 )

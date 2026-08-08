@@ -4,7 +4,6 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
-import '../../widgets/radio_option_tile.dart';
 
 class AdminTransferNewScreen extends StatefulWidget {
   const AdminTransferNewScreen({super.key, required this.state});
@@ -50,15 +49,14 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                 children: [
                   const EyebrowLabel('Send to distributor'),
                   const SizedBox(height: 9),
-                  for (final d in s.distributors.take(3)) ...[
-                    RadioOptionTile(
-                      title: d.name,
-                      subtitle: '${d.place} · ${d.stockCount} in stock',
-                      selected: s.tTo == d.id,
-                      onTap: () => s.setTTo(d.id),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
+                  PickerField(
+                    placeholder: 'Type a distributor name',
+                    title: s.tToOrg?.name,
+                    subtitle: s.tToOrg == null
+                        ? null
+                        : '${s.tToOrg!.place} · ${s.tToOrg!.stockCount} in stock',
+                    onTap: s.openDistributorPicker,
+                  ),
                   const SizedBox(height: 10),
                   const EyebrowLabel('Serial number range'),
                   const SizedBox(height: 9),
@@ -115,24 +113,60 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                       ],
                     ),
                   ),
-                  if (s.tErr.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    ErrorBanner(message: s.tErr),
+                  if (s.tSerials.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final serial in s.tSerials) SerialChip(text: serial),
+                      ],
+                    ),
+                    if (s.tSerialsRemaining > 0) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '+ ${s.tSerialsRemaining} more serial'
+                        '${s.tSerialsRemaining == 1 ? '' : 's'} not shown',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.gold,
+                        ),
+                      ),
+                    ],
                   ],
                   const SizedBox(height: 16),
                   const InfoCard(
                     title: 'How ranges work',
                     body:
-                        'Every serial in the range is checked against warehouse stock. Already-transferred serials are rejected before the transfer is created.',
-                  ),
-                  const SizedBox(height: 20),
-                  PrimaryPillButton(
-                    label: s.creatingTransfer ? 'Creating…' : 'Create transfer',
-                    loading: s.creatingTransfer,
-                    onPressed: s.creatingTransfer ? null : s.createTransfer,
+                        'As the manufacturer, Admin can send any serial range with no ownership check or size limit — units already sold, returned or replaced are the only ones left untouched.',
                   ),
                 ],
               ),
+            ),
+          ),
+          // Pinned below the scroll area so the button stays reachable once
+          // the serial preview grows the content past the viewport.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (s.tErr.isNotEmpty) ...[
+                  ErrorBanner(message: s.tErr),
+                  const SizedBox(height: 12),
+                ],
+                PrimaryPillButton(
+                  label: s.creatingTransfer ? 'Creating…' : 'Create transfer',
+                  loading: s.creatingTransfer,
+                  onPressed: s.creatingTransfer ? null : s.createTransfer,
+                ),
+              ],
             ),
           ),
         ],
