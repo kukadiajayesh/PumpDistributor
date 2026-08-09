@@ -8,6 +8,7 @@ import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
 import '../../theme/status_styles.dart';
+import '../../models/metrics.dart';
 import '../../models/sale_record.dart';
 
 class AdminSalesScreen extends StatefulWidget {
@@ -38,7 +39,18 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
     final s = widget.state;
     return Column(
       children: [
-        const BrandHeader(eyebrow: 'Admin', title: 'All network sales'),
+        BrandHeader(
+          eyebrow: 'Admin',
+          title: 'All network sales',
+          trailing: CircleIconButton(
+            icon: const AppIcon(AppIcons.sliders, size: 17),
+            onTap: s.openSalesFilter,
+            background: Colors.white.withValues(alpha: 0.08),
+            foreground: Colors.white,
+            border: Colors.white.withValues(alpha: 0.25),
+            badge: s.salesFiltersActive,
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: SearchField(
@@ -47,17 +59,25 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
             onChanged: s.setQ,
           ),
         ),
+        if (s.salesChart.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: _SalesChartCard(chart: s.salesChart),
+          ),
         Expanded(
           child: Builder(
             builder: (context) {
               final sales = s.networkSalesFiltered;
               if (sales.isEmpty) {
+                final narrowed = s.q.isNotEmpty || s.salesFiltersActive;
                 return EmptyState(
-                  icon: s.q.isEmpty ? AppIcons.receipt : AppIcons.search,
-                  title: s.q.isEmpty ? 'No sales yet' : 'No matches',
-                  body: s.q.isEmpty
-                      ? 'Sales recorded by dealers across the network appear here.'
-                      : 'Nothing matches “${s.q}”.',
+                  icon: narrowed ? AppIcons.search : AppIcons.receipt,
+                  title: narrowed ? 'No matches' : 'No sales yet',
+                  body: narrowed
+                      ? (s.q.isEmpty
+                            ? 'No sales match these filters.'
+                            : 'Nothing matches “${s.q}”.')
+                      : 'Sales recorded by dealers across the network appear here.',
                 );
               }
               return ListView(
@@ -144,6 +164,101 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Moved here from the (now removed) Reports & export screen — the only
+/// thing on that screen worth keeping was this chart, and it reads more
+/// naturally alongside the sales it's summarising.
+class _SalesChartCard extends StatelessWidget {
+  const _SalesChartCard({required this.chart});
+  final List<MonthlySales> chart;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const EyebrowLabel('Sales · last 6 months'),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 112,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              // Reversed so a chart wider than the card opens on its most
+              // recent (rightmost) month rather than the oldest one.
+              reverse: true,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final b in chart) ...[
+                    Builder(
+                      builder: (context) {
+                        // Scaled against the tallest month, so the chart
+                        // reads the same at any volume.
+                        final pct = MonthlySales.heightPct(b, chart);
+                        return SizedBox(
+                          width: 56,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Text(
+                                '${b.value}',
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              // The bar takes its share of whatever height is
+                              // left once the value and month labels are laid
+                              // out — a plain FractionallySizedBox would get
+                              // an unbounded main-axis constraint here and
+                              // assert.
+                              if (pct < 100) Spacer(flex: 100 - pct),
+                              if (pct > 0)
+                                Expanded(
+                                  flex: pct,
+                                  child: Container(
+                                    width: double.infinity,
+                                    decoration: BoxDecoration(
+                                      color: b.isCurrent
+                                          ? AppColors.forest
+                                          : AppColors.gold.withValues(
+                                              alpha: 0.3,
+                                            ),
+                                      borderRadius:
+                                          const BorderRadius.vertical(
+                                            top: Radius.circular(6),
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(height: 6),
+                              Text(
+                                b.month,
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textFaint,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

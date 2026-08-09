@@ -232,7 +232,7 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        EyebrowLabel(target.id),
+        EyebrowLabel(target.name),
         const SizedBox(height: 6),
         Text(
           '${target.stockCount} in stock · ${target.soldCount} sold'

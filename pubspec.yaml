@@ -48,6 +48,9 @@ dependencies:
   # the mailed link carries a token_hash we verify ourselves, which is what lets
   # the app stay on the PKCE flow. See supabase/functions/invite-org/index.ts.
   app_links: ^7.2.1
+  image_picker: ^1.2.3
+  flutter_image_compress: ^2.5.1
+  image_cropper: ^12.2.1
 
 dev_dependencies:
   flutter_test:

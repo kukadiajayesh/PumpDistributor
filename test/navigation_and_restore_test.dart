@@ -41,7 +41,7 @@ void main() {
         final s = AppState()..screen = 'aDash';
         s.user = null;
         s.role = 'admin';
-        s.go('aReports'); // pushes aDash
+        s.go('aLookup'); // pushes aDash
         expect(s.handleSystemBack(), isTrue); // pops to aDash
         expect(s.screen, 'aDash');
         // Signed out: home is 'login', so one more press homes there...
@@ -317,7 +317,7 @@ void main() {
     });
 
     test('a restored payload cannot re-enter the app without a session', () {
-      final before = AppState()..screen = 'aReports';
+      final before = AppState()..screen = 'aLookup';
       final after = AppState()
         ..restoreFrom(before.toRestorationMap(), signedIn: false);
       expect(after.screen, 'login');

@@ -19,7 +19,7 @@ class DealerDashboardScreen extends StatelessWidget {
     return Column(
       children: [
         BrandHeader(
-          eyebrow: 'Dealer · ${state.orgId}',
+          eyebrow: 'Dealer',
           title: state.myOrg?.name ?? state.user?.orgName ?? 'Dealer',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -260,6 +260,14 @@ class DealerDashboardScreen extends StatelessWidget {
                           subtitle: '${state.stockCount} serials',
                           onTap: () => state.go('lStock'),
                         ),
+                        QuickActionCard(
+                          icon: const AppIcon(AppIcons.inbox, size: 18),
+                          iconColor: AppColors.gold,
+                          iconBg: AppColors.gold.withValues(alpha: 0.12),
+                          title: 'Incoming stock',
+                          subtitle: 'What your distributor sent',
+                          onTap: () => state.go('lIncoming'),
+                        ),
                       ],
                     ),
                   ),
@@ -300,6 +308,7 @@ class DealerDashboardScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 10),
                   if (topSales.isEmpty)
                     const EntranceIn(
                       index: 4,

@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../widgets/upload_toggle.dart';
 
 class AdminTransferNewScreen extends StatefulWidget {
   const AdminTransferNewScreen({super.key, required this.state});
@@ -81,38 +82,40 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                     keyboardType: TextInputType.number,
                     onChanged: s.setTEnd,
                   ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 11,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.pageBackground,
-                      borderRadius: BorderRadius.circular(AppRadii.sm),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Units in this range',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
+                  if (s.tCount != '—') ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.pageBackground,
+                        borderRadius: BorderRadius.circular(AppRadii.sm),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Units in this range',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
-                        ),
-                        Text(
-                          s.tCount,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.forest,
+                          Text(
+                            s.tCount,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.forest,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                   if (s.tSerials.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Wrap(
@@ -135,6 +138,18 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                       ),
                     ],
                   ],
+                  const SizedBox(height: 18),
+                  const EyebrowLabel('Invoice (optional)'),
+                  const SizedBox(height: 9),
+                  InvoiceAttachSection(
+                    invoiceBytes: s.tInvoiceBytes,
+                    invoiceMeta: s.tInvoiceMeta,
+                    attaching: s.tAttachingInvoice,
+                    error: s.tInvoiceErr,
+                    onTakePhoto: s.attachTransferPhoto,
+                    onChoosePhoto: s.attachTransferFromGallery,
+                    onClear: s.clearTransferInvoice,
+                  ),
                   const SizedBox(height: 16),
                   const InfoCard(
                     title: 'How ranges work',

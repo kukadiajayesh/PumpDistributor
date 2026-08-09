@@ -28,6 +28,7 @@ class AdminReturnsScreen extends StatelessWidget {
                   children: [
                     for (final (i, r) in state.returns.indexed) ...[
                       EntranceIn(
+                        key: ValueKey(r.id),
                         index: i,
                         child: _ReturnCard(
                           item: r,
@@ -91,7 +92,7 @@ class _ReturnCard extends StatelessWidget {
                       ),
                       if (!seen)
                         const StatusPill(
-                          label: 'pending',
+                          label: 'unread',
                           tint: Color(0x24ED3835),
                           color: Color(0xFFC22E2B),
                         ),

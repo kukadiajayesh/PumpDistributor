@@ -96,14 +96,6 @@ class AdminDashboardScreen extends StatelessWidget {
                           subtitle: 'Full chain of custody',
                           onTap: () => state.go('aLookup'),
                         ),
-                        QuickActionCard(
-                          icon: const AppIcon(AppIcons.chartColumn, size: 18),
-                          iconColor: AppColors.orange,
-                          iconBg: AppColors.orange.withValues(alpha: 0.16),
-                          title: 'Reports',
-                          subtitle: 'Export CSV',
-                          onTap: () => state.go('aReports'),
-                        ),
                       ],
                     ),
                   ),
@@ -145,6 +137,7 @@ class AdminDashboardScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 10),
                   if (topTransfers.isEmpty)
                     const EntranceIn(
                       index: 4,

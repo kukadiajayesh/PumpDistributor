@@ -36,18 +36,18 @@ class OrgCreatedScreen extends StatelessWidget {
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 64,
-                height: 64,
+                width: 96,
+                height: 96,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
                 child: const AppIcon(
                   AppIcons.check,
-                  size: 30,
+                  size: 46,
                   strokeWidth: 2.2,
                   color: Colors.white,
                 ),
@@ -55,6 +55,7 @@ class OrgCreatedScreen extends StatelessWidget {
               const SizedBox(height: 22),
               Text(
                 '$noun created',
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
@@ -67,6 +68,7 @@ class OrgCreatedScreen extends StatelessWidget {
                 s.orgDoneSent
                     ? 'They will get an email to set their own password.'
                     : 'The account exists, but the email did not go out.',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
                   color: Colors.white.withValues(alpha: 0.78),

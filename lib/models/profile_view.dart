@@ -86,7 +86,6 @@ class ProfileView {
           orgName,
           action: ProfileAction.companyDetails,
         ),
-        const ProfileRow('Warranty policy', '3 / 6 / 9 / 12 months'),
         const ProfileRow('Change password', '', action: ProfileAction.changePassword),
       ],
       // A distributor's and a dealer's own figures stay put — they have no
@@ -96,7 +95,6 @@ class ProfileView {
         ProfileRow('Business details', user.orgId),
         ProfileRow('My dealers', '${metrics.dealerCount}'),
         ProfileRow('My stock', '${metrics.stockOnHand}'),
-        const ProfileRow('Warranty policy', 'View only'),
         const ProfileRow('Change password', '', action: ProfileAction.changePassword),
       ],
       OrgRole.dealer => [
@@ -104,7 +102,6 @@ class ProfileView {
         ProfileRow('Business details', user.orgId),
         ProfileRow('Stock on hand', '${metrics.stockOnHand}'),
         ProfileRow('Sales this month', '${metrics.salesThisMonth}'),
-        const ProfileRow('Warranty policy', 'View only'),
         const ProfileRow('Change password', '', action: ProfileAction.changePassword),
       ],
     };

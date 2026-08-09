@@ -135,7 +135,7 @@ class _DistributorRow extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${distributor.id} · ${distributor.place}',
+                          distributor.place,
                           style: const TextStyle(
                             fontSize: 11,
                             color: AppColors.textSecondary,

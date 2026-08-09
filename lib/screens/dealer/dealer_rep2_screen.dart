@@ -4,15 +4,34 @@ import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
-import '../../widgets/radio_option_tile.dart';
+import '../../widgets/inputs.dart';
 
-class DealerRep2Screen extends StatelessWidget {
+class DealerRep2Screen extends StatefulWidget {
   const DealerRep2Screen({super.key, required this.state});
   final AppState state;
 
   @override
+  State<DealerRep2Screen> createState() => _DealerRep2ScreenState();
+}
+
+class _DealerRep2ScreenState extends State<DealerRep2Screen> {
+  late final TextEditingController _newSerial;
+
+  @override
+  void initState() {
+    super.initState();
+    _newSerial = TextEditingController(text: widget.state.rNew);
+  }
+
+  @override
+  void dispose() {
+    _newSerial.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final s = state;
+    final s = widget.state;
     return Container(
       color: Colors.white,
       child: Column(
@@ -68,27 +87,37 @@ class DealerRep2Screen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  EyebrowLabel('Available in your stock · ${s.stockCount}'),
+                  EyebrowLabel('Replacement serial number · ${s.stockCount} in stock'),
                   const SizedBox(height: 9),
-                  if (s.replacementOptions.isEmpty)
-                    const Text(
-                      'You have no units in stock to swap in.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
+                  PlainField(
+                    controller: _newSerial,
+                    placeholder: '06260145',
+                    mono: true,
+                    height: 60,
+                    fontSize: 24,
+                    error: s.rNewMissing,
+                    keyboardType: TextInputType.number,
+                    onChanged: s.setRNew,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    s.rNewChecking
+                        ? 'Checking your stock…'
+                        : 'Must be a unit currently in your stock, not the one being swapped out.',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                      height: 1.5,
                     ),
-                  for (final o in s.replacementOptions) ...[
-                    RadioOptionTile(
-                      title: o.serial,
-                      subtitle: o.note,
-                      selected: s.rNew == o.serial,
-                      onTap: () => s.pickReplacement(o.serial),
-                      mono: true,
+                  ),
+                  if (s.rNewMissing) ...[
+                    const SizedBox(height: 16),
+                    const ErrorBanner(
+                      message:
+                          'That serial is not in your stock. Enter a unit you currently hold to swap in.',
                     ),
-                    const SizedBox(height: 8),
                   ],
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 18),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,

@@ -22,7 +22,6 @@ const screens = [
   'aReturns',
   'aReturnDetail',
   'aSales',
-  'aReports',
   'aNotif',
   'aLookup',
   'dDash',
@@ -142,11 +141,6 @@ void main() {
     await show(s8, 'lRep1/found');
     s8.setRSerial('06250000');
     await show(s8, 'lRep1/missing');
-
-    // reports toast
-    final s10 = AppState()..screen = 'aReports';
-    s10.flash('Sales register.csv exported to Downloads');
-    await show(s10, 'aReports/toast');
 
     // login error + busy
     final s11 = AppState()..screen = 'login';

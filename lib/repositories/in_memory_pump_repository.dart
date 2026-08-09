@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../models/metrics.dart';
 import '../models/notification_record.dart';
 import '../models/organization.dart';
@@ -787,11 +789,13 @@ class InMemoryPumpRepository implements PumpRepository {
 
     final ranges = <StockRange>[];
     for (final entry in byDelivery.entries) {
+      final transferId = entry.key.isEmpty ? null : entry.key;
       ranges.addAll(
         StockSnapshot.groupIntoRanges(
           entry.value.map((r) => r.serial).toList(),
-          transferId: entry.key.isEmpty ? null : entry.key,
+          transferId: transferId,
           receivedOn: entry.value.first.receivedOn,
+          fromName: transferId == null ? null : _transfers[transferId]?.fromName,
         ),
       );
     }
@@ -1201,8 +1205,49 @@ class InMemoryPumpRepository implements PumpRepository {
   }
 
   @override
+  Future<List<TransferRecord>> transfersTo(
+    String orgId, {
+    int limit = 50,
+  }) async {
+    final list = _transfers.values.where((t) => t.toOrgId == orgId).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return list.take(limit).toList();
+  }
+
+  @override
   Future<TransferRecord?> transfer(String transferId) async =>
       _transfers[transferId];
+
+  /// Fixture storage backing `uploadTransferInvoice`/`downloadTransferInvoice`
+  /// — there is no real bucket without Supabase configured, but keeping the
+  /// bytes in memory (rather than faking a path like the sales flow does)
+  /// lets the whole attach-and-view flow demo end to end.
+  final Map<String, Uint8List> _fakeInvoiceStorage = {};
+
+  @override
+  Future<String> uploadTransferInvoice({
+    required String fromOrgId,
+    required String toOrgId,
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final path =
+        '$fromOrgId/$toOrgId/${DateTime.now().millisecondsSinceEpoch}_$filename';
+    _fakeInvoiceStorage[path] = bytes;
+    return path;
+  }
+
+  @override
+  Future<Uint8List> downloadTransferInvoice(String path) async {
+    final bytes = _fakeInvoiceStorage[path];
+    if (bytes == null) {
+      throw const RepositoryException(
+        RepoFailureKind.unavailable,
+        'That invoice is no longer available.',
+      );
+    }
+    return bytes;
+  }
 
   @override
   Future<TransferRecord> createTransfer({
@@ -1210,6 +1255,8 @@ class InMemoryPumpRepository implements PumpRepository {
     required String toOrgId,
     required String serialStart,
     required String serialEnd,
+    String? invoicePath,
+    String? invoiceMeta,
   }) async {
     final start = int.tryParse(serialStart);
     final end = int.tryParse(serialEnd);
@@ -1288,6 +1335,8 @@ class InMemoryPumpRepository implements PumpRepository {
       serialEnd: serialEnd,
       qty: end - start + 1,
       createdAt: now,
+      invoicePath: invoicePath,
+      invoiceMeta: invoiceMeta,
     );
     _transfers[id] = record;
     return record;

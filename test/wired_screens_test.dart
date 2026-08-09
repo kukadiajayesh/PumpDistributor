@@ -93,8 +93,9 @@ void main() {
 
       expect(find.text('46'), findsOneWidget);
       expect(find.text('06260101 – 06260146'), findsOneWidget);
-      // Range is labelled with the transfer that delivered it.
-      expect(find.textContaining('TRF-D-0881'), findsOneWidget);
+      // Range is labelled with who sent it, not the transfer's raw code.
+      // EyebrowLabel renders its text upper-cased.
+      expect(find.textContaining('KRISHNA AGRI DISTRIBUTORS'), findsOneWidget);
       expect(find.textContaining('+ 38 more serials'), findsOneWidget);
     });
 
@@ -233,13 +234,13 @@ void main() {
       );
     });
 
-    testWidgets('an escalation shows pending until Admin opens it', (
+    testWidgets('an escalation shows unread until Admin opens it', (
       tester,
     ) async {
       final state = await pumpAs(tester, admin, 'aReturns');
 
       // Nothing has been opened yet this session, so every entry is unseen.
-      expect(find.text('PENDING'), findsWidgets);
+      expect(find.text('UNREAD'), findsWidgets);
 
       final target = state.returns.firstWhere((r) => r.id == 'RTN-0042');
       state.openReturn(target);
@@ -251,7 +252,7 @@ void main() {
       final stillPending = state.returns
           .where((r) => r.id != 'RTN-0042')
           .where((r) => !state.returnSeen(r.id));
-      expect(find.text('PENDING'), findsNWidgets(stillPending.length));
+      expect(find.text('UNREAD'), findsNWidgets(stillPending.length));
     });
 
     testWidgets('distributor directory shows counts and searches', (

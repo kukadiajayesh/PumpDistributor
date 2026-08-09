@@ -33,18 +33,18 @@ class AdminTransferDoneScreen extends StatelessWidget {
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 64,
-                height: 64,
+                width: 96,
+                height: 96,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
                 child: const AppIcon(
                   AppIcons.check,
-                  size: 30,
+                  size: 46,
                   strokeWidth: 2.2,
                   color: Colors.white,
                 ),
@@ -52,6 +52,7 @@ class AdminTransferDoneScreen extends StatelessWidget {
               const SizedBox(height: 22),
               const Text(
                 'Transfer complete',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
@@ -63,12 +64,25 @@ class AdminTransferDoneScreen extends StatelessWidget {
               Text(
                 '${transfer.qty} units are now with '
                 '${transfer.toName ?? transfer.toOrgId}.',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
                   color: Colors.white.withValues(alpha: 0.78),
                   height: 1.55,
                 ),
               ),
+              if ((transfer.fromName ?? '').isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Sent by ${transfer.fromName}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.white.withValues(alpha: 0.6),
+                    height: 1.5,
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               Container(
                 width: double.infinity,
@@ -95,14 +109,61 @@ class AdminTransferDoneScreen extends StatelessWidget {
                       child: Divider(height: 1),
                     ),
                     KeyValueRow(label: 'Range', value: transfer.rangeLabel, mono: true),
-                    const SizedBox(height: 14),
-                    KeyValueRow(
-                      label: 'To',
-                      value: [
-                        transfer.toName ?? transfer.toOrgId,
-                        if ((transfer.toPlace ?? '').isNotEmpty) transfer.toPlace!,
-                      ].join(' · '),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: Divider(height: 1),
                     ),
+                    const EyebrowLabel('Distributor'),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.forest.withValues(alpha: 0.08),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const AppIcon(
+                            AppIcons.users,
+                            size: 18,
+                            color: AppColors.forest,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                transfer.toName ?? transfer.toOrgId,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                transfer.toPlace ?? '',
+                                style: monoStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if ((transfer.toMobile ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      KeyValueRow(label: 'Mobile', value: transfer.toMobile!, mono: true),
+                    ],
+                    if ((transfer.toGst ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      KeyValueRow(label: 'GST', value: transfer.toGst!, mono: true),
+                    ],
                   ],
                 ),
               ),

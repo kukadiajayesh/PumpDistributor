@@ -3,6 +3,25 @@ import '../theme/app_icons.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 
+/// Grab handle at the top of a bottom sheet panel (org picker, filter
+/// sheets). The scrim/slide/alignment belong to `BottomSheetPresence` in the
+/// router — this is just the visual affordance.
+class SheetDragHandle extends StatelessWidget {
+  const SheetDragHandle({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      width: 38,
+      height: 4,
+      decoration: BoxDecoration(
+        color: AppColors.chipGrey,
+        borderRadius: BorderRadius.circular(2),
+      ),
+    ),
+  );
+}
+
 /// Small uppercase, wide-tracked label used as a section eyebrow.
 class EyebrowLabel extends StatelessWidget {
   const EyebrowLabel(
@@ -605,63 +624,69 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     // Full width even inside a `crossAxisAlignment: start` column — those
     // shrink an unconstrained child to its content size and left-align it,
-    // which threw the icon/title off the section's actual center.
+    // which threw the icon/title off the section's actual center. Centered
+    // vertically too, so a screen that's just an `Expanded` full of this
+    // (an empty list, a search miss) reads as the page's one focal point
+    // rather than sitting flush against the top.
     return SizedBox(
       width: double.infinity,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 56),
-        child: Column(
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: const BoxDecoration(
-                color: AppColors.emptyDot,
-                shape: BoxShape.circle,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 56),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: const BoxDecoration(
+                  color: AppColors.emptyDot,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: AppIcon(icon, size: 28, color: AppColors.textFaint),
+                ),
               ),
-              child: Center(
-                child: AppIcon(icon, size: 28, color: AppColors.textFaint),
+              const SizedBox(height: 18),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+              const SizedBox(height: 6),
+              Text(
+                body,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                  height: 1.55,
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-                height: 1.55,
-              ),
-            ),
-            if (ctaLabel != null) ...[
-              const SizedBox(height: 20),
-              OutlinedButton(
-                onPressed: onCta,
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: AppColors.goldFill,
-                  minimumSize: const Size(0, 46),
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  side: const BorderSide(color: AppColors.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
+              if (ctaLabel != null) ...[
+                const SizedBox(height: 20),
+                OutlinedButton(
+                  onPressed: onCta,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.goldFill,
+                    minimumSize: const Size(0, 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    side: const BorderSide(color: AppColors.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                    ),
+                  ),
+                  child: Text(
+                    ctaLabel!,
+                    style: actionLabelStyle(color: AppColors.forest, size: 11),
                   ),
                 ),
-                child: Text(
-                  ctaLabel!,
-                  style: actionLabelStyle(color: AppColors.forest, size: 11),
-                ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

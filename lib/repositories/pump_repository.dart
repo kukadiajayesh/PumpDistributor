@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../models/metrics.dart';
 import '../models/notification_record.dart';
 import '../models/organization.dart';
@@ -177,6 +179,10 @@ abstract class PumpRepository {
   /// Transfers [orgId] has sent, newest first.
   Future<List<TransferRecord>> transfersFrom(String orgId, {int limit = 50});
 
+  /// Transfers [orgId] has received, newest first — backs the read-only
+  /// "Incoming stock" screens (distributor and dealer).
+  Future<List<TransferRecord>> transfersTo(String orgId, {int limit = 50});
+
   /// One transfer by id.
   Future<TransferRecord?> transfer(String transferId);
 
@@ -191,7 +197,23 @@ abstract class PumpRepository {
     required String toOrgId,
     required String serialStart,
     required String serialEnd,
+    String? invoicePath,
+    String? invoiceMeta,
   });
+
+  /// Uploads a (already-compressed) invoice photo ahead of [createTransfer],
+  /// returning the stored path to pass in as `invoicePath`. Object storage
+  /// is keyed by both orgs so its own access policy can be checked from the
+  /// path alone, without a transfers row existing yet.
+  Future<String> uploadTransferInvoice({
+    required String fromOrgId,
+    required String toOrgId,
+    required Uint8List bytes,
+    required String filename,
+  });
+
+  /// Fetches a previously uploaded invoice photo for viewing.
+  Future<Uint8List> downloadTransferInvoice(String path);
 
   // -------------------------------------------------------------- returns ---
 

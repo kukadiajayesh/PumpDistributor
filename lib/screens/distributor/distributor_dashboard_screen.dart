@@ -18,7 +18,7 @@ class DistributorDashboardScreen extends StatelessWidget {
     return Column(
       children: [
         BrandHeader(
-          eyebrow: 'Distributor · ${state.orgId}',
+          eyebrow: 'Distributor',
           title: state.myOrg?.name ?? state.user?.orgName ?? 'Distributor',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -100,6 +100,14 @@ class DistributorDashboardScreen extends StatelessWidget {
                           subtitle: 'GST optional',
                           onTap: () => state.go('dDealerNew'),
                         ),
+                        QuickActionCard(
+                          icon: const AppIcon(AppIcons.inbox, size: 18),
+                          iconColor: AppColors.forest,
+                          iconBg: AppColors.forest.withValues(alpha: 0.1),
+                          title: 'Incoming stock',
+                          subtitle: 'What Admin has sent you',
+                          onTap: () => state.go('dIncoming'),
+                        ),
                       ],
                     ),
                   ),
@@ -140,6 +148,7 @@ class DistributorDashboardScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 10),
                   AppCard(
                     padding: EdgeInsets.zero,
                     child: Column(

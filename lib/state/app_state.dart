@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/foundation.dart';
+import 'package:image_cropper/image_cropper.dart';
+import 'package:image_picker/image_picker.dart';
 import '../models/app_user.dart';
 import '../models/metrics.dart';
 import '../models/notification_record.dart';
@@ -16,13 +19,24 @@ import '../repositories/pump_repository.dart';
 import '../services/auth_service.dart';
 import '../util/dates.dart';
 import '../util/debug_fill.dart';
-import '../util/format.dart';
+import '../util/image_compress.dart';
 
 /// Which account sheet the profile screen has open, if any.
 enum AccountSheet { name, company, password }
 
 /// Which "send to" org picker sheet a transfer screen has open, if any.
 enum OrgPickerTarget { distributor, dealer }
+
+/// What an open [OrgPickerTarget] sheet's pick applies to — the shared org
+/// picker is reused by both the transfer "send to" fields and the sales
+/// filter's distributor/dealer fields, and [AppState.pickOrg] needs to know
+/// which one to write back to.
+enum OrgPickerPurpose { transferTarget, salesFilter }
+
+/// `'Photo · N KB'` — shared display label for a locally-held transfer
+/// invoice, before and after upload.
+String _invoiceMetaLabel(Uint8List bytes) =>
+    'Photo · ${(bytes.lengthInBytes / 1024).round()} KB';
 
 /// Single flat app state + business logic, ported 1:1 from the prototype's
 /// `class Component extends DCLogic { state = {...} ... }`. One instance is
@@ -700,8 +714,10 @@ class AppState extends ChangeNotifier {
         .toList();
   }
 
-  List<SaleRecord> get networkSalesFiltered => _filterSales(networkSales);
-  List<SaleRecord> get mySalesFiltered => _filterSales(mySales);
+  List<SaleRecord> get networkSalesFiltered =>
+      _applySalesFilters(_filterSales(networkSales));
+  List<SaleRecord> get mySalesFiltered =>
+      _applySalesFilters(_filterSales(mySales));
 
   List<SaleRecord> _filterSales(List<SaleRecord> source) {
     final needle = q.trim().toLowerCase();
@@ -717,6 +733,149 @@ class AppState extends ChangeNotifier {
               (s.dealerName ?? '').toLowerCase().contains(needle),
         )
         .toList();
+  }
+
+  // ---- sales list filters (admin / distributor / dealer) --------------------
+  // Shared across every sales screen — which sections actually show in
+  // `SalesFilterSheet` depends on `orgRole` (a dealer only ever sees their
+  // own sales, so there's no dealer/distributor picker for them), but the
+  // underlying state and filtering logic is the same for all three.
+  //
+  // Edits inside the sheet only touch the `...Draft` fields below — the
+  // applied fields (and the list they filter) don't move until `Done` calls
+  // [applySalesFilter]. Dismissing the sheet any other way (scrim tap, back
+  // press) just closes it and leaves the draft to be discarded: the next
+  // [openSalesFilter] re-seeds the draft from what's actually applied.
+  bool salesFilterOpen = false;
+  DateTime? salesFilterFrom;
+  DateTime? salesFilterTo;
+
+  /// At most one dealer / distributor at a time — picked from the searchable
+  /// [OrgPickerSheet] rather than an inline multi-select list.
+  String? salesFilterDealerId;
+  String? salesFilterDistributorId;
+
+  DateTime? salesFilterDraftFrom;
+  DateTime? salesFilterDraftTo;
+  String? salesFilterDraftDealerId;
+  String? salesFilterDraftDistributorId;
+
+  void openSalesFilter() {
+    salesFilterDraftFrom = salesFilterFrom;
+    salesFilterDraftTo = salesFilterTo;
+    salesFilterDraftDealerId = salesFilterDealerId;
+    salesFilterDraftDistributorId = salesFilterDistributorId;
+    salesFilterOpen = true;
+    notifyListeners();
+  }
+
+  void closeSalesFilter() {
+    salesFilterOpen = false;
+    notifyListeners();
+  }
+
+  /// Commits the sheet's draft as the active filter and closes it — what
+  /// `Done` does. Everything picked before this point only affected the
+  /// sheet's own fields.
+  void applySalesFilter() {
+    salesFilterFrom = salesFilterDraftFrom;
+    salesFilterTo = salesFilterDraftTo;
+    salesFilterDealerId = salesFilterDraftDealerId;
+    salesFilterDistributorId = salesFilterDraftDistributorId;
+    salesFilterOpen = false;
+    notifyListeners();
+  }
+
+  void setSalesFilterDraftFrom(DateTime? v) {
+    salesFilterDraftFrom = v;
+    notifyListeners();
+  }
+
+  void setSalesFilterDraftTo(DateTime? v) {
+    salesFilterDraftTo = v;
+    notifyListeners();
+  }
+
+  void setSalesFilterDraftDealer(String? id) {
+    salesFilterDraftDealerId = id;
+    notifyListeners();
+  }
+
+  void setSalesFilterDraftDistributor(String? id) {
+    salesFilterDraftDistributorId = id;
+    notifyListeners();
+  }
+
+  /// Resets the sheet's own fields — still only takes effect once `Done` is
+  /// pressed, same as any other edit inside it.
+  void clearSalesFilters() {
+    salesFilterDraftFrom = null;
+    salesFilterDraftTo = null;
+    salesFilterDraftDealerId = null;
+    salesFilterDraftDistributorId = null;
+    notifyListeners();
+  }
+
+  bool get salesFiltersActive =>
+      salesFilterFrom != null ||
+      salesFilterTo != null ||
+      salesFilterDealerId != null ||
+      salesFilterDistributorId != null;
+
+  bool get salesFilterDraftActive =>
+      salesFilterDraftFrom != null ||
+      salesFilterDraftTo != null ||
+      salesFilterDraftDealerId != null ||
+      salesFilterDraftDistributorId != null;
+
+  /// The sheet's currently-picked dealer/distributor, resolved for its
+  /// picker fields — reflects the draft, not what's applied yet.
+  OrgSummary? get salesFilterDealerOrg =>
+      dealers.where((o) => o.id == salesFilterDraftDealerId).firstOrNull;
+
+  OrgSummary? get salesFilterDistributorOrg => distributors
+      .where((o) => o.id == salesFilterDraftDistributorId)
+      .firstOrNull;
+
+  /// The distributor a dealer reports to, resolved via the loaded directory
+  /// — a sale only carries `dealerOrgId`, not its distributor.
+  String? _distributorOf(String dealerOrgId) {
+    for (final d in dealers) {
+      if (d.id == dealerOrgId) return d.org.parentId;
+    }
+    return null;
+  }
+
+  List<SaleRecord> _applySalesFilters(List<SaleRecord> source) {
+    if (!salesFiltersActive) return source;
+    return source.where((s) {
+      if (salesFilterFrom != null) {
+        final from = DateTime(
+          salesFilterFrom!.year,
+          salesFilterFrom!.month,
+          salesFilterFrom!.day,
+        );
+        final sold = DateTime(s.soldOn.year, s.soldOn.month, s.soldOn.day);
+        if (sold.isBefore(from)) return false;
+      }
+      if (salesFilterTo != null) {
+        final to = DateTime(
+          salesFilterTo!.year,
+          salesFilterTo!.month,
+          salesFilterTo!.day,
+        );
+        final sold = DateTime(s.soldOn.year, s.soldOn.month, s.soldOn.day);
+        if (sold.isAfter(to)) return false;
+      }
+      if (salesFilterDealerId != null && s.dealerOrgId != salesFilterDealerId) {
+        return false;
+      }
+      if (salesFilterDistributorId != null &&
+          _distributorOf(s.dealerOrgId) != salesFilterDistributorId) {
+        return false;
+      }
+      return true;
+    }).toList();
   }
 
   /// A flash survives exactly one navigation, then the next one clears it.
@@ -900,22 +1059,41 @@ class AppState extends ChangeNotifier {
   /// list rather than render a card full of blanks.
   bool get hasOrgCreated => orgDoneId.isNotEmpty;
 
-  // ---- org picker sheet (used by the transfer screens) ---------------------
-  // Tapping the "send to" field opens a full-list, searchable sheet rather
-  // than filtering inline on the page — the directory can be much longer
-  // than fits comfortably in a page-level picker. Picking a row both applies
-  // the selection and closes the sheet.
+  // ---- org picker sheet (used by the transfer screens and sales filter) ----
+  // Tapping the "send to" field — or the sales filter's distributor/dealer
+  // field — opens a full-list, searchable sheet rather than filtering inline
+  // on the page — the directory can be much longer than fits comfortably in
+  // a page-level picker. Picking a row both applies the selection and closes
+  // the sheet. [orgPickerPurpose] is what tells [pickOrg] which fields to
+  // write the pick back to.
   OrgPickerTarget? orgPicker;
+  OrgPickerPurpose orgPickerPurpose = OrgPickerPurpose.transferTarget;
   String orgPickerQuery = '';
 
   void openDistributorPicker() {
     orgPicker = OrgPickerTarget.distributor;
+    orgPickerPurpose = OrgPickerPurpose.transferTarget;
     orgPickerQuery = '';
     notifyListeners();
   }
 
   void openDealerPicker() {
     orgPicker = OrgPickerTarget.dealer;
+    orgPickerPurpose = OrgPickerPurpose.transferTarget;
+    orgPickerQuery = '';
+    notifyListeners();
+  }
+
+  void openSalesFilterDistributorPicker() {
+    orgPicker = OrgPickerTarget.distributor;
+    orgPickerPurpose = OrgPickerPurpose.salesFilter;
+    orgPickerQuery = '';
+    notifyListeners();
+  }
+
+  void openSalesFilterDealerPicker() {
+    orgPicker = OrgPickerTarget.dealer;
+    orgPickerPurpose = OrgPickerPurpose.salesFilter;
     orgPickerQuery = '';
     notifyListeners();
   }
@@ -931,13 +1109,25 @@ class AppState extends ChangeNotifier {
   }
 
   void pickOrg(String id) {
-    switch (orgPicker) {
-      case OrgPickerTarget.distributor:
-        tTo = id;
-      case OrgPickerTarget.dealer:
-        dtTo = id;
-      case null:
-        break;
+    switch (orgPickerPurpose) {
+      case OrgPickerPurpose.transferTarget:
+        switch (orgPicker) {
+          case OrgPickerTarget.distributor:
+            tTo = id;
+          case OrgPickerTarget.dealer:
+            dtTo = id;
+          case null:
+            break;
+        }
+      case OrgPickerPurpose.salesFilter:
+        switch (orgPicker) {
+          case OrgPickerTarget.distributor:
+            salesFilterDraftDistributorId = id;
+          case OrgPickerTarget.dealer:
+            salesFilterDraftDealerId = id;
+          case null:
+            break;
+        }
     }
     orgPicker = null;
     notifyListeners();
@@ -966,8 +1156,270 @@ class AppState extends ChangeNotifier {
     return source.where((o) => o.name.toLowerCase().contains(needle)).toList();
   }
 
+  // ---- admin: transfer list filters -----------------------------------------
+  // Applied against the already-loaded `transfers` batch — there's no
+  // pagination anywhere in the app yet, so this narrows within the most
+  // recent load rather than re-querying the backend.
+  //
+  // Same draft/apply split as the sales filter above: the sheet only edits
+  // the `...Draft` fields, and the applied fields (what `transfersFiltered`
+  // actually reads) only move once `Done` calls [applyTransferFilter].
+  bool transferFilterOpen = false;
+  DateTime? transferFilterFrom;
+  DateTime? transferFilterTo;
+  Set<String> transferFilterOrgIds = {};
+  String transferFilterSerialStart = '';
+  String transferFilterSerialEnd = '';
+
+  DateTime? transferFilterDraftFrom;
+  DateTime? transferFilterDraftTo;
+  Set<String> transferFilterDraftOrgIds = {};
+  String transferFilterDraftSerialStart = '';
+  String transferFilterDraftSerialEnd = '';
+
+  void openTransferFilter() {
+    transferFilterDraftFrom = transferFilterFrom;
+    transferFilterDraftTo = transferFilterTo;
+    transferFilterDraftOrgIds = {...transferFilterOrgIds};
+    transferFilterDraftSerialStart = transferFilterSerialStart;
+    transferFilterDraftSerialEnd = transferFilterSerialEnd;
+    transferFilterOpen = true;
+    notifyListeners();
+  }
+
+  void closeTransferFilter() {
+    transferFilterOpen = false;
+    notifyListeners();
+  }
+
+  /// Commits the sheet's draft as the active filter and closes it — what
+  /// `Done` does.
+  void applyTransferFilter() {
+    transferFilterFrom = transferFilterDraftFrom;
+    transferFilterTo = transferFilterDraftTo;
+    transferFilterOrgIds = {...transferFilterDraftOrgIds};
+    transferFilterSerialStart = transferFilterDraftSerialStart;
+    transferFilterSerialEnd = transferFilterDraftSerialEnd;
+    transferFilterOpen = false;
+    notifyListeners();
+  }
+
+  void setTransferFilterDraftFrom(DateTime? v) {
+    transferFilterDraftFrom = v;
+    notifyListeners();
+  }
+
+  void setTransferFilterDraftTo(DateTime? v) {
+    transferFilterDraftTo = v;
+    notifyListeners();
+  }
+
+  void toggleTransferFilterDraftOrg(String id) {
+    if (!transferFilterDraftOrgIds.add(id)) {
+      transferFilterDraftOrgIds.remove(id);
+    }
+    notifyListeners();
+  }
+
+  void setTransferFilterDraftSerialStart(String v) {
+    transferFilterDraftSerialStart = v;
+    notifyListeners();
+  }
+
+  void setTransferFilterDraftSerialEnd(String v) {
+    transferFilterDraftSerialEnd = v;
+    notifyListeners();
+  }
+
+  /// Resets the sheet's own fields — still only takes effect once `Done` is
+  /// pressed, same as any other edit inside it.
+  void clearTransferFilters() {
+    transferFilterDraftFrom = null;
+    transferFilterDraftTo = null;
+    transferFilterDraftOrgIds = {};
+    transferFilterDraftSerialStart = '';
+    transferFilterDraftSerialEnd = '';
+    notifyListeners();
+  }
+
+  bool get transferFiltersActive =>
+      transferFilterFrom != null ||
+      transferFilterTo != null ||
+      transferFilterOrgIds.isNotEmpty ||
+      transferFilterSerialStart.isNotEmpty ||
+      transferFilterSerialEnd.isNotEmpty;
+
+  bool get transferFilterDraftActive =>
+      transferFilterDraftFrom != null ||
+      transferFilterDraftTo != null ||
+      transferFilterDraftOrgIds.isNotEmpty ||
+      transferFilterDraftSerialStart.isNotEmpty ||
+      transferFilterDraftSerialEnd.isNotEmpty;
+
+  /// `transfers`, narrowed by whichever filters above are set.
+  List<TransferRecord> get transfersFiltered {
+    if (!transferFiltersActive) return transfers;
+    return transfers.where((t) {
+      if (transferFilterFrom != null) {
+        final from = DateTime(
+          transferFilterFrom!.year,
+          transferFilterFrom!.month,
+          transferFilterFrom!.day,
+        );
+        final created = DateTime(
+          t.createdAt.year,
+          t.createdAt.month,
+          t.createdAt.day,
+        );
+        if (created.isBefore(from)) return false;
+      }
+      if (transferFilterTo != null) {
+        final to = DateTime(
+          transferFilterTo!.year,
+          transferFilterTo!.month,
+          transferFilterTo!.day,
+        );
+        final created = DateTime(
+          t.createdAt.year,
+          t.createdAt.month,
+          t.createdAt.day,
+        );
+        if (created.isAfter(to)) return false;
+      }
+      if (transferFilterOrgIds.isNotEmpty &&
+          !transferFilterOrgIds.contains(t.toOrgId)) {
+        return false;
+      }
+      if (transferFilterSerialStart.isNotEmpty &&
+          t.serialEnd.compareTo(transferFilterSerialStart) < 0) {
+        return false;
+      }
+      if (transferFilterSerialEnd.isNotEmpty &&
+          t.serialStart.compareTo(transferFilterSerialEnd) > 0) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  // ---- transfer invoice attach (shared by admin + distributor) --------------
+  // Unlike the sales flow's attachPhoto/attachPdf, this is a real pick or
+  // capture, cropped and compressed to ~1024 KB (util/image_compress.dart).
+  // The upload itself is deliberately *not* done here — it only happens once
+  // the transfer is actually submitted (see createTransfer()/
+  // createDealerTransfer()), so picking a photo and then abandoning the form
+  // never leaves an orphaned file in the `transfer-invoices` bucket. Shared
+  // between the two new-transfer flows below since the mechanics are
+  // identical regardless of which one calls it (mirrors how `_serialPreview`
+  // already backs both `tSerials`/`dtSerials`).
+  final ImagePicker _imagePicker = ImagePicker();
+
+  // Forest green, matched by hex rather than importing AppColors — AppState
+  // otherwise has no dependency on the theme layer, and this is just a
+  // native crop screen's toolbar tint, not a real UI concern of this class.
+  static const _forest = Color(0xFF163726);
+
+  Future<({Uint8List bytes, String filename})?> _pickAndCompress(
+    ImageSource source,
+  ) async {
+    final picked = await _imagePicker.pickImage(source: source, imageQuality: 92);
+    if (picked == null) return null;
+
+    // Cancelling the crop abandons the whole attach, same as cancelling the
+    // picker — there's no picked-but-uncropped state to fall back to.
+    final cropped = await ImageCropper().cropImage(
+      sourcePath: picked.path,
+      compressFormat: ImageCompressFormat.jpg,
+      compressQuality: 95,
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: 'Crop invoice',
+          toolbarColor: _forest,
+          toolbarWidgetColor: const Color(0xFFFFFFFF),
+          activeControlsWidgetColor: _forest,
+          lockAspectRatio: false,
+        ),
+        IOSUiSettings(title: 'Crop invoice'),
+      ],
+    );
+    if (cropped == null) return null;
+
+    final original = await cropped.readAsBytes();
+    final compressed = await compressToTargetSize(original);
+    return (
+      bytes: compressed,
+      filename: picked.name.isEmpty ? 'invoice.jpg' : picked.name,
+    );
+  }
+
+  /// Session-only cache so the invoice card on a transfer's detail screen
+  /// doesn't re-fetch every rebuild. Screens never call [repository]
+  /// directly anywhere in this app — this keeps that boundary for viewing
+  /// too, not just attaching.
+  final Map<String, Uint8List> _invoiceImageCache = {};
+
+  Future<Uint8List?> loadInvoiceImage(String path) async {
+    final cached = _invoiceImageCache[path];
+    if (cached != null) return cached;
+    try {
+      final bytes = await repository.downloadTransferInvoice(path);
+      _invoiceImageCache[path] = bytes;
+      return bytes;
+    } on RepositoryException {
+      return null;
+    }
+  }
+
   // ---- admin: new transfer -------------------------------------------------
-  String tTo = 'DST-014', tStart = '', tEnd = '', tErr = '';
+  // Starts empty so `_applyDefaultPickers` seeds it from the real directory
+  // once loaded — a hardcoded id here would be a fixture from the in-memory
+  // repository, not a real org, and would fail the FK check on submit.
+  String tTo = '', tStart = '', tEnd = '', tErr = '';
+  String tInvoiceErr = '';
+  bool tAttachingInvoice = false;
+
+  /// Held locally — cropped and compressed, ready to upload — until the
+  /// transfer is actually submitted. Nothing touches the `transfer-invoices`
+  /// bucket before then.
+  Uint8List? tInvoiceBytes;
+  String tInvoiceFilename = '';
+
+  String get tInvoiceMeta =>
+      tInvoiceBytes == null ? '' : _invoiceMetaLabel(tInvoiceBytes!);
+
+  Future<void> _attachTransferInvoice(ImageSource source) async {
+    tInvoiceErr = '';
+    tAttachingInvoice = true;
+    _notify();
+    try {
+      final result = await _pickAndCompress(source);
+      tAttachingInvoice = false;
+      if (result != null) {
+        tInvoiceBytes = result.bytes;
+        tInvoiceFilename = result.filename;
+      }
+      _notify();
+    } catch (_) {
+      // Picker/cropper/compression failures — without this the spinner
+      // above would stay stuck forever on anything other than success
+      // (e.g. the crop screen failing to launch).
+      tAttachingInvoice = false;
+      tInvoiceErr = 'Could not attach that photo. Please try again.';
+      _notify();
+    }
+  }
+
+  Future<void> attachTransferPhoto() =>
+      _attachTransferInvoice(ImageSource.camera);
+  Future<void> attachTransferFromGallery() =>
+      _attachTransferInvoice(ImageSource.gallery);
+
+  void clearTransferInvoice() {
+    tInvoiceBytes = null;
+    tInvoiceFilename = '';
+    tInvoiceErr = '';
+    notifyListeners();
+  }
 
   void setTStart(String v) {
     tStart = v;
@@ -1024,6 +1476,11 @@ class AppState extends ChangeNotifier {
   bool creatingTransfer = false;
 
   Future<void> createTransfer() async {
+    if (tTo.isEmpty || tToOrg == null) {
+      tErr = 'Pick a distributor to send to.';
+      _notify();
+      return;
+    }
     if (!isValidSerial(tStart) || !isValidSerial(tEnd)) {
       tErr = 'Serials are 8 digits, e.g. 06260001.';
       _notify();
@@ -1040,6 +1497,22 @@ class AppState extends ChangeNotifier {
     _notify();
 
     try {
+      // The invoice, if any, only reaches the `transfer-invoices` bucket
+      // here — attaching one earlier just held the compressed bytes locally,
+      // so abandoning the form never leaves an orphaned upload.
+      final invoiceBytes = tInvoiceBytes;
+      final invoicePath = invoiceBytes == null
+          ? null
+          : await repository.uploadTransferInvoice(
+              fromOrgId: orgId,
+              toOrgId: tTo,
+              bytes: invoiceBytes,
+              filename: tInvoiceFilename,
+            );
+      final invoiceMeta = invoiceBytes == null
+          ? null
+          : _invoiceMetaLabel(invoiceBytes);
+
       // Whether the whole range is actually free to send is the database's
       // call, not the client's — it checks every serial in one statement.
       // Admin ships and the receiver's confirmation happen in the same step
@@ -1050,11 +1523,15 @@ class AppState extends ChangeNotifier {
         toOrgId: tTo,
         serialStart: tStart,
         serialEnd: tEnd,
+        invoicePath: invoicePath,
+        invoiceMeta: invoiceMeta,
       );
       if (_disposed) return;
       creatingTransfer = false;
       selectedTransfer = created;
       tStart = tEnd = '';
+      tInvoiceBytes = null;
+      tInvoiceFilename = '';
       // Ownership already moved, so admin's own stock and the distributor's
       // count in the directory are both stale until this lands.
       final refreshed = await Future.wait([
@@ -1066,6 +1543,13 @@ class AppState extends ChangeNotifier {
       stock = refreshed[0] as StockSnapshot;
       distributors = refreshed[1] as List<OrgSummary>;
       transfers = refreshed[2] as List<TransferRecord>;
+      // The RPC result is a bare `transfers` row with no joined org names —
+      // swap in the refreshed list's copy, which carries to_org/from_org
+      // through `_transferSelect`, so the done screen has something to show.
+      selectedTransfer = transfers.firstWhere(
+        (t) => t.id == created.id,
+        orElse: () => created,
+      );
       go('aTransferDone');
     } on RepositoryException catch (e) {
       if (_disposed) return;
@@ -1095,6 +1579,14 @@ class AppState extends ChangeNotifier {
   void openTransfer(TransferRecord record) {
     selectedTransfer = record;
     go('aTransferDetail');
+  }
+
+  /// Same idea as [openTransfer], for a row on the read-only "Incoming
+  /// stock" list — reused by both the distributor and dealer screens, which
+  /// share `IncomingTransfersScreen`/`IncomingTransferDetailScreen`.
+  void openIncomingTransfer(TransferRecord record) {
+    selectedTransfer = record;
+    go(orgRole == OrgRole.distributor ? 'dIncomingDetail' : 'lIncomingDetail');
   }
 
   /// Serial ranges held by [selectedOrg], loaded on demand for its detail page.
@@ -1504,7 +1996,51 @@ class AppState extends ChangeNotifier {
   }
 
   // ---- distributor: send stock to dealer -------------------------------------
-  String dtTo = 'DLR-108', dtStart = '', dtEnd = '', dtErr = '';
+  // Starts empty so `_applyDefaultPickers` seeds it from the real directory
+  // once loaded — a hardcoded id here would be a fixture from the in-memory
+  // repository, not a real org, and would fail the FK check on submit.
+  String dtTo = '', dtStart = '', dtEnd = '', dtErr = '';
+  String dtInvoiceErr = '';
+  bool dtAttachingInvoice = false;
+
+  /// Same deferred-upload approach as [tInvoiceBytes] — nothing reaches the
+  /// bucket until [createDealerTransfer] actually submits.
+  Uint8List? dtInvoiceBytes;
+  String dtInvoiceFilename = '';
+
+  String get dtInvoiceMeta =>
+      dtInvoiceBytes == null ? '' : _invoiceMetaLabel(dtInvoiceBytes!);
+
+  Future<void> _attachDealerTransferInvoice(ImageSource source) async {
+    dtInvoiceErr = '';
+    dtAttachingInvoice = true;
+    _notify();
+    try {
+      final result = await _pickAndCompress(source);
+      dtAttachingInvoice = false;
+      if (result != null) {
+        dtInvoiceBytes = result.bytes;
+        dtInvoiceFilename = result.filename;
+      }
+      _notify();
+    } catch (_) {
+      dtAttachingInvoice = false;
+      dtInvoiceErr = 'Could not attach that photo. Please try again.';
+      _notify();
+    }
+  }
+
+  Future<void> attachDealerTransferPhoto() =>
+      _attachDealerTransferInvoice(ImageSource.camera);
+  Future<void> attachDealerTransferFromGallery() =>
+      _attachDealerTransferInvoice(ImageSource.gallery);
+
+  void clearDealerTransferInvoice() {
+    dtInvoiceBytes = null;
+    dtInvoiceFilename = '';
+    dtInvoiceErr = '';
+    notifyListeners();
+  }
 
   void setDtStart(String v) {
     dtStart = v;
@@ -1535,6 +2071,11 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> createDealerTransfer() async {
+    if (dtTo.isEmpty || dtToOrg == null) {
+      dtErr = 'Pick a dealer to send to.';
+      _notify();
+      return;
+    }
     if (!isValidSerial(dtStart) || !isValidSerial(dtEnd)) {
       dtErr = 'Serials are 8 digits, e.g. 06260001.';
       _notify();
@@ -1551,11 +2092,27 @@ class AppState extends ChangeNotifier {
     _notify();
 
     try {
+      // Same deferred upload as the admin flow — see createTransfer().
+      final invoiceBytes = dtInvoiceBytes;
+      final invoicePath = invoiceBytes == null
+          ? null
+          : await repository.uploadTransferInvoice(
+              fromOrgId: orgId,
+              toOrgId: dtTo,
+              bytes: invoiceBytes,
+              filename: dtInvoiceFilename,
+            );
+      final invoiceMeta = invoiceBytes == null
+          ? null
+          : _invoiceMetaLabel(invoiceBytes);
+
       await repository.createTransfer(
         fromOrgId: orgId,
         toOrgId: dtTo,
         serialStart: dtStart,
         serialEnd: dtEnd,
+        invoicePath: invoicePath,
+        invoiceMeta: invoiceMeta,
       );
       if (_disposed) return;
       creatingTransfer = false;
@@ -1564,6 +2121,8 @@ class AppState extends ChangeNotifier {
           .map((d) => d.name)
           .firstOrNull;
       dtStart = dtEnd = '';
+      dtInvoiceBytes = null;
+      dtInvoiceFilename = '';
       await refreshStock();
       transfers = await repository.transfersFrom(orgId);
       flash('Sent to ${dealerName ?? dtTo} · now in their stock');
@@ -1827,11 +2386,49 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void pickReplacement(String s) {
-    rNew = s;
+  /// Trace for the replacement serial, typed in by hand on step 2.
+  SerialTrace? rNewTrace;
+  bool rNewChecking = false;
+  int _rNewCheckSeq = 0;
+
+  void setRNew(String v) {
+    rNew = v;
+    rNewTrace = null;
     rErr = '';
-    notifyListeners();
+    _notify();
+    if (isValidSerial(v)) unawaited(_checkRNewSerial(v.trim()));
   }
+
+  Future<void> _checkRNewSerial(String serial) async {
+    final seq = ++_rNewCheckSeq;
+    rNewChecking = true;
+    _notify();
+
+    try {
+      final result = await repository.traceSerial(serial);
+      if (_disposed || seq != _rNewCheckSeq) return;
+      rNewTrace = result;
+    } on RepositoryException catch (_) {
+      if (_disposed || seq != _rNewCheckSeq) return;
+      rNewTrace = SerialTrace.notFound(serial);
+    } finally {
+      if (!_disposed && seq == _rNewCheckSeq) {
+        rNewChecking = false;
+        _notify();
+      }
+    }
+  }
+
+  /// Usable as a replacement: in this dealer's own stock, and not the unit
+  /// being swapped out.
+  bool get rNewFound =>
+      rNewTrace != null &&
+      rNewTrace!.exists &&
+      rNewTrace!.pump?.ownerOrgId == orgId &&
+      rNewTrace!.pump?.status == PumpStatus.inStock &&
+      rNewTrace!.serial != rSerial;
+
+  bool get rNewMissing => rNewTrace != null && !rNewFound;
 
   /// Replaceable only when this dealer sold it and the cover is still live.
   bool get rFound =>
@@ -1842,8 +2439,7 @@ class AppState extends ChangeNotifier {
   bool get rMissing => rTrace != null && !rFound;
 
   String get rSerialShown => rSerial.isNotEmpty ? rSerial : '—';
-  String get rNewShown =>
-      rNew.isNotEmpty ? rNew : (replacementOptions.firstOrNull?.serial ?? '—');
+  String get rNewShown => rNew.isNotEmpty ? rNew : '—';
 
   /// The date the swapped-in unit inherits — no new warranty period starts.
   String get rWarrantyEndShown => rTrace?.sale?.warrantyEndLabel ?? '—';
@@ -1852,6 +2448,7 @@ class AppState extends ChangeNotifier {
   /// row or a warranty check.
   void startReplace(String serial) {
     rNew = '';
+    rNewTrace = null;
     rErr = '';
     setRSerial(serial);
     go('lRep1');
@@ -1864,7 +2461,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> doReplace() async {
     if (rNew.isEmpty) {
-      rErr = 'Pick a replacement serial from your stock.';
+      rErr = 'Enter a replacement serial from your stock.';
       _notify();
       return;
     }
@@ -2034,6 +2631,10 @@ class AppState extends ChangeNotifier {
 
   DashboardMetrics metrics = const DashboardMetrics.empty();
   List<TransferRecord> transfers = const [];
+
+  /// Transfers this org received — backs the read-only "Incoming stock"
+  /// screens (distributor and dealer).
+  List<TransferRecord> incomingTransfers = const [];
   List<ReturnRecord> returns = const [];
   List<SaleRecord> mySales = const [];
   List<SaleRecord> networkSales = const [];
@@ -2049,20 +2650,6 @@ class AppState extends ChangeNotifier {
   List<HeldUnit> damagedHeld = const [];
   List<HeldUnit> replacementOptions = const [];
   List<MonthlySales> salesChart = const [];
-
-  /// Export rows on the reports screen, sized from the real record counts.
-  List<({String name, String rows})> get exportRows => [
-    (
-      name: 'Sales register',
-      rows: '${thousands(networkSales.length)} rows · last 100',
-    ),
-    (name: 'Stock movement', rows: '${transfers.length} transfers'),
-    (name: 'Warranty claims', rows: '${returns.length} rows'),
-    (
-      name: 'Distributor & dealer master',
-      rows: '${distributors.length} + ${dealers.length} rows',
-    ),
-  ];
 
   /// Rows the detail screens render. Set by the list row that was tapped.
   TransferRecord? selectedTransfer;
@@ -2113,6 +2700,7 @@ class AppState extends ChangeNotifier {
         repository.replacementOptions(scopedOrg),
         repository.organization(scopedOrg),
         repository.salesByMonth(orgId: scopedOrg, role: scopedRole),
+        repository.transfersTo(scopedOrg),
       ]);
 
       if (_disposed || seq != _loadSeq) return;
@@ -2130,6 +2718,7 @@ class AppState extends ChangeNotifier {
       replacementOptions = results[10] as List<HeldUnit>;
       myOrg = results[11] as Organization?;
       salesChart = results[12] as List<MonthlySales>;
+      incomingTransfers = results[13] as List<TransferRecord>;
 
       _applyDefaultSelections();
     } on RepositoryException catch (e) {
@@ -2203,6 +2792,10 @@ class AppState extends ChangeNotifier {
         await run(() async {
           transfers = await repository.transfersFrom(scopedOrg);
         });
+      case 'dIncoming' || 'lIncoming':
+        await run(() async {
+          incomingTransfers = await repository.transfersTo(scopedOrg);
+        });
       case 'aReturns':
         await run(() async {
           returns = await repository.returnsFor(
@@ -2218,7 +2811,20 @@ class AppState extends ChangeNotifier {
         await run(() async {
           dealers = await repository.directory(OrgRole.dealer);
         });
-      case 'aSales' || 'dSales':
+      case 'aSales':
+        await run(() async {
+          networkSales = await repository.networkSales(
+            orgId: scopedOrg,
+            role: scopedRole,
+          );
+          // The "sales · last 6 months" chart lives on this screen now that
+          // the reports/export screen it used to sit on is gone.
+          salesChart = await repository.salesByMonth(
+            orgId: scopedOrg,
+            role: scopedRole,
+          );
+        });
+      case 'dSales':
         await run(() async {
           networkSales = await repository.networkSales(
             orgId: scopedOrg,
@@ -2238,13 +2844,6 @@ class AppState extends ChangeNotifier {
       case 'lReturnNew':
         await run(() async {
           damagedHeld = await repository.damagedHeldBy(scopedOrg);
-        });
-      case 'aReports':
-        await run(() async {
-          salesChart = await repository.salesByMonth(
-            orgId: scopedOrg,
-            role: scopedRole,
-          );
         });
       case 'aNotif' || 'dNotif' || 'lNotif':
         await run(() async {

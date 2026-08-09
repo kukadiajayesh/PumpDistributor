@@ -65,7 +65,17 @@ class AppCurves {
 Duration staggeredDelay(int index) =>
     AppDurations.stagger * index.clamp(0, AppDurations.maxStaggerSteps);
 
-/// Fade-and-rise entrance, played once when the widget is first built.
+/// Identities that have already played their entrance, for the life of the
+/// app. A row in a [ListView] gets a brand new [State] every time it scrolls
+/// back into the cache extent — its previous one was disposed when it
+/// scrolled out — so without this, a long list would replay each row's rise
+/// every time it re-enters the viewport instead of only the first time it's
+/// ever seen. Keyed on whatever [ValueKey] the call site already gives the
+/// row (most do, so the same rows survive filtering too); a row with no key
+/// just animates on every build, same as before this existed.
+final Set<Object> _playedEntrances = <Object>{};
+
+/// Fade-and-rise entrance, played once per identity for the life of the app.
 ///
 /// The delay is folded into the animation as an [Interval] rather than run off
 /// a [Timer], so a widget test that pumps a fixed number of frames never trips
@@ -105,6 +115,11 @@ class _EntranceInState extends State<EntranceIn>
   @override
   void initState() {
     super.initState();
+    // `Set.add` returns false when the value was already there, so a row
+    // whose key has been seen before skips straight to its resting state.
+    final key = widget.key;
+    final identity = key is ValueKey ? key.value : null;
+    final firstPlay = identity == null || _playedEntrances.add(identity);
     final delay = staggeredDelay(widget.index);
     final total = widget.duration + delay;
     _controller = AnimationController(vsync: this, duration: total);
@@ -117,7 +132,7 @@ class _EntranceInState extends State<EntranceIn>
       parent: _controller,
       curve: Interval(start, 1, curve: AppCurves.enter),
     );
-    if (widget.enabled) {
+    if (widget.enabled && firstPlay) {
       _controller.forward();
     } else {
       _controller.value = 1;

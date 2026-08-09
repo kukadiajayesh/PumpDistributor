@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- image_picker: taking a photo of the invoice when creating a stock
+         transfer. Gallery read access on API 33+ is merged in automatically
+         by the plugin's own manifest. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
     <application
         android:label="pump_warranty_app"
         android:name="${applicationName}"
@@ -42,6 +46,13 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <!-- image_cropper: crop screen shown after picking/capturing the
+             transfer invoice photo, before it's compressed and uploaded. -->
+        <activity
+            android:name="com.yalantis.ucrop.UCropActivity"
+            android:screenOrientation="portrait"
+            android:theme="@style/Ucrop.CropTheme"/>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

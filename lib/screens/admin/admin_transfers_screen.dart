@@ -13,23 +13,44 @@ class AdminTransfersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final list = state.transfers;
+    final all = state.transfers;
+    final list = state.transfersFiltered;
     return Column(
       children: [
         BrandHeader(
           eyebrow: 'Admin',
           title: 'Stock transfers',
-          trailing: HeaderPillButton(
-            label: '+ New',
-            onTap: () => state.go('aTransferNew'),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleIconButton(
+                icon: const AppIcon(AppIcons.sliders, size: 17),
+                onTap: state.openTransferFilter,
+                background: Colors.white.withValues(alpha: 0.08),
+                foreground: Colors.white,
+                border: Colors.white.withValues(alpha: 0.25),
+                badge: state.transferFiltersActive,
+              ),
+              const SizedBox(width: 10),
+              HeaderPillButton(
+                label: '+ New',
+                onTap: () => state.go('aTransferNew'),
+              ),
+            ],
           ),
         ),
         Expanded(
-          child: list.isEmpty
+          child: all.isEmpty
               ? const EmptyState(
                   icon: AppIcons.package,
                   title: 'Nothing here yet',
                   body: 'Transfers you send will show up here.',
+                )
+              : list.isEmpty
+              ? const EmptyState(
+                  icon: AppIcons.sliders,
+                  title: 'No matches',
+                  body: 'No transfers match these filters.',
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),

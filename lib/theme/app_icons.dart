@@ -160,6 +160,18 @@ class AppIcons {
     ],
   );
 
+  /// "Choose from gallery" tile on the transfer invoice attach flow.
+  static const image = LucideGlyph(
+    'image',
+    <String>[
+      'M5 3H19A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3Z',
+      'm21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21',
+    ],
+    circles: <List<double>>[
+      <double>[9.0, 9.0, 2.0],
+    ],
+  );
+
   /// Clear an attached file.
   static const close = LucideGlyph(
     'close',
@@ -237,6 +249,22 @@ class AppIcons {
     ],
     circles: <List<double>>[
       <double>[9.0, 7.0, 4.0],
+    ],
+  );
+
+  /// Filter button on the stock transfers list header.
+  static const sliders = LucideGlyph(
+    'sliders',
+    <String>[
+      'M21 4H14',
+      'M10 4H3',
+      'M21 12H12',
+      'M8 12H3',
+      'M21 20H16',
+      'M12 20H3',
+      'M14 2V6',
+      'M8 10V14',
+      'M16 18V22',
     ],
   );
 }

@@ -18,18 +18,18 @@ class DealerRepDoneScreen extends StatelessWidget {
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 64,
-                height: 64,
+                width: 96,
+                height: 96,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
                 child: const AppIcon(
                   AppIcons.check,
-                  size: 30,
+                  size: 46,
                   strokeWidth: 2.2,
                   color: Colors.white,
                 ),
@@ -37,6 +37,7 @@ class DealerRepDoneScreen extends StatelessWidget {
               const SizedBox(height: 22),
               const Text(
                 'Replacement done',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
@@ -47,6 +48,7 @@ class DealerRepDoneScreen extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'Stock updated instantly. The damaged unit is now flagged for escalation to Admin.',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
                   color: Colors.white.withValues(alpha: 0.78),

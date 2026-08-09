@@ -42,6 +42,12 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- image_picker: used to attach a photo of the invoice when creating a
+	     stock transfer (Admin -> Distributor, Distributor -> Dealer). -->
+	<key>NSCameraUsageDescription</key>
+	<string>Used to take a photo of the invoice when sending stock.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Used to attach a photo of the invoice when sending stock.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

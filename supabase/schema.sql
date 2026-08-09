@@ -130,6 +130,18 @@ create table if not exists transfers (
 create index if not exists transfers_to_idx   on transfers (to_org_id, status);
 create index if not exists transfers_from_idx on transfers (from_org_id, created_at desc);
 
+-- Invoice photo, optional. Post-dates the original table (same reasoning as
+-- organizations.email above): nullable, added via `if not exists` so it
+-- reaches a database that already has the table.
+alter table transfers add column if not exists invoice_path text;
+alter table transfers add column if not exists invoice_meta text;
+
+-- Bucket for transfer invoice photos. Private — access is governed entirely
+-- by the storage.objects policies in policies.sql, not by bucket visibility.
+insert into storage.buckets (id, name, public)
+values ('transfer-invoices', 'transfer-invoices', false)
+on conflict (id) do nothing;
+
 -- ----------------------------------------------------------------- sales ---
 -- `serial` is UNIQUE: one pump can only ever be sold once. This is the
 -- invariant the prototype faked with an in-memory check.
@@ -304,11 +316,12 @@ $$;
 -- hundred thousand serials still returns a handful of rows.
 create or replace function stock_ranges(p_org_id text)
 returns table (
-  range_start  text,
-  range_end    text,
-  qty          int,
-  transfer_id  text,
-  received_on  date
+  range_start    text,
+  range_end      text,
+  qty            int,
+  transfer_id    text,
+  received_on    date,
+  from_org_name  text
 )
 language sql
 stable
@@ -329,14 +342,19 @@ as $$
       and status = 'in_stock'
   )
   select
-    min(serial),
-    max(serial),
+    min(held.serial),
+    max(held.serial),
     count(*)::int,
-    received_via,
-    max(received_on)
+    held.received_via,
+    max(held.received_on),
+    -- Every row in a group shares one transfer, so its sender is constant;
+    -- max() just satisfies the aggregate without an extra group-by column.
+    max(o.name)
   from held
-  group by island, received_via
-  order by max(received_on) desc nulls last, min(serial);
+  left join transfers t on t.id = held.received_via
+  left join organizations o on o.id = t.from_org_id
+  group by held.island, held.received_via
+  order by max(held.received_on) desc nulls last, min(held.serial);
 $$;
 
 -- =============================================================================
@@ -349,30 +367,43 @@ stable
 security definer
 set search_path = public
 as $$
-  select 'Manufactured',
-         'Batch ' || coalesce(p.batch, '—'),
-         p.manufactured_on
-    from pumps p where p.serial = p_serial
+  -- Postgres won't accept a CASE expression in a UNION query's own ORDER
+  -- BY (only plain result-column references) — so the union is wrapped in
+  -- a subquery and ranked from the outside instead.
+  select h.stage, h.who, h.occurred_on from (
+    select 'Manufactured' as stage,
+           'Batch ' || coalesce(p.batch, '—') as who,
+           p.manufactured_on as occurred_on
+      from pumps p where p.serial = p_serial
 
-  union all
-  select case o_from.type
-           when 'admin' then 'Admin → Distributor'
-           else 'Distributor → Dealer'
-         end,
-         o_to.name || ' · ' || t.id,
-         t.delivered_at::date
-    from transfers t
-    join organizations o_from on o_from.id = t.from_org_id
-    join organizations o_to   on o_to.id   = t.to_org_id
-   where p_serial between t.serial_start and t.serial_end
+    union all
+    select case o_from.type
+             when 'admin' then 'Admin → Distributor'
+             else 'Distributor → Dealer'
+           end,
+           o_to.name || ' · ' || t.id,
+           t.delivered_at::date
+      from transfers t
+      join organizations o_from on o_from.id = t.from_org_id
+      join organizations o_to   on o_to.id   = t.to_org_id
+     where p_serial between t.serial_start and t.serial_end
 
-  union all
-  select 'Sold to farmer',
-         s.farmer_name || ' · ' || s.farmer_mobile,
-         s.sold_on
-    from sales s where s.serial = p_serial
-
-  order by 3 nulls last;
+    union all
+    select 'Sold to farmer',
+           s.farmer_name || ' · ' || s.farmer_mobile,
+           s.sold_on
+      from sales s where s.serial = p_serial
+  ) h
+  -- Rank by lifecycle stage first, not raw date: a transfer's delivered_at
+  -- can be recorded/backfilled after the farmer sale it precedes in reality,
+  -- which would otherwise scramble the chain (sale showing before its
+  -- transfer). occurred_on only breaks ties within the same stage.
+  order by case h.stage
+             when 'Manufactured' then 0
+             when 'Sold to farmer' then 2
+             else 1
+           end,
+           h.occurred_on nulls last;
 $$;
 
 -- =============================================================================
@@ -553,16 +584,24 @@ $$;
 --
 -- Raises: RANGE_NOT_OWNED, RANGE_INVALID, NOT_AUTHENTICATED
 --
--- Dropped first because the parameter list changed (p_mark_shipped is
--- gone) — `create or replace` only replaces a matching signature, so the
--- old 4-arg version would otherwise linger alongside this one.
+-- Dropped first because the parameter list changed each time (p_mark_shipped
+-- went, invoice params arrived) — a function's identity is its name *and*
+-- parameter type list, default values aside, so `create or replace` with a
+-- different arg count creates a second overload rather than replacing the
+-- old one, and a 3-arg call then becomes ambiguous between them.
 drop function if exists create_transfer(text, text, text, boolean);
+drop function if exists create_transfer(text, text, text);
 drop function if exists confirm_transfer(text);
 
 create or replace function create_transfer(
   p_to_org       text,
   p_serial_start text,
-  p_serial_end   text
+  p_serial_end   text,
+  -- The invoice photo, if any, is uploaded to storage.objects first (see
+  -- transfer-invoices policies) and its path handed in here, since a
+  -- transfer row is never revisited after this insert.
+  p_invoice_path text default null,
+  p_invoice_meta text default null
 )
 returns transfers
 language plpgsql
@@ -591,6 +630,18 @@ begin
             then 'TRF-'   || nextval('transfer_id_seq')
             else 'TRF-D-' || lpad(nextval('dealer_transfer_id_seq')::text, 4, '0')
           end;
+
+  -- Inserted before the pumps write below: pumps.received_via references
+  -- transfers(id) (see pumps_received_via_fk), a plain non-deferred FK, so
+  -- the row it points at has to exist first or the pumps insert/update
+  -- fails constraint validation immediately.
+  insert into transfers (id, from_org_id, to_org_id, serial_start, serial_end,
+                         qty, status, created_at, shipped_at, delivered_at,
+                         invoice_path, invoice_meta)
+  values (v_id, v_org, p_to_org, p_serial_start, p_serial_end,
+          v_expected, 'delivered', now(), now(), now(),
+          p_invoice_path, p_invoice_meta)
+  returning * into v_transfer;
 
   if v_role = 'admin' then
     insert into pumps (serial, owner_org_id, status, manufactured_on,
@@ -624,12 +675,6 @@ begin
      where serial between p_serial_start and p_serial_end
        and owner_org_id = v_org;
   end if;
-
-  insert into transfers (id, from_org_id, to_org_id, serial_start, serial_end,
-                         qty, status, created_at, shipped_at, delivered_at)
-  values (v_id, v_org, p_to_org, p_serial_start, p_serial_end,
-          v_expected, 'delivered', now(), now(), now())
-  returning * into v_transfer;
 
   return v_transfer;
 end;

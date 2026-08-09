@@ -40,7 +40,7 @@ class AdminDistributorDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 14),
                   Text(
-                    org.id,
+                    'Distributor',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,

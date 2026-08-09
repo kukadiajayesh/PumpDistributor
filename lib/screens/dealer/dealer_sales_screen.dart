@@ -37,7 +37,18 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
     final s = widget.state;
     return Column(
       children: [
-        const BrandHeader(eyebrow: 'Dealer', title: 'My sales'),
+        BrandHeader(
+          eyebrow: 'Dealer',
+          title: 'My sales',
+          trailing: CircleIconButton(
+            icon: const AppIcon(AppIcons.sliders, size: 17),
+            onTap: s.openSalesFilter,
+            background: Colors.white.withValues(alpha: 0.08),
+            foreground: Colors.white,
+            border: Colors.white.withValues(alpha: 0.25),
+            badge: s.salesFiltersActive,
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: SearchField(
@@ -51,12 +62,15 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
             builder: (context) {
               final sales = s.mySalesFiltered;
               if (sales.isEmpty) {
+                final narrowed = s.q.isNotEmpty || s.salesFiltersActive;
                 return EmptyState(
-                  icon: s.q.isEmpty ? AppIcons.receipt : AppIcons.search,
-                  title: s.q.isEmpty ? 'No sales yet' : 'No matches',
-                  body: s.q.isEmpty
-                      ? 'Sales you record show up here with their warranty.'
-                      : 'Nothing matches “${s.q}”.',
+                  icon: narrowed ? AppIcons.search : AppIcons.receipt,
+                  title: narrowed ? 'No matches' : 'No sales yet',
+                  body: narrowed
+                      ? (s.q.isEmpty
+                            ? 'No sales match these filters.'
+                            : 'Nothing matches “${s.q}”.')
+                      : 'Sales you record show up here with their warranty.',
                 );
               }
               return ListView(

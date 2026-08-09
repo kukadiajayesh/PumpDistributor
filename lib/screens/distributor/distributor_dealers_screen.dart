@@ -48,6 +48,7 @@ class DistributorDealersScreen extends StatelessWidget {
                       // The cards were inert; tapping one now opens the manage sheet
                       // for that dealer.
                       EntranceIn(
+                        key: ValueKey(d.id),
                         index: i,
                         child: TapScale(
                           child: GestureDetector(
@@ -73,7 +74,7 @@ class DistributorDealersScreen extends StatelessWidget {
                                         ),
                                         const SizedBox(height: 3),
                                         Text(
-                                          '${d.id} · ${d.place} · ${d.mobile}',
+                                          '${d.place} · ${d.mobile}',
                                           style: const TextStyle(
                                             fontSize: 11,
                                             color: AppColors.textSecondary,

@@ -28,5 +28,11 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<!-- image_picker: gallery pick / camera capture for the transfer invoice
+	     attach flow. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Used to take a photo of the invoice when sending stock.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Used to attach a photo of the invoice when sending stock.</string>
 </dict>
 </plist>

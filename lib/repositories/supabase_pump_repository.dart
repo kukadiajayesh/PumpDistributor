@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/metrics.dart';
@@ -48,6 +50,7 @@ class SupabasePumpRepository implements PumpRepository {
               receivedOn: r['received_on'] == null
                   ? null
                   : DateTime.parse(r['received_on'] as String),
+              fromName: r['from_org_name'] as String?,
             ),
           )
           .toList();
@@ -423,7 +426,7 @@ class SupabasePumpRepository implements PumpRepository {
   // ============================================================ transfers ===
 
   static const _transferSelect =
-      '*, to_org:organizations!transfers_to_org_id_fkey(name, place), '
+      '*, to_org:organizations!transfers_to_org_id_fkey(name, place, mobile, gst), '
       'from_org:organizations!transfers_from_org_id_fkey(name)';
 
   @override
@@ -436,6 +439,27 @@ class SupabasePumpRepository implements PumpRepository {
           .from('transfers')
           .select(_transferSelect)
           .eq('from_org_id', orgId)
+          .order('created_at', ascending: false)
+          .limit(limit);
+      return (rows as List)
+          .cast<Map<String, dynamic>>()
+          .map(TransferRecord.fromJson)
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<List<TransferRecord>> transfersTo(
+    String orgId, {
+    int limit = 50,
+  }) async {
+    try {
+      final rows = await _client
+          .from('transfers')
+          .select(_transferSelect)
+          .eq('to_org_id', orgId)
           .order('created_at', ascending: false)
           .limit(limit);
       return (rows as List)
@@ -467,6 +491,8 @@ class SupabasePumpRepository implements PumpRepository {
     required String toOrgId,
     required String serialStart,
     required String serialEnd,
+    String? invoicePath,
+    String? invoiceMeta,
   }) async {
     try {
       // fromOrgId is not sent: create_transfer() takes the sender from the
@@ -477,11 +503,51 @@ class SupabasePumpRepository implements PumpRepository {
           'p_to_org': toOrgId,
           'p_serial_start': serialStart,
           'p_serial_end': serialEnd,
+          if (invoicePath != null) 'p_invoice_path': invoicePath,
+          if (invoiceMeta != null) 'p_invoice_meta': invoiceMeta,
         },
       );
       return TransferRecord.fromJson(_single(row));
     } on PostgrestException catch (e) {
       throw _translate(e);
+    }
+  }
+
+  static const _invoiceBucket = 'transfer-invoices';
+
+  @override
+  Future<String> uploadTransferInvoice({
+    required String fromOrgId,
+    required String toOrgId,
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    // Path encodes both sides of the movement so the storage.objects RLS
+    // policy can check it without a transfers row existing yet — the file
+    // has to be uploaded before create_transfer() runs, since its resulting
+    // path is one of that RPC's params.
+    final path =
+        '$fromOrgId/$toOrgId/${DateTime.now().millisecondsSinceEpoch}_$filename';
+    try {
+      await _client.storage
+          .from(_invoiceBucket)
+          .uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(contentType: 'image/jpeg'),
+          );
+      return path;
+    } on StorageException catch (e) {
+      throw RepositoryException(RepoFailureKind.unavailable, e.message);
+    }
+  }
+
+  @override
+  Future<Uint8List> downloadTransferInvoice(String path) async {
+    try {
+      return await _client.storage.from(_invoiceBucket).download(path);
+    } on StorageException catch (e) {
+      throw RepositoryException(RepoFailureKind.unavailable, e.message);
     }
   }
 

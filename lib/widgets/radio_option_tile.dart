@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 
-/// Dotted-ring radio picker row used for distributor/dealer/replacement
-/// selection lists (New transfer, Escalate, etc).
+/// Dotted-ring radio (or, with [square], checkbox) picker row used for
+/// distributor/dealer/replacement selection lists (New transfer, Escalate,
+/// filter sheets, etc).
 class RadioOptionTile extends StatelessWidget {
   const RadioOptionTile({
     super.key,
@@ -12,6 +14,7 @@ class RadioOptionTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.mono = false,
+    this.square = false,
   });
 
   final String title;
@@ -19,6 +22,9 @@ class RadioOptionTile extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final bool mono;
+
+  /// Renders a checkbox instead of a radio dot — for multi-select lists.
+  final bool square;
 
   @override
   Widget build(BuildContext context) {
@@ -48,36 +54,66 @@ class RadioOptionTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               child: Row(
                 children: [
-                  AnimatedContainer(
-                    duration: AppDurations.base,
-                    curve: AppCurves.standard,
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: selected
-                            ? AppColors.gold
-                            : const Color(0xFFCFCFCF),
-                        width: 2,
+                  if (square)
+                    AnimatedContainer(
+                      duration: AppDurations.base,
+                      curve: AppCurves.standard,
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: selected ? AppColors.gold : Colors.transparent,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: selected
+                              ? AppColors.gold
+                              : const Color(0xFFCFCFCF),
+                          width: 2,
+                        ),
                       ),
-                    ),
-                    child: Center(
-                      child: AnimatedScale(
-                        scale: selected ? 1 : 0,
-                        duration: AppDurations.base,
-                        curve: Curves.easeOutBack,
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: AppColors.gold,
-                            shape: BoxShape.circle,
+                      child: Center(
+                        child: AnimatedScale(
+                          scale: selected ? 1 : 0,
+                          duration: AppDurations.base,
+                          curve: Curves.easeOutBack,
+                          child: const AppIcon(
+                            AppIcons.check,
+                            size: 11,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    AnimatedContainer(
+                      duration: AppDurations.base,
+                      curve: AppCurves.standard,
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selected
+                              ? AppColors.gold
+                              : const Color(0xFFCFCFCF),
+                          width: 2,
+                        ),
+                      ),
+                      child: Center(
+                        child: AnimatedScale(
+                          scale: selected ? 1 : 0,
+                          duration: AppDurations.base,
+                          curve: Curves.easeOutBack,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: AppColors.gold,
+                              shape: BoxShape.circle,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

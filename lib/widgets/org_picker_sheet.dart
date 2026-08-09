@@ -44,7 +44,9 @@ class _OrgPickerSheetState extends State<OrgPickerSheet> {
 
     final isDealer = target == OrgPickerTarget.dealer;
     final noun = isDealer ? 'dealer' : 'distributor';
-    final selectedId = isDealer ? s.dtTo : s.tTo;
+    final selectedId = s.orgPickerPurpose == OrgPickerPurpose.salesFilter
+        ? (isDealer ? s.salesFilterDraftDealerId : s.salesFilterDraftDistributorId)
+        : (isDealer ? s.dtTo : s.tTo);
     final results = s.orgPickerResults;
 
     return Material(
@@ -70,7 +72,7 @@ class _OrgPickerSheetState extends State<OrgPickerSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const _DragHandle(),
+                  const SheetDragHandle(),
                   const SizedBox(height: 14),
                   Text(
                     isDealer ? 'Select dealer' : 'Select distributor',
@@ -111,20 +113,4 @@ class _OrgPickerSheetState extends State<OrgPickerSheet> {
       ),
     );
   }
-}
-
-class _DragHandle extends StatelessWidget {
-  const _DragHandle();
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Container(
-      width: 38,
-      height: 4,
-      decoration: BoxDecoration(
-        color: AppColors.chipGrey,
-        borderRadius: BorderRadius.circular(2),
-      ),
-    ),
-  );
 }

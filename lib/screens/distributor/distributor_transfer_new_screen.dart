@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../widgets/upload_toggle.dart';
 
 class DistributorTransferNewScreen extends StatefulWidget {
   const DistributorTransferNewScreen({super.key, required this.state});
@@ -104,38 +105,40 @@ class _DistributorTransferNewScreenState
                     keyboardType: TextInputType.number,
                     onChanged: s.setDtEnd,
                   ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 11,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.pageBackground,
-                      borderRadius: BorderRadius.circular(AppRadii.sm),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Units to send',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
+                  if (s.dtCount != '—') ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.pageBackground,
+                        borderRadius: BorderRadius.circular(AppRadii.sm),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Units to send',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
-                        ),
-                        Text(
-                          s.dtCount,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.forest,
+                          Text(
+                            s.dtCount,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.forest,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                   if (s.dtSerials.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Wrap(
@@ -158,6 +161,18 @@ class _DistributorTransferNewScreenState
                       ),
                     ],
                   ],
+                  const SizedBox(height: 18),
+                  const EyebrowLabel('Invoice (optional)'),
+                  const SizedBox(height: 9),
+                  InvoiceAttachSection(
+                    invoiceBytes: s.dtInvoiceBytes,
+                    invoiceMeta: s.dtInvoiceMeta,
+                    attaching: s.dtAttachingInvoice,
+                    error: s.dtInvoiceErr,
+                    onTakePhoto: s.attachDealerTransferPhoto,
+                    onChoosePhoto: s.attachDealerTransferFromGallery,
+                    onClear: s.clearDealerTransferInvoice,
+                  ),
                 ],
               ),
             ),

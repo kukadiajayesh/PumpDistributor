@@ -23,7 +23,6 @@ import 'screens/admin/admin_transfer_detail_screen.dart';
 import 'screens/admin/admin_returns_screen.dart';
 import 'screens/admin/admin_return_detail_screen.dart';
 import 'screens/admin/admin_sales_screen.dart';
-import 'screens/admin/admin_reports_screen.dart';
 import 'screens/admin/admin_lookup_screen.dart';
 
 import 'screens/distributor/distributor_dashboard_screen.dart';
@@ -47,6 +46,8 @@ import 'screens/dealer/dealer_return_new_screen.dart';
 import 'screens/dealer/dealer_stock_screen.dart';
 import 'screens/dealer/dealer_lookup_screen.dart';
 
+import 'screens/incoming_transfers_screen.dart';
+import 'screens/incoming_transfer_detail_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/org_created_screen.dart';
 import 'screens/system/profile_screen.dart';
@@ -55,6 +56,8 @@ import 'screens/system/offline_screen.dart';
 import 'widgets/account_sheet.dart';
 import 'widgets/org_manage_sheet.dart';
 import 'widgets/org_picker_sheet.dart';
+import 'widgets/sales_filter_sheet.dart';
+import 'widgets/transfer_filter_sheet.dart';
 
 /// Screens that show the Admin bottom tab bar, and the tab list itself —
 /// ported 1:1 from the prototype's `tabsAdmin`/`tabC` sets.
@@ -75,7 +78,7 @@ List<NavTabItem> _adminTabs(AppState state) => [
     label: 'TRANSFERS',
     screen: 'aTransfers',
   ),
-  const NavTabItem(icon: AppIcons.package, label: 'NETWORK', screen: 'aDist'),
+  const NavTabItem(icon: AppIcons.package, label: 'DISTRIBUTOR', screen: 'aDist'),
   const NavTabItem(
     icon: AppIcons.rotateCcw,
     label: 'RETURNS',
@@ -263,9 +266,33 @@ class AppRouter extends StatelessWidget {
                       ),
               ),
             ),
+            // The transfer-list filter sheet, opened from the admin "Stock
+            // transfers" header. Its own host since it's unrelated to the
+            // sheets above and can be dismissed independently.
+            Positioned.fill(
+              child: BottomSheetPresence(
+                onDismiss: state.closeTransferFilter,
+                child: state.transferFilterOpen
+                    ? TransferFilterSheet(state: state)
+                    : null,
+              ),
+            ),
+            // The sales-list filter sheet, shared by the admin, distributor
+            // and dealer "Sales" screens.
+            Positioned.fill(
+              child: BottomSheetPresence(
+                onDismiss: state.closeSalesFilter,
+                child: state.salesFilterOpen
+                    ? SalesFilterSheet(state: state)
+                    : null,
+              ),
+            ),
             // The "send to distributor/dealer" picker opened from the
-            // transfer screens. Its own host since it can be open alongside
-            // neither of the two sheets above.
+            // transfer screens, and the single-pick distributor/dealer
+            // fields on the sales filter sheet above — see
+            // `AppState.orgPickerPurpose`. Hosted last (on top) so that when
+            // it's opened from the sales filter sheet, it renders above that
+            // sheet's own scrim rather than underneath it.
             Positioned.fill(
               child: BottomSheetPresence(
                 onDismiss: state.closeOrgPicker,
@@ -377,8 +404,6 @@ class AppRouter extends StatelessWidget {
         return AdminReturnDetailScreen(state: state);
       case 'aSales':
         return AdminSalesScreen(state: state);
-      case 'aReports':
-        return AdminReportsScreen(state: state);
       case 'aNotif':
         return NotificationsScreen(state: state);
       case 'aLookup':
@@ -398,6 +423,10 @@ class AppRouter extends StatelessWidget {
         return DistributorStockScreen(state: state);
       case 'dSales':
         return DistributorSalesScreen(state: state);
+      case 'dIncoming':
+        return IncomingTransfersScreen(state: state);
+      case 'dIncomingDetail':
+        return IncomingTransferDetailScreen(state: state);
       case 'dNotif':
         return NotificationsScreen(state: state);
 
@@ -427,6 +456,10 @@ class AppRouter extends StatelessWidget {
         return DealerStockScreen(state: state);
       case 'lLookup':
         return DealerLookupScreen(state: state);
+      case 'lIncoming':
+        return IncomingTransfersScreen(state: state);
+      case 'lIncomingDetail':
+        return IncomingTransferDetailScreen(state: state);
       case 'lNotif':
         return NotificationsScreen(state: state);
 

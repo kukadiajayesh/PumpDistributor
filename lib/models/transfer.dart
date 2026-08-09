@@ -15,6 +15,10 @@ class TransferRecord {
     this.fromName,
     this.toName,
     this.toPlace,
+    this.toMobile,
+    this.toGst,
+    this.invoicePath,
+    this.invoiceMeta,
   });
 
   final String id;
@@ -23,10 +27,14 @@ class TransferRecord {
   final String? fromName;
   final String? toName;
   final String? toPlace;
+  final String? toMobile;
+  final String? toGst;
   final String serialStart;
   final String serialEnd;
   final int qty;
   final DateTime createdAt;
+  final String? invoicePath;
+  final String? invoiceMeta;
 
   String get rangeLabel => '$serialStart – $serialEnd';
 
@@ -50,10 +58,14 @@ class TransferRecord {
       fromName: from is Map ? from['name'] as String? : json['from_name'] as String?,
       toName: to is Map ? to['name'] as String? : json['to_name'] as String?,
       toPlace: to is Map ? to['place'] as String? : json['to_place'] as String?,
+      toMobile: to is Map ? to['mobile'] as String? : json['to_mobile'] as String?,
+      toGst: to is Map ? to['gst'] as String? : json['to_gst'] as String?,
       serialStart: json['serial_start'] as String,
       serialEnd: json['serial_end'] as String,
       qty: (json['qty'] as num).toInt(),
       createdAt: DateTime.parse(json['created_at'] as String),
+      invoicePath: json['invoice_path'] as String?,
+      invoiceMeta: json['invoice_meta'] as String?,
     );
   }
 }

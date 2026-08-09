@@ -9,6 +9,7 @@ class StockRange {
     required this.count,
     this.transferId,
     this.receivedOn,
+    this.fromName,
   });
 
   final String start;
@@ -17,15 +18,19 @@ class StockRange {
   final String? transferId;
   final DateTime? receivedOn;
 
+  /// Name of the org that sent this block, when it arrived via a transfer.
+  final String? fromName;
+
   String get rangeLabel => '$start – $end';
 
-  /// `Received Jul 28 · TRF-D-0881`, falling back gracefully when either half
-  /// is missing.
+  /// `Received Jul 28 · Krishna Agri Distributors`, falling back to the
+  /// transfer id when the sender's name isn't known, and gracefully when
+  /// either half is missing.
   String get sourceLabel {
     final received = receivedOn == null
         ? null
         : 'Received ${formatShortDate(receivedOn!)}';
-    return [received, transferId].whereType<String>().join(' · ');
+    return [received, fromName ?? transferId].whereType<String>().join(' · ');
   }
 }
 
@@ -60,6 +65,7 @@ class StockSnapshot {
     List<String> sorted, {
     String? transferId,
     DateTime? receivedOn,
+    String? fromName,
   }) {
     if (sorted.isEmpty) return const [];
     final ranges = <StockRange>[];
@@ -71,14 +77,26 @@ class StockSnapshot {
           (int.tryParse(serial) ?? -1) == (int.tryParse(previous) ?? -2) + 1;
       if (!isConsecutive) {
         ranges.add(
-          _range(start, previous, transferId: transferId, receivedOn: receivedOn),
+          _range(
+            start,
+            previous,
+            transferId: transferId,
+            receivedOn: receivedOn,
+            fromName: fromName,
+          ),
         );
         start = serial;
       }
       previous = serial;
     }
     ranges.add(
-      _range(start, previous, transferId: transferId, receivedOn: receivedOn),
+      _range(
+        start,
+        previous,
+        transferId: transferId,
+        receivedOn: receivedOn,
+        fromName: fromName,
+      ),
     );
     return ranges;
   }
@@ -88,11 +106,13 @@ class StockSnapshot {
     String end, {
     String? transferId,
     DateTime? receivedOn,
+    String? fromName,
   }) => StockRange(
     start: start,
     end: end,
     count: (int.parse(end) - int.parse(start)) + 1,
     transferId: transferId,
     receivedOn: receivedOn,
+    fromName: fromName,
   );
 }

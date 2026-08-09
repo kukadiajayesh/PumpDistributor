@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
+import '../util/dates.dart';
 import 'common.dart';
 
 /// Text field with an uppercase eyebrow label above it — the standard
@@ -377,12 +378,18 @@ class PickerField extends StatelessWidget {
     required this.onTap,
     this.title,
     this.subtitle,
+    this.onClear,
   });
 
   final String placeholder;
   final String? title;
   final String? subtitle;
   final VoidCallback onTap;
+
+  /// Shows a trailing clear button in place of the chevron once a selection
+  /// is made. Omit for pickers where a value is required (the transfer
+  /// "send to" fields), so there is nothing to clear back to.
+  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) {
@@ -438,9 +445,83 @@ class PickerField extends StatelessWidget {
                           ),
                         ),
                 ),
+                if (hasSelection && onClear != null)
+                  GestureDetector(
+                    onTap: onClear,
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: AppIcon(
+                        AppIcons.close,
+                        size: 16,
+                        color: AppColors.textFaint,
+                      ),
+                    ),
+                  )
+                else
+                  const AppIcon(
+                    AppIcons.chevronRight,
+                    size: 18,
+                    color: AppColors.textFaint,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bordered tap target that opens a date picker — the filter sheets' "From" /
+/// "To" fields. Shows [label] as a placeholder until [value] is set, then the
+/// short date in its place.
+class DateField extends StatelessWidget {
+  const DateField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final DateTime? value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasValue = value != null;
+    return TapScale(
+      scale: 0.98,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.sm),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 46),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    hasValue ? formatShortDate(value!) : label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
+                      color: hasValue
+                          ? AppColors.textPrimary
+                          : const Color(0xFFB0B0B0),
+                    ),
+                  ),
+                ),
                 const AppIcon(
                   AppIcons.chevronRight,
-                  size: 18,
+                  size: 14,
                   color: AppColors.textFaint,
                 ),
               ],

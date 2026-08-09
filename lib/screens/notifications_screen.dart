@@ -69,6 +69,7 @@ class NotificationsScreen extends StatelessWidget {
                   children: [
                     for (final (i, n) in state.notifications.indexed) ...[
                       EntranceIn(
+                        key: ValueKey(n.id),
                         index: i,
                         child: NotifRow(
                           title: n.title,

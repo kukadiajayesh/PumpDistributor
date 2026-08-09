@@ -93,6 +93,33 @@ create policy transfers_insert on transfers
 -- create_transfer(), and nothing ever revisits the row afterwards.
 drop policy if exists transfers_update on transfers;
 
+-- ---------------------------------------------- transfer-invoices storage ---
+-- Object path is `{fromOrgId}/{toOrgId}/{filename}` (see
+-- AppState._pickCompressAndUpload), so both sides of the movement can be
+-- checked from the path alone — the file is uploaded *before*
+-- create_transfer() runs, so there is no transfers row yet to join against.
+-- RLS is already enabled on storage.objects by Supabase itself.
+drop policy if exists transfer_invoices_insert on storage.objects;
+create policy transfer_invoices_insert on storage.objects
+  for insert with check (
+    bucket_id = 'transfer-invoices'
+    and (storage.foldername(name))[1] = app_org_id()
+    and app_org_role() in ('admin', 'distributor')
+  );
+
+drop policy if exists transfer_invoices_read on storage.objects;
+create policy transfer_invoices_read on storage.objects
+  for select using (
+    bucket_id = 'transfer-invoices'
+    and (
+      app_can_see_org((storage.foldername(name))[1])
+      or app_can_see_org((storage.foldername(name))[2])
+    )
+  );
+
+-- No update/delete policy — an uploaded invoice is never revisited, same
+-- invariant as the transfers row it belongs to.
+
 -- ----------------------------------------------------------------- sales ---
 drop policy if exists sales_read on sales;
 create policy sales_read on sales
@@ -141,7 +168,7 @@ grant execute on function stock_ranges(text)         to authenticated;
 grant execute on function org_directory(org_type)    to authenticated;
 grant execute on function dashboard_metrics()        to authenticated;
 grant execute on function sales_by_month(int)        to authenticated;
-grant execute on function create_transfer(text, text, text)
+grant execute on function create_transfer(text, text, text, text, text)
                                                      to authenticated;
 grant execute on function replace_unit(text, text)   to authenticated;
 grant execute on function raise_return(text, text, text)
