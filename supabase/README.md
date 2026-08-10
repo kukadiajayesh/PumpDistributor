@@ -177,8 +177,10 @@ The point of moving this off mock data is that the rules stop being suggestions:
 - **Only Admin resolves an escalation.** `resolve_return()` refuses any other
   role, and a unit cannot be escalated twice while one is still pending.
 - **Roles only see their slice of the network.** RLS on every table routes
-  through `app_can_see_org()`: admin sees everything, a distributor sees itself
-  and its dealers, a dealer sees only itself.
+  through `app_can_see_org()`: admin sees everything, a distributor sees itself,
+  its dealers, and its own parent; a dealer sees itself and its own parent. The
+  parent visibility exists so an incoming transfer's sender name resolves for
+  the recipient instead of falling back to their code.
 - **The sensitive tables are not directly writable.** There is deliberately no
   `INSERT` policy on `sales`; the `SECURITY DEFINER` functions are the only
   writers, and they take the acting organization from the caller's own profile

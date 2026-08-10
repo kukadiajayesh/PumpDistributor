@@ -221,7 +221,10 @@ set search_path = public
 as $$ select role from profiles where id = auth.uid() $$;
 
 -- True when the caller may see `target_org`: admin sees everything, a
--- distributor sees itself and its dealers, a dealer sees only itself.
+-- distributor sees itself, its dealers, and its own parent (admin); a dealer
+-- sees itself and its own parent (its distributor). The parent visibility is
+-- what lets a transfer's "from" org name resolve for the recipient — without
+-- it, an incoming transfer from a parent org can only ever show its code.
 create or replace function app_can_see_org(target_org text)
 returns boolean
 language sql
@@ -235,7 +238,13 @@ as $$
                          or exists (select 1 from organizations o
                                      where o.id = target_org
                                        and o.parent_id = app_org_id())
+                         or exists (select 1 from organizations o
+                                     where o.id = app_org_id()
+                                       and o.parent_id = target_org)
     when 'dealer'      then target_org = app_org_id()
+                         or exists (select 1 from organizations o
+                                     where o.id = app_org_id()
+                                       and o.parent_id = target_org)
     else false
   end
 $$;

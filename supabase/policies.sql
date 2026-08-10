@@ -5,8 +5,8 @@
 --
 -- The rule everywhere is the same, via app_can_see_org():
 --   admin        -> the whole network
---   distributor  -> itself and the dealers whose parent_id is it
---   dealer       -> only itself
+--   distributor  -> itself, the dealers whose parent_id is it, and its own parent
+--   dealer       -> itself and its own parent
 --
 -- Writes are deliberately narrower than reads: dealers never UPDATE pumps or
 -- INSERT sales directly, they go through sell_pump(), which is SECURITY

@@ -59,30 +59,41 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
             onChanged: s.setQ,
           ),
         ),
-        if (s.salesChart.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            child: _SalesChartCard(chart: s.salesChart),
-          ),
         Expanded(
           child: Builder(
             builder: (context) {
               final sales = s.networkSalesFiltered;
+              // The chart scrolls away with the list rather than sitting
+              // pinned above it — it lives inside the same ListView as the
+              // rows (or the empty state) instead of the fixed header area.
+              final chart = s.salesChart.isNotEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: _SalesChartCard(chart: s.salesChartFiltered),
+                    )
+                  : null;
               if (sales.isEmpty) {
                 final narrowed = s.q.isNotEmpty || s.salesFiltersActive;
-                return EmptyState(
-                  icon: narrowed ? AppIcons.search : AppIcons.receipt,
-                  title: narrowed ? 'No matches' : 'No sales yet',
-                  body: narrowed
-                      ? (s.q.isEmpty
-                            ? 'No sales match these filters.'
-                            : 'Nothing matches “${s.q}”.')
-                      : 'Sales recorded by dealers across the network appear here.',
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                  children: [
+                    if (chart != null) chart,
+                    EmptyState(
+                      icon: narrowed ? AppIcons.search : AppIcons.receipt,
+                      title: narrowed ? 'No matches' : 'No sales yet',
+                      body: narrowed
+                          ? (s.q.isEmpty
+                                ? 'No sales match these filters.'
+                                : 'Nothing matches “${s.q}”.')
+                          : 'Sales recorded by dealers across the network appear here.',
+                    ),
+                  ],
                 );
               }
               return ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
                 children: [
+                  if (chart != null) chart,
                   AppCard(
                     padding: EdgeInsets.zero,
                     child: Column(

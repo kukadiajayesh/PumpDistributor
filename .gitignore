@@ -1,6 +1,7 @@
 # Miscellaneous
 .env
 .env.local
+supabase/.temp/
 *.class
 *.log
 *.pyc

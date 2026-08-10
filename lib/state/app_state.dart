@@ -719,6 +719,34 @@ class AppState extends ChangeNotifier {
   List<SaleRecord> get mySalesFiltered =>
       _applySalesFilters(_filterSales(mySales));
 
+  /// The admin sales chart, rebucketed from [networkSalesFiltered] so it
+  /// tracks the search box and the sales filter sheet instead of always
+  /// showing the whole network's last six months. Mirrors the bucketing
+  /// [PumpRepository.salesByMonth] does server-side, just over the
+  /// already-filtered list.
+  List<MonthlySales> get salesChartFiltered {
+    final now = DateTime.now();
+    final source = networkSalesFiltered;
+    final series = <MonthlySales>[];
+    for (var back = 5; back >= 0; back--) {
+      final start = DateTime(now.year, now.month - back);
+      final end = DateTime(start.year, start.month + 1);
+      final count = source
+          .where(
+            (s) => !s.soldOn.isBefore(start) && s.soldOn.isBefore(end),
+          )
+          .length;
+      series.add(
+        MonthlySales(
+          month: formatShortDate(start).split(' ').first,
+          value: count,
+          isCurrent: back == 0,
+        ),
+      );
+    }
+    return series;
+  }
+
   List<SaleRecord> _filterSales(List<SaleRecord> source) {
     final needle = q.trim().toLowerCase();
     if (needle.isEmpty) return source;
@@ -1120,11 +1148,16 @@ class AppState extends ChangeNotifier {
             break;
         }
       case OrgPickerPurpose.salesFilter:
+        // A dealer implies its distributor, so the two pickers are mutually
+        // exclusive — picking one clears the other rather than narrowing to
+        // an intersection that may match nothing.
         switch (orgPicker) {
           case OrgPickerTarget.distributor:
             salesFilterDraftDistributorId = id;
+            salesFilterDraftDealerId = null;
           case OrgPickerTarget.dealer:
             salesFilterDraftDealerId = id;
+            salesFilterDraftDistributorId = null;
           case null:
             break;
         }
