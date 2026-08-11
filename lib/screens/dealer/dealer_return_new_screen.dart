@@ -96,26 +96,33 @@ class _DealerReturnNewScreenState extends State<DealerReturnNewScreen> {
                     label: s.eEvidence ? 'PHOTO ATTACHED' : 'TAKE PHOTO',
                     onTap: s.attachEvidence,
                   ),
-                  if (s.eErr.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      s.eErr,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.red,
-                        fontWeight: FontWeight.w600,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  PrimaryPillButton(
-                    label: s.escalating ? 'Sending…' : 'Send to Admin',
-                    loading: s.escalating,
-                    onPressed: s.escalating ? null : s.submitEscalation,
-                  ),
                 ],
               ),
+            ),
+          ),
+          // Pinned to the bottom rather than sitting at the end of the
+          // scroll: a full damaged-units list can push the button off
+          // screen.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (s.eErr.isNotEmpty) ...[
+                  ErrorBanner(message: s.eErr),
+                  const SizedBox(height: 12),
+                ],
+                PrimaryPillButton(
+                  label: s.escalating ? 'Sending…' : 'Send to Admin',
+                  loading: s.escalating,
+                  onPressed: s.escalating ? null : s.submitEscalation,
+                ),
+              ],
             ),
           ),
         ],

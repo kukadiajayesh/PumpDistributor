@@ -125,16 +125,25 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
                     body:
                         'No photo needed for a swap — evidence is only required when you escalate a unit to Admin.',
                   ),
-                  const SizedBox(height: 20),
-                  PrimaryPillButton(
-                    label: 'Pick replacement',
-                    background: s.rFound
-                        ? AppColors.forest
-                        : const Color(0xFFC4C4C4),
-                    onPressed: s.rFound ? s.toRep2 : null,
-                  ),
                 ],
               ),
+            ),
+          ),
+          // Pinned to the bottom rather than sitting at the end of the
+          // scroll: the original-sale card can push the button off screen.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: PrimaryPillButton(
+              label: 'Pick replacement',
+              background: s.rFound
+                  ? AppColors.forest
+                  : const Color(0xFFC4C4C4),
+              onPressed: s.rFound ? s.toRep2 : null,
             ),
           ),
         ],

@@ -131,26 +131,35 @@ class _DistributorDealerNewScreenState
                       ],
                     ),
                   ),
-                  if (s.ddErr.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      s.ddErr,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.red,
-                        fontWeight: FontWeight.w600,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  PrimaryPillButton(
-                    label: s.savingOrg ? 'Creating…' : 'Create dealer',
-                    loading: s.savingOrg,
-                    onPressed: s.savingOrg ? null : s.saveDealer,
-                  ),
                 ],
               ),
+            ),
+          ),
+          // Pinned to the bottom rather than sitting at the end of the
+          // scroll: the form is taller than the viewport, so the button was
+          // only reachable after scrolling past every field. The error
+          // travels with it — left in the scroll it would fire off-screen
+          // and go unseen.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (s.ddErr.isNotEmpty) ...[
+                  ErrorBanner(message: s.ddErr),
+                  const SizedBox(height: 12),
+                ],
+                PrimaryPillButton(
+                  label: s.savingOrg ? 'Creating…' : 'Create dealer',
+                  loading: s.savingOrg,
+                  onPressed: s.savingOrg ? null : s.saveDealer,
+                ),
+              ],
             ),
           ),
         ],

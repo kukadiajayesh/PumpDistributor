@@ -29,43 +29,44 @@ class DealerSell3Screen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: UploadTile(
-                          icon: const AppIcon(AppIcons.receipt, size: 16),
-                          label: 'TAKE PHOTO',
-                          onTap: s.attachPhoto,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: UploadTile(
-                          // The design labels this tile with the word "PDF", not a glyph.
-                          icon: const Text(
-                            'PDF',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.orange,
-                            ),
+                  // Once a file is attached, its summary tile replaces the
+                  // attach options rather than sitting alongside them.
+                  if (s.sInvoice.isEmpty)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: UploadTile(
+                            icon: const AppIcon(AppIcons.receipt, size: 16),
+                            label: 'TAKE PHOTO',
+                            onTap: s.attachPhoto,
                           ),
-                          label: 'UPLOAD FILE',
-                          iconColor: AppColors.orange,
-                          iconBg: AppColors.orange.withValues(alpha: 0.16),
-                          onTap: s.attachPdf,
                         ),
-                      ),
-                    ],
-                  ),
-                  if (s.sInvoice.isNotEmpty) ...[
-                    const SizedBox(height: 16),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: UploadTile(
+                            // The design labels this tile with the word "PDF", not a glyph.
+                            icon: const Text(
+                              'PDF',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.orange,
+                              ),
+                            ),
+                            label: 'UPLOAD FILE',
+                            iconColor: AppColors.orange,
+                            iconBg: AppColors.orange.withValues(alpha: 0.16),
+                            onTap: s.attachPdf,
+                          ),
+                        ),
+                      ],
+                    )
+                  else
                     AttachedFileTile(
                       name: s.sInvoice,
                       meta: s.sInvoiceMeta,
                       onClear: s.clearInvoice,
                     ),
-                  ],
                   const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(16),
@@ -88,26 +89,32 @@ class DealerSell3Screen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (s.sInvErr.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      s.sInvErr,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.red,
-                        fontWeight: FontWeight.w600,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  PrimaryPillButton(
-                    label: s.saving ? 'Saving…' : 'Complete sale',
-                    loading: s.saving,
-                    onPressed: s.saving ? null : s.completeSale,
-                  ),
                 ],
               ),
+            ),
+          ),
+          // Pinned to the bottom rather than sitting at the end of the
+          // scroll: the review card can push the button off screen.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (s.sInvErr.isNotEmpty) ...[
+                  ErrorBanner(message: s.sInvErr),
+                  const SizedBox(height: 12),
+                ],
+                PrimaryPillButton(
+                  label: s.saving ? 'Saving…' : 'Complete sale',
+                  loading: s.saving,
+                  onPressed: s.saving ? null : s.completeSale,
+                ),
+              ],
             ),
           ),
         ],

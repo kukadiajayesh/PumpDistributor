@@ -138,22 +138,29 @@ class _DealerSell2ScreenState extends State<DealerSell2Screen> {
                       ],
                     ),
                   ),
-                  if (s.sErr.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      s.sErr,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.red,
-                        fontWeight: FontWeight.w600,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  PrimaryPillButton(label: 'Continue', onPressed: s.toSell3),
                 ],
               ),
+            ),
+          ),
+          // Pinned to the bottom rather than sitting at the end of the
+          // scroll: the warranty summary card can push the button off
+          // screen.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (s.sErr.isNotEmpty) ...[
+                  ErrorBanner(message: s.sErr),
+                  const SizedBox(height: 12),
+                ],
+                PrimaryPillButton(label: 'Continue', onPressed: s.toSell3),
+              ],
             ),
           ),
         ],

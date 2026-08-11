@@ -115,15 +115,24 @@ class DistributorStockScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  const SizedBox(height: 8),
-                  PrimaryPillButton(
-                    label: 'Send a range to a dealer',
-                    height: 50,
-                    onPressed: () => state.go('dTransferNew'),
-                  ),
                 ],
               ),
             ),
+          ),
+        ),
+        // Pinned to the bottom rather than sitting at the end of the
+        // scroll: a long stock list can push the button off screen.
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          child: PrimaryPillButton(
+            label: 'Send a range to a dealer',
+            height: 50,
+            onPressed: () => state.go('dTransferNew'),
           ),
         ),
       ],

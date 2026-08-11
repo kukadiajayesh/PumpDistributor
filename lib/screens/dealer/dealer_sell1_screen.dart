@@ -182,18 +182,25 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  PrimaryPillButton(
-                    label: s.checkingSerial ? 'Checking…' : 'Continue',
-                    background: s.sIn
-                        ? AppColors.forest
-                        : const Color(0xFFC4C4C4),
-                    // Enabled only once the backend confirms the serial is in
-                    // this dealer's stock.
-                    onPressed: s.sIn ? s.toSell2 : null,
-                  ),
                 ],
               ),
+            ),
+          ),
+          // Pinned to the bottom rather than sitting at the end of the
+          // scroll: a full stock list can push the button off screen.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: PrimaryPillButton(
+              label: s.checkingSerial ? 'Checking…' : 'Continue',
+              background: s.sIn ? AppColors.forest : const Color(0xFFC4C4C4),
+              // Enabled only once the backend confirms the serial is in
+              // this dealer's stock.
+              onPressed: s.sIn ? s.toSell2 : null,
             ),
           ),
         ],

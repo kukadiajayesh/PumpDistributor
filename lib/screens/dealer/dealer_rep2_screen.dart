@@ -165,25 +165,33 @@ class _DealerRep2ScreenState extends State<DealerRep2Screen> {
                       ],
                     ),
                   ),
-                  if (s.rErr.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      s.rErr,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.red,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  PrimaryPillButton(
-                    label: s.replacing ? 'Swapping…' : 'Confirm swap',
-                    loading: s.replacing,
-                    onPressed: s.replacing ? null : s.doReplace,
-                  ),
                 ],
               ),
+            ),
+          ),
+          // Pinned to the bottom rather than sitting at the end of the
+          // scroll: the warranty-carryover card can push the button off
+          // screen.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (s.rErr.isNotEmpty) ...[
+                  ErrorBanner(message: s.rErr),
+                  const SizedBox(height: 12),
+                ],
+                PrimaryPillButton(
+                  label: s.replacing ? 'Swapping…' : 'Confirm swap',
+                  loading: s.replacing,
+                  onPressed: s.replacing ? null : s.doReplace,
+                ),
+              ],
             ),
           ),
         ],
