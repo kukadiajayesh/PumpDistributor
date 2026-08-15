@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'router.dart';
 import 'services/backend.dart';
+import 'services/upgrade_service.dart';
+import 'models/upgrade_config.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 import 'screens/system/loading_screen.dart';
@@ -101,6 +103,7 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
   Future<void> _boot() async {
     final results = await Future.wait([
       Backend.create(),
+      UpgradeService.checkForUpgrade(),
       // Hold the loading skeleton briefly so it does not flash on a fast
       // connection — the one authentic place that screen belongs, per the
       // source design's own description of it.
@@ -108,8 +111,14 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
     ]);
     if (!mounted) return;
 
-    final backend = results.first as Backend;
+    final backend = results[0] as Backend;
+    final upgradeConfig = results[1] as UpgradeConfig?;
+
     final state = AppState(repository: backend.repository, auth: backend.auth);
+    if (upgradeConfig != null) {
+      state.upgradeConfig = upgradeConfig;
+      state.showUpgradeSheet = true;
+    }
 
     // A still-valid session skips sign-in and lands on the role's home screen.
     final restored = backend.auth.currentUser;

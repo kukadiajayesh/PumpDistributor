@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Add an empty file to satisfy Firebase initialization via resource parsing fallback if the json is somehow bypassed -->
+    <string name="google_app_id">1:1013782717573:android:8e68b380a770b7600b75ec</string>
+    <string name="gcm_defaultSenderId">1013782717573</string>
+    <string name="default_web_client_id">1013782717573-uleovbsv4cfh1qu4poa54c0phtfj5l1a.apps.googleusercontent.com</string>
+    <string name="firebase_database_url">https://fir-phoneauth-dd6da.firebaseio.com</string>
+    <string name="google_api_key">AIzaSyAg81OKOFXO1k1r_FoAfMFCGim-bjk-D2k</string>
+    <string name="google_crashreporting_api_key">AIzaSyAg81OKOFXO1k1r_FoAfMFCGim-bjk-D2k</string>
+    <string name="project_id">fir-phoneauth-dd6da</string>
+</resources>

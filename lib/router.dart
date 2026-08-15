@@ -58,6 +58,7 @@ import 'widgets/org_manage_sheet.dart';
 import 'widgets/org_picker_sheet.dart';
 import 'widgets/sales_filter_sheet.dart';
 import 'widgets/transfer_filter_sheet.dart';
+import 'widgets/upgrade_sheet.dart';
 
 /// Screens that show the Admin bottom tab bar, and the tab list itself —
 /// ported 1:1 from the prototype's `tabsAdmin`/`tabC` sets.
@@ -327,6 +328,16 @@ class AppRouter extends StatelessWidget {
                       ? null
                       : ToastBanner(message: state.toast),
                 ),
+              ),
+            ),
+            // Upgrade sheet. Takes precedence over everything (top of stack).
+            Positioned.fill(
+              child: BottomSheetPresence(
+                onDismiss: state.closeUpgradeSheet,
+                dismissible: !(state.upgradeConfig?.forceUpdate ?? false),
+                child: state.showUpgradeSheet
+                    ? UpgradeSheet(state: state)
+                    : null,
               ),
             ),
           ],

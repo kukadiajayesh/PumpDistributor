@@ -14,9 +14,11 @@ import '../models/sale_record.dart';
 import '../models/stock.dart';
 import '../models/trace.dart';
 import '../models/transfer.dart';
+import '../models/upgrade_config.dart';
 import '../repositories/in_memory_pump_repository.dart';
 import '../repositories/pump_repository.dart';
 import '../services/auth_service.dart';
+import '../services/upgrade_service.dart';
 import '../util/dates.dart';
 import '../util/debug_fill.dart';
 import '../util/image_compress.dart';
@@ -79,6 +81,19 @@ class AppState extends ChangeNotifier {
 
   // ---- session ----------------------------------------------------------
   AppUser? user;
+
+  // ---- app upgrade ------------------------------------------------------------
+  UpgradeConfig? upgradeConfig;
+  bool showUpgradeSheet = false;
+
+  void closeUpgradeSheet() {
+    if (upgradeConfig?.forceUpdate == true) return;
+    if (upgradeConfig != null) {
+      UpgradeService.ignoreUpgrade(upgradeConfig!.versionCode);
+    }
+    showUpgradeSheet = false;
+    notifyListeners();
+  }
 
   /// Organization every repository call is scoped to. Falls back to the demo
   /// dealer so the app is browsable before sign-in, as it was before.
@@ -198,6 +213,15 @@ class AppState extends ChangeNotifier {
   bool handleSystemBack() {
     // A sheet is the topmost thing on screen, so it is what a back press
     // dismisses — not the screen underneath it.
+    if (showUpgradeSheet) {
+      if (upgradeConfig?.forceUpdate == true) {
+        // Required update blocks backward navigation. Return false so the OS
+        // can background/close the app instead.
+        return false;
+      }
+      closeUpgradeSheet();
+      return true;
+    }
     if (accountSheet != null) {
       closeAccountSheet();
       return true;

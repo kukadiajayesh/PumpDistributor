@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "468523415080",
+    "project_id": "vedarya-9a319",
+    "storage_bucket": "vedarya-9a319.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:468523415080:android:5fb3f9c1c46085a63a671d",
+        "android_client_info": {
+          "package_name": "com.pumpwarranty.pump_warranty_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJwmvjoGFg8t6EfobmmJYDIkuEzuEVeFs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
