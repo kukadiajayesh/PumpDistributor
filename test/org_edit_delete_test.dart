@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pump_warranty_app/models/organization.dart';
-import 'package:pump_warranty_app/repositories/in_memory_pump_repository.dart';
-import 'package:pump_warranty_app/repositories/pump_repository.dart';
-import 'package:pump_warranty_app/router.dart';
-import 'package:pump_warranty_app/state/app_state.dart';
-import 'package:pump_warranty_app/theme/app_theme.dart';
-import 'package:pump_warranty_app/widgets/org_manage_sheet.dart';
+import 'package:vedarya/models/organization.dart';
+import 'package:vedarya/repositories/in_memory_pump_repository.dart';
+import 'package:vedarya/repositories/pump_repository.dart';
+import 'package:vedarya/router.dart';
+import 'package:vedarya/state/app_state.dart';
+import 'package:vedarya/theme/app_theme.dart';
+import 'package:vedarya/widgets/org_manage_sheet.dart';
 
 /// Editing an organization's contact details, and deleting one that nothing
 /// references. The delete rule is the interesting half: the same emptiness

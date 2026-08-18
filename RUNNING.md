@@ -229,7 +229,7 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 
 ### Android app identity
 
-- `applicationId`: `com.pumpwarranty.pump_warranty_app` (in `android/app/build.gradle.kts`)
+- `applicationId`: `com.vedarya.app` (in `android/app/build.gradle.kts`)
 - `minSdk` / `targetSdk`: inherited from the Flutter defaults for 3.44.8
 - Display name: `pump_warranty_app` (`android:label` in `AndroidManifest.xml`)
 

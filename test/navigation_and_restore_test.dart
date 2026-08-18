@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pump_warranty_app/services/auth_service.dart';
-import 'package:pump_warranty_app/state/app_state.dart';
+import 'package:vedarya/services/auth_service.dart';
+import 'package:vedarya/state/app_state.dart';
 
 /// Covers the four areas audited: back navigation, submit validation,
 /// notification delivery, and surviving an Activity restart.

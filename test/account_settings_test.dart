@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pump_warranty_app/models/profile_view.dart';
-import 'package:pump_warranty_app/router.dart';
-import 'package:pump_warranty_app/services/auth_service.dart';
-import 'package:pump_warranty_app/state/app_state.dart';
-import 'package:pump_warranty_app/theme/app_theme.dart';
-import 'package:pump_warranty_app/widgets/common.dart';
+import 'package:vedarya/models/profile_view.dart';
+import 'package:vedarya/router.dart';
+import 'package:vedarya/services/auth_service.dart';
+import 'package:vedarya/state/app_state.dart';
+import 'package:vedarya/theme/app_theme.dart';
+import 'package:vedarya/widgets/common.dart';
 
 /// The profile screen used to list rows that went nowhere and figures that
 /// belonged on the dashboard. These cover what replaced them: a trimmed list

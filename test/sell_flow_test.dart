@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pump_warranty_app/repositories/in_memory_pump_repository.dart';
-import 'package:pump_warranty_app/services/auth_service.dart';
-import 'package:pump_warranty_app/state/app_state.dart';
+import 'package:vedarya/repositories/in_memory_pump_repository.dart';
+import 'package:vedarya/services/auth_service.dart';
+import 'package:vedarya/state/app_state.dart';
 
 /// Drives the dealer sell flow through AppState the way the screens do, to
 /// check the state machine agrees with the repository underneath it.

@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pump_warranty_app/models/pump.dart';
-import 'package:pump_warranty_app/repositories/in_memory_pump_repository.dart';
-import 'package:pump_warranty_app/repositories/pump_repository.dart';
-import 'package:pump_warranty_app/util/dates.dart';
+import 'package:vedarya/models/pump.dart';
+import 'package:vedarya/repositories/in_memory_pump_repository.dart';
+import 'package:vedarya/repositories/pump_repository.dart';
+import 'package:vedarya/util/dates.dart';
 
 /// Exercises the rules the database enforces — ownership scoping and
 /// sell-once — against the in-memory implementation. The same behaviour is

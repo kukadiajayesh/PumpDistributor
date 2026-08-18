@@ -9,8 +9,7 @@ import '../models/upgrade_config.dart';
 import '../firebase_options.dart';
 
 class UpgradeService {
-  static const _remoteConfigKey =
-      'app_upgrade_config'; // Make sure this matches your Firebase key
+  static const _remoteConfigKey = 'app_upgrade_config'; // Make sure this matches your Firebase key
   static const _ignoreVersionKey = 'ignored_upgrade_version_code';
   static const _ignoreTimestampKey = 'ignored_upgrade_timestamp';
   static const _ignoreDurationDays = 3;

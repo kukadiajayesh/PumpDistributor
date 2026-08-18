@@ -414,10 +414,22 @@ class SupabasePumpRepository implements PumpRepository {
     }
   }
 
+  /// Goes through the `invite-org` edge function, `delete` mode, rather than
+  /// the `delete_organization` RPC directly: that RPC can only remove
+  /// `organizations`/`profiles`/`notifications` rows, and has no reach into
+  /// `auth.users`. Without the edge function's service-role step, a deleted
+  /// org's email stays wedged in `auth.users` and recreating it comes back
+  /// `EMAIL_TAKEN`. The function still runs `delete_organization` with the
+  /// caller's own JWT, so its role and emptiness checks apply unchanged.
   @override
   Future<void> deleteOrganization(String orgId) async {
     try {
-      await _client.rpc('delete_organization', params: {'p_id': orgId});
+      await _client.functions.invoke(
+        'invite-org',
+        body: {'mode': 'delete', 'orgId': orgId},
+      );
+    } on FunctionException catch (e) {
+      throw _translateFunction(e);
     } on PostgrestException catch (e) {
       throw _translate(e);
     }
@@ -963,12 +975,18 @@ class SupabasePumpRepository implements PumpRepository {
     final code = body?['code'] as String?;
     final message = body?['message'] as String?;
 
-    // Ahead of the bare-status fallbacks below: these two also answer 409/400,
+    // Ahead of the bare-status fallbacks below: these all also answer 409/400,
     // and the status alone would file them under the wrong kind.
     if (code == 'NO_ACCOUNT' || code == 'NO_EMAIL') {
       return RepositoryException(
         RepoFailureKind.unavailable,
         message ?? 'That organization cannot be sent an invite.',
+      );
+    }
+    if (code == 'ORG_NOT_EMPTY') {
+      return RepositoryException(
+        RepoFailureKind.notEmpty,
+        message ?? 'That organization still has records against it.',
       );
     }
     if (code == 'EMAIL_TAKEN' || e.status == 409) {

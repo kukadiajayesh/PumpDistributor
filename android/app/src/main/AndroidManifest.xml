@@ -4,7 +4,7 @@
          by the plugin's own manifest. -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <application
-        android:label="pump_warranty_app"
+        android:label="Vedarya"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

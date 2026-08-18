@@ -31,45 +31,45 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyCf5lSYa2LhKBlfagiwPI2Ga49hx64X86Q',
-    appId: '1:468523415080:web:bb98953529ca75ff3a671d',
+    appId: '1:468523415080:web:fb7d4046b119351b3a671d',
     messagingSenderId: '468523415080',
     projectId: 'vedarya-9a319',
     authDomain: 'vedarya-9a319.firebaseapp.com',
     storageBucket: 'vedarya-9a319.firebasestorage.app',
-    measurementId: 'G-M8G3KTR81F',
+    measurementId: 'G-Z48KHJPPPV',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBJwmvjoGFg8t6EfobmmJYDIkuEzuEVeFs',
-    appId: '1:468523415080:android:5fb3f9c1c46085a63a671d',
+    appId: '1:468523415080:android:75acd361409ab1853a671d',
     messagingSenderId: '468523415080',
     projectId: 'vedarya-9a319',
     storageBucket: 'vedarya-9a319.firebasestorage.app',
   );
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyC6sgwHikS5KgzIaXDOfq3t67cBTt-cFy0',
-    appId: '1:468523415080:ios:46f2098e552e2f613a671d',
+    appId: '1:468523415080:ios:db6341c9d2791ff33a671d',
     messagingSenderId: '468523415080',
     projectId: 'vedarya-9a319',
     storageBucket: 'vedarya-9a319.firebasestorage.app',
-    iosBundleId: 'com.pumpwarranty.pumpWarrantyApp',
+    iosBundleId: 'com.vedarya.app',
   );
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyC6sgwHikS5KgzIaXDOfq3t67cBTt-cFy0',
-    appId: '1:468523415080:ios:46f2098e552e2f613a671d',
+    appId: '1:468523415080:ios:db6341c9d2791ff33a671d',
     messagingSenderId: '468523415080',
     projectId: 'vedarya-9a319',
     storageBucket: 'vedarya-9a319.firebasestorage.app',
-    iosBundleId: 'com.pumpwarranty.pumpWarrantyApp',
+    iosBundleId: 'com.vedarya.app',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
     apiKey: 'AIzaSyCf5lSYa2LhKBlfagiwPI2Ga49hx64X86Q',
-    appId: '1:468523415080:web:c1cd44529a85f2923a671d',
+    appId: '1:468523415080:web:575d7394fedabc123a671d',
     messagingSenderId: '468523415080',
     projectId: 'vedarya-9a319',
     authDomain: 'vedarya-9a319.firebaseapp.com',
     storageBucket: 'vedarya-9a319.firebasestorage.app',
-    measurementId: 'G-MCJV2C1PG5',
+    measurementId: 'G-089Q3N5CH7',
   );
 }

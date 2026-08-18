@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pump_warranty_app/models/organization.dart';
-import 'package:pump_warranty_app/models/pump.dart';
-import 'package:pump_warranty_app/models/return_record.dart';
-import 'package:pump_warranty_app/repositories/in_memory_pump_repository.dart';
-import 'package:pump_warranty_app/repositories/pump_repository.dart';
+import 'package:vedarya/models/organization.dart';
+import 'package:vedarya/models/pump.dart';
+import 'package:vedarya/models/return_record.dart';
+import 'package:vedarya/repositories/in_memory_pump_repository.dart';
+import 'package:vedarya/repositories/pump_repository.dart';
 
 /// Covers the rules the whole network depends on: who can see what, who can
 /// move stock, and what happens to a warranty when a unit is swapped. The

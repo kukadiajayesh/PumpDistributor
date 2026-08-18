@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pump_warranty_app/router.dart';
-import 'package:pump_warranty_app/state/app_state.dart';
-import 'package:pump_warranty_app/theme/app_theme.dart';
+import 'package:vedarya/router.dart';
+import 'package:vedarya/state/app_state.dart';
+import 'package:vedarya/theme/app_theme.dart';
 
 /// Every screen id in the prototype's SCREENS index.
 const screens = [

@@ -7,9 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:468523415080:android:5fb3f9c1c46085a63a671d",
+        "mobilesdk_app_id": "1:468523415080:android:75acd361409ab1853a671d",
         "android_client_info": {
-          "package_name": "com.pumpwarranty.pump_warranty_app"
+          "package_name": "com.vedarya.app"
         }
       },
       "oauth_client": [],

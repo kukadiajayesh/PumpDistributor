@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pump_warranty_app/models/app_user.dart';
-import 'package:pump_warranty_app/models/organization.dart';
-import 'package:pump_warranty_app/services/auth_service.dart';
-import 'package:pump_warranty_app/state/app_state.dart';
+import 'package:vedarya/models/app_user.dart';
+import 'package:vedarya/models/organization.dart';
+import 'package:vedarya/services/auth_service.dart';
+import 'package:vedarya/state/app_state.dart';
 
 /// The path a distributor or dealer takes from an emailed link to being signed
 /// in, and the ways it can fail.

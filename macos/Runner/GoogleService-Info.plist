@@ -9,7 +9,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.pumpwarranty.pumpWarrantyApp</string>
+	<string>com.vedarya.app</string>
 	<key>PROJECT_ID</key>
 	<string>vedarya-9a319</string>
 	<key>STORAGE_BUCKET</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:468523415080:ios:46f2098e552e2f613a671d</string>
+	<string>1:468523415080:ios:db6341c9d2791ff33a671d</string>
 </dict>
 </plist>

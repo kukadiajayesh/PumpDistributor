@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pump_warranty_app/main.dart';
+import 'package:vedarya/main.dart';
 
 /// End-to-end checks against the real widget tree: the PopScope wiring and the
 /// RestorationMixin plumbing, neither of which the AppState unit tests reach.
@@ -11,7 +11,7 @@ void main() {
     t.view.physicalSize = const Size(412, 892);
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
-    await t.pumpWidget(const PumpWarrantyApp());
+    await t.pumpWidget(const VedaryaApp());
     await t.pump(const Duration(seconds: 1));
     await t.pumpAndSettle();
   }

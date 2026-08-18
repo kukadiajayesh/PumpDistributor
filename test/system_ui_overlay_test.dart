@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pump_warranty_app/router.dart';
-import 'package:pump_warranty_app/state/app_state.dart';
-import 'package:pump_warranty_app/theme/app_theme.dart';
+import 'package:vedarya/router.dart';
+import 'package:vedarya/state/app_state.dart';
+import 'package:vedarya/theme/app_theme.dart';
 
 /// The status/navigation bar icon colour is a single global setting, so a
 /// screen that declares nothing keeps whatever the previous one asked for.

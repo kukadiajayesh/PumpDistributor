@@ -138,6 +138,8 @@ Deno.serve(async (req) => {
       return await handleCreate(admin, caller, String(callerRole), payload);
     case "resend":
       return await handleResend(admin, caller, String(callerRole), payload);
+    case "delete":
+      return await handleDelete(admin, caller, payload);
     default:
       return fail("INVALID_INPUT", "Unknown mode.", 400);
   }
@@ -375,6 +377,76 @@ async function handleResend(
   return json({ email, emailSent: delivery.sent, note: delivery.note });
 }
 
+// ----------------------------------------------------------------- delete ---
+
+/**
+ * Deletes an organization *and* the auth user(s) behind it.
+ *
+ * `delete_organization` is a Postgres function, so it can remove
+ * `organizations`, `profiles` and `notifications` rows but has no reach into
+ * `auth.users` — that table only the GoTrue admin API can touch, which is why
+ * this lives in the edge function rather than being one more RPC. Without this
+ * step a deleted org's email stays wedged in `auth.users` forever and
+ * `handleCreate` above rejects any attempt to reuse it with EMAIL_TAKEN.
+ */
+async function handleDelete(
+  admin: SupabaseClient,
+  caller: SupabaseClient,
+  payload: Payload,
+): Promise<Response> {
+  const orgId = (payload.orgId ?? "").trim();
+  if (!orgId) {
+    return fail("INVALID_INPUT", "Which organization?", 400);
+  }
+
+  // The login(s) behind this org, gathered before delete_organization removes
+  // the profiles that name them — afterwards there is no way to find them.
+  const { data: profiles, error: profilesError } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("org_id", orgId);
+
+  if (profilesError) {
+    console.error("profile lookup failed", profilesError.message);
+    return fail("UNAVAILABLE", "Could not read that organization.", 500);
+  }
+
+  // Role checks, the emptiness guard, and the org/profile/notification rows
+  // all already live in this one Postgres function — run it as the caller so
+  // its ADMIN_ONLY / NOT_ALLOWED checks see the real caller, same as create.
+  const { error: deleteError } = await caller.rpc("delete_organization", {
+    p_id: orgId,
+  });
+
+  if (deleteError) {
+    const raw = `${deleteError.message ?? ""} ${deleteError.details ?? ""}`;
+    if (raw.includes("NOT_ALLOWED")) {
+      return fail("NOT_ALLOWED", "Your account is not allowed to do that.", 403);
+    }
+    if (raw.includes("ORG_NOT_EMPTY")) {
+      return fail(
+        "ORG_NOT_EMPTY",
+        "That organization still has records against it.",
+        409,
+      );
+    }
+    console.error("delete_organization failed", raw);
+    return fail("UNAVAILABLE", "Could not delete that organization.", 500);
+  }
+
+  // The org row is gone; free its login(s) too, or the email stays taken and
+  // nothing can be onboarded on it again. Best-effort past this point — the
+  // org is already deleted, so a failure here is logged, not thrown.
+  for (const profile of profiles ?? []) {
+    const { error } = await admin.auth.admin.deleteUser(profile.id);
+    if (error) {
+      console.error(`orphaned auth user ${profile.id}:`, error.message);
+    }
+  }
+
+  return json({ ok: true });
+}
+
 // ----------------------------------------------------------------- reset ---
 
 /**
@@ -470,6 +542,15 @@ interface Delivery {
   note: string | null;
 }
 
+function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 async function sendInviteLink(args: {
   email: string;
   name: string;
@@ -508,6 +589,36 @@ async function sendInviteLink(args: {
     `— ${APP_NAME}`,
   ].join("\n");
 
+  // A `pumpwarranty://` link is not `http(s)`, so plain-text mail clients
+  // never auto-link it — the recipient would have to copy/paste it by hand.
+  // An explicit `<a href>` button is the only reliable way to make it
+  // tappable.
+  const buttonUrl = escapeHtml(args.url);
+  const html = [
+    `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;`,
+    `color:#1a1a1a;line-height:1.5;max-width:480px">`,
+    `<p>${escapeHtml(greeting)}</p>`,
+    `<p>${escapeHtml(opening)}</p>`,
+    ...(args.orgId
+      ? [`<p>Organization ID: <b>${escapeHtml(args.orgId)}</b></p>`]
+      : []),
+    `<p>Open this on the device with the app installed to choose your `,
+    `password:</p>`,
+    `<p style="margin:24px 0">`,
+    `<a href="${buttonUrl}" `,
+    `style="display:inline-block;background:#1f6b3a;color:#ffffff;`,
+    `text-decoration:none;padding:12px 28px;border-radius:8px;`,
+    `font-weight:600">Set your password</a>`,
+    `</p>`,
+    `<p style="color:#666;font-size:13px">The link works once and expires `,
+    `within the hour. If it has already expired, use "Forgot password" on `,
+    `the sign-in screen to get another.</p>`,
+    `<p style="color:#666;font-size:13px">No password has been set for `,
+    `you — you choose your own, and nobody else ever sees it.</p>`,
+    `<p>— ${escapeHtml(APP_NAME)}</p>`,
+    `</div>`,
+  ].join("");
+
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -522,6 +633,7 @@ async function sendInviteLink(args: {
           ? `Set your ${APP_NAME} password`
           : `Your new ${APP_NAME} password link`,
         text,
+        html,
       }),
     });
 

@@ -15,11 +15,11 @@ void main() {
   // Supabase.initialize touches platform channels, so the binding has to exist
   // before Backend.create() runs.
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const PumpWarrantyApp());
+  runApp(const VedaryaApp());
 }
 
-class PumpWarrantyApp extends StatelessWidget {
-  const PumpWarrantyApp({super.key});
+class VedaryaApp extends StatelessWidget {
+  const VedaryaApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +27,7 @@ class PumpWarrantyApp extends StatelessWidget {
     // state. Without it nothing below is ever asked to save, and a
     // low-memory kill takes the whole session with it.
     return MaterialApp(
-      title: 'Pump Warranty',
+      title: 'Vedarya',
       debugShowCheckedModeBanner: false,
       restorationScopeId: 'pumpWarranty',
       theme: buildAppTheme(),

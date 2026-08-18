@@ -1,4 +1,4 @@
-package com.pumpwarranty.pump_warranty_app
+package com.vedarya.app
 
 import io.flutter.embedding.android.FlutterActivity
 

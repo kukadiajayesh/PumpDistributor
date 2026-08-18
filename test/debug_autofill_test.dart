@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pump_warranty_app/router.dart';
-import 'package:pump_warranty_app/state/app_state.dart';
-import 'package:pump_warranty_app/theme/app_theme.dart';
-import 'package:pump_warranty_app/widgets/debug_autofill_button.dart';
+import 'package:vedarya/router.dart';
+import 'package:vedarya/state/app_state.dart';
+import 'package:vedarya/theme/app_theme.dart';
+import 'package:vedarya/widgets/debug_autofill_button.dart';
 
 /// The autofill button is a debug-only convenience, but it has one way to fail
 /// silently: filling the state without pushing the values into the screen's own

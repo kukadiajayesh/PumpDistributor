@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = pump_warranty_app
+PRODUCT_NAME = Vedarya
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.pumpwarranty.pumpWarrantyApp
+PRODUCT_BUNDLE_IDENTIFIER = com.vedarya.app
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.pumpwarranty. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 com.vedarya. All rights reserved.

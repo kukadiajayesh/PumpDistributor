@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pump_warranty_app/theme/app_icons.dart';
+import 'package:vedarya/theme/app_icons.dart';
 
 /// Every glyph in the catalogue, so the sweep tests can't silently skip one.
 const _all = <LucideGlyph>[
