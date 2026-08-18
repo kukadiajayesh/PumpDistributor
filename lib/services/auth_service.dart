@@ -353,14 +353,14 @@ class SupabaseAuthService implements AuthService {
 
   // ------------------------------------------------------ set-password link ---
 
-  /// Handles a `pumpwarranty://auth-callback?token_hash=…&type=recovery` link.
+  /// Handles a `vedarya://auth-callback?token_hash=…&type=recovery` link.
   ///
   /// The token is verified here rather than by letting Supabase's own redirect
   /// handling do it, because the app runs the PKCE flow and a link minted by an
   /// administrator has no code verifier on this device to pair with. Passing
   /// the token hash straight to [sb.GoTrueClient.verifyOTP] needs no verifier.
   Future<void> _handleLink(Uri uri) async {
-    if (uri.scheme != 'pumpwarranty') return;
+    if (uri.scheme != 'vedarya') return;
 
     final token = uri.queryParameters['token_hash'];
     if (token == null || token.isEmpty) {
@@ -485,7 +485,7 @@ class SupabaseAuthService implements AuthService {
   @override
   Future<void> sendPasswordReset(String email) async {
     // Through the edge function rather than `resetPasswordForEmail`, so every
-    // message the app sends goes out over the same Resend account and template.
+    // message the app sends goes out over the same mailer and template.
     // GoTrue's built-in mailer is not configured on this project.
     try {
       await _client.functions.invoke(

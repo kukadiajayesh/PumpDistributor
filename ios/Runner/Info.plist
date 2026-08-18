@@ -36,7 +36,7 @@
 			<string>com.vedarya.app.auth</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>pumpwarranty</string>
+				<string>vedarya</string>
 			</array>
 		</dict>
 	</array>

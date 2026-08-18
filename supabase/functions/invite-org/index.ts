@@ -40,19 +40,20 @@
  */
 
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import nodemailer from "npm:nodemailer@6.9.13";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
-const INVITE_FROM_EMAIL = Deno.env.get("INVITE_FROM_EMAIL") ?? "";
+const GMAIL_USER = Deno.env.get("GMAIL_USER") ?? "";
+const GMAIL_APP_PASSWORD = Deno.env.get("GMAIL_APP_PASSWORD") ?? "";
 const APP_NAME = Deno.env.get("INVITE_APP_NAME") ?? "Sai Pumps";
 
 /** Where the mailed link points. Must match the scheme/host registered in
  *  AndroidManifest.xml and Info.plist, or the link opens nothing. */
 const LINK_BASE = Deno.env.get("INVITE_LINK_SCHEME") ??
-  "pumpwarranty://auth-callback";
+  "vedarya://auth-callback";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -459,7 +460,7 @@ async function handleDelete(
  * anyone holding the anon key — which ships inside the app.
  *
  * It is therefore also an open trigger for outbound mail. There is no per-IP
- * limit available here; the ceiling is whatever the Resend account enforces. If
+ * limit available here; the ceiling is whatever the mail provider enforces. If
  * that becomes a problem the fix is a counter keyed by address, not a more
  * talkative response.
  */
@@ -558,7 +559,7 @@ async function sendInviteLink(args: {
   url: string;
   isNew: boolean;
 }): Promise<Delivery> {
-  if (!RESEND_API_KEY || !INVITE_FROM_EMAIL) {
+  if (!GMAIL_USER || !GMAIL_APP_PASSWORD) {
     // Not an error — a project can be stood up before its mail provider is.
     // Saying so plainly stops the app claiming a send that never happened.
     return { sent: false, note: "Email delivery is not configured yet." };
@@ -589,7 +590,7 @@ async function sendInviteLink(args: {
     `— ${APP_NAME}`,
   ].join("\n");
 
-  // A `pumpwarranty://` link is not `http(s)`, so plain-text mail clients
+  // A `vedarya://` link is not `http(s)`, so plain-text mail clients
   // never auto-link it — the recipient would have to copy/paste it by hand.
   // An explicit `<a href>` button is the only reliable way to make it
   // tappable.
@@ -619,33 +620,30 @@ async function sendInviteLink(args: {
     `</div>`,
   ].join("");
 
+  const subject = args.isNew
+    ? `Set your ${APP_NAME} password`
+    : `Your new ${APP_NAME} password link`;
+
   try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${RESEND_API_KEY}`,
-        "Content-Type": "application/json",
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: GMAIL_USER,
+        pass: GMAIL_APP_PASSWORD.replace(/\s+/g, ""),
       },
-      body: JSON.stringify({
-        from: INVITE_FROM_EMAIL,
-        to: [args.email],
-        subject: args.isNew
-          ? `Set your ${APP_NAME} password`
-          : `Your new ${APP_NAME} password link`,
-        text,
-        html,
-      }),
     });
 
-    if (!response.ok) {
-      // The body can quote the request back, single-use token included, so log
-      // the status only.
-      console.error(`mail provider returned ${response.status}`);
-      return { sent: false, note: "The mail provider rejected the message." };
-    }
+    await transporter.sendMail({
+      from: `"${APP_NAME}" <${GMAIL_USER}>`,
+      to: args.email,
+      subject,
+      text,
+      html,
+    });
+
     return { sent: true, note: null };
   } catch (error) {
-    console.error("mail send threw", error instanceof Error ? error.message : "");
-    return { sent: false, note: "The mail provider could not be reached." };
+    console.error("Gmail SMTP send error:", error instanceof Error ? error.message : error);
+    return { sent: false, note: "The mail provider could not send the message via Gmail." };
   }
 }

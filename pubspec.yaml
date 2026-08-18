@@ -42,7 +42,7 @@ dependencies:
   # --dart-define.
   supabase_flutter: ^2.8.0
 
-  # Receives the pumpwarranty:// set-password links. Already pulled in
+  # Receives the vedarya:// set-password links. Already pulled in
   # transitively by supabase_flutter; named here because auth_service.dart
   # subscribes to it directly rather than relying on Supabase's own handling —
   # the mailed link carries a token_hash we verify ourselves, which is what lets

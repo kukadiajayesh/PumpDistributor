@@ -64,16 +64,21 @@ supabase functions deploy invite-org
 ```
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected
-by the platform. The mail provider is not — set it yourself:
+by the platform. The mail credentials are not — set them yourself using Gmail SMTP:
 
 ```bash
 supabase secrets set \
-  RESEND_API_KEY=re_xxxxxxxx \
-  INVITE_FROM_EMAIL='Sai Pumps <no-reply@yourdomain.in>'
+  GMAIL_USER="your-email@gmail.com" \
+  GMAIL_APP_PASSWORD="abcd efgh ijkl mnop"
 ```
 
+> **How to get Google App Password**:
+> 1. Turn ON 2-Step Verification on your Google Account (`myaccount.google.com/security`).
+> 2. Visit `myaccount.google.com/apppasswords`.
+> 3. Generate a 16-character app password and set it in `GMAIL_APP_PASSWORD`.
+
 `INVITE_APP_NAME` is optional and defaults to `Sai Pumps`. `INVITE_LINK_SCHEME`
-is optional too and defaults to `pumpwarranty://auth-callback` — if you change
+is optional too and defaults to `vedarya://auth-callback` — if you change
 it, change the intent-filter in `android/app/src/main/AndroidManifest.xml` and
 `CFBundleURLTypes` in `ios/Runner/Info.plist` to match, or the mailed link will
 open nothing.
@@ -86,22 +91,7 @@ an administrator has no code verifier on the recipient's device to pair with, so
 a redirect-based link could not be completed. The app calls `verifyOTP` with the
 token hash instead, which needs no verifier.
 
-**`INVITE_FROM_EMAIL` must be on a domain you have verified with the provider.**
-Resend's `onboarding@resend.dev` test sender needs no verification and is fine
-for a smoke test, but it delivers *only* to the address the Resend account is
-registered under. Verify a domain before this goes near production.
-
-Measured behaviour, against Resend as of August 2026: a send to any other
-recipient is refused with `403 validation_error` and the message *"You can only
-send testing emails to your own email address (…). To send emails to other
-recipients, please verify a domain at resend.com/domains…"* — **not** silently
-accepted with a `200`, as an earlier version of this file warned. The function
-therefore reports it correctly: `emailSent: false` with
-`"The mail provider rejected the message."`, and the app's confirmation screen
-says the invite did not go out. Onboarding against the test sender fails
-loudly, which is the good case; it just fails for every recipient but one.
-
-**Without those two secrets onboarding still works** — the organization and its
+**Without those secrets onboarding still works** — the organization and its
 login are created — but no mail goes out, and the function says so. The app
 surfaces that honestly: the confirmation screen reports the email as undelivered
 and points at *Resend password link* on the organization's own record. It does
@@ -115,7 +105,7 @@ one, `signInWithPassword` cannot succeed against that account — there is no
 credential to guess, intercept from an inbox, or recompute from the
 organization's public details.
 
-The function has three modes, all reaching the same Resend template:
+The function has three modes, all reaching the email template:
 
 | Mode | Caller | What it does |
 |---|---|---|
@@ -132,8 +122,8 @@ login.
 `reset` is unauthenticated by necessity — the caller is someone who cannot sign
 in. It answers identically whether or not the address exists, which is the only
 thing standing between it and being an account-enumeration oracle. It is also
-therefore an open trigger for outbound mail, bounded only by the Resend
-account's own limits; if that needs tightening, the fix is a counter keyed by
+therefore an open trigger for outbound mail, bounded only by the mail provider's
+own limits; if that needs tightening, the fix is a counter keyed by
 address, not a more talkative response.
 
 Links are single-use and expire within the hour. A mail scanner that prefetches
