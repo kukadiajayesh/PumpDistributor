@@ -130,6 +130,35 @@ Links are single-use and expire within the hour. A mail scanner that prefetches
 URLs can consume one before the recipient clicks it — *Resend password link* is
 the remedy.
 
+## 5. Deploy Push Notifications
+
+Push notifications use Firebase Cloud Messaging. When a stock transfer is created or an escalation is raised, the database inserts a notification record. An Edge Function (`send-push`) listens for these inserts via a Database Webhook and sends the push notification.
+
+### Deploy the Edge Function
+First, deploy the edge function to your project:
+```bash
+supabase functions deploy send-push
+```
+
+Then, set your Firebase Service Account JSON as a Supabase Secret so the function can authenticate with Firebase:
+```bash
+supabase secrets set FIREBASE_SERVICE_ACCOUNT='{ "type": "service_account", "project_id": "...", ... }'
+```
+
+### Create the Database Webhook
+In your Supabase Dashboard:
+1. Go to **Database → Webhooks**.
+2. Click **Create a new Webhook**.
+3. **Name**: `on_notification_created`
+4. **Table**: `notifications`
+5. **Events**: `Insert`
+6. **Type**: `Supabase Edge Function`
+7. **Edge Function**: select `send-push`
+8. **Method**: `POST`
+9. Click **Create webhook**.
+
+Real-time push notifications are now active.
+
 ## Demo accounts
 
 All use password `pump1234`, matching the three demo buttons on the sign-in
