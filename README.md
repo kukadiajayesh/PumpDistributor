@@ -35,6 +35,26 @@ flutter run --dart-define-from-file=.env
 ```
 *(If no `.env` file is provided, the application automatically falls back to secure, offline in-memory mock data to keep test and local execution painless).*
 
+### 4. Set up SMTP in Supabase using Gmail
+To allow Supabase to send authentication emails (like password resets or invites) using your Gmail account, you need to configure custom SMTP:
+
+1. **Generate a Google App Password**:
+   - Turn ON 2-Step Verification on your Google Account (`myaccount.google.com/security`).
+   - Visit `myaccount.google.com/apppasswords`.
+   - Generate a 16-character App Password.
+
+2. **Configure Supabase**:
+   - Go to your Supabase Dashboard: **Project Settings → Auth → SMTP**.
+   - **Enable Custom SMTP**.
+   - **Host**: `smtp.gmail.com`
+   - **Port**: `465` (or `587`)
+   - **Username**: Your full Gmail address (e.g., `your-email@gmail.com`).
+   - **Password**: The 16-character App Password generated above.
+   - **Sender email**: Your full Gmail address.
+   - **Sender name**: e.g., `Sai Pumps` (or your app's name).
+
+*(Note: If you are deploying the custom `invite-org` edge function, you will also need to set these as edge function secrets. See [supabase/README.md](supabase/README.md) for details.)*
+
 ---
 
 ## Detailed Guides
