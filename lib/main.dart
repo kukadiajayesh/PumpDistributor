@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'router.dart';
 import 'services/backend.dart';
+import 'services/notification_service.dart';
 import 'services/upgrade_service.dart';
 import 'models/upgrade_config.dart';
 import 'state/app_state.dart';
@@ -132,6 +133,20 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
     state.addListener(_onStateChanged);
     _state = state;
     _booted = true;
+
+    // Initialize Push Notifications
+    unawaited(NotificationService.instance.initialize(
+      onNotificationClick: (payload) {
+        if (!mounted || _state == null) return;
+        final st = _state!;
+        if (st.user == null) return; // Ignore if not logged in
+        
+        // Go to notifications tab
+        final prefix = st.role.substring(0, 1); // 'a', 'd', 'l'
+        st.go('${prefix}Notif', asRoot: true);
+      },
+    ));
+
     _applyPending();
     if (mounted) setState(() {});
   }

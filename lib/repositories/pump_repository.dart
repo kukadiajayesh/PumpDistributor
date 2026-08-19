@@ -276,4 +276,7 @@ abstract class PumpRepository {
     required String orgId,
     required OrgRole role,
   });
+
+  /// Registers an FCM token for push notifications.
+  Future<void> registerFcmToken(String token);
 }

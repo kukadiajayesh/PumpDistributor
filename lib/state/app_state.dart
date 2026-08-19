@@ -18,6 +18,7 @@ import '../models/upgrade_config.dart';
 import '../repositories/in_memory_pump_repository.dart';
 import '../repositories/pump_repository.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 import '../services/upgrade_service.dart';
 import '../util/dates.dart';
 import '../util/debug_fill.dart';
@@ -302,6 +303,7 @@ class AppState extends ChangeNotifier {
     selectedReturn = null;
     selectedOrg = null;
     selectedSale = null;
+
     unawaited(bootstrap());
   }
 
@@ -2778,6 +2780,16 @@ class AppState extends ChangeNotifier {
       incomingTransfers = results[13] as List<TransferRecord>;
 
       _applyDefaultSelections();
+      
+      // Register for push notifications after successful bootstrap if logged in
+      if (user != null) {
+        unawaited(() async {
+          final token = await NotificationService.instance.getToken();
+          if (token != null && !_disposed) {
+            await repository.registerFcmToken(token);
+          }
+        }());
+      }
     } on RepositoryException catch (e) {
       if (_disposed || seq != _loadSeq) return;
       loadError = e.message;

@@ -985,6 +985,37 @@ end;
 $$;
 
 -- =============================================================================
+-- fcm_tokens — device push tokens for notifications
+-- =============================================================================
+create table if not exists fcm_tokens (
+  user_id     uuid primary key references auth.users (id) on delete cascade,
+  token       text not null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create or replace function register_fcm_token(p_token text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    raise exception 'NOT_AUTHENTICATED' using errcode = '28000';
+  end if;
+
+  insert into fcm_tokens (user_id, token)
+  values (v_uid, p_token)
+  on conflict (user_id) do update
+    set token = excluded.token,
+        updated_at = now();
+end;
+$$;
+
+-- =============================================================================
 -- Deferred constraints
 -- =============================================================================
 -- pumps.received_via could not be declared inline because `transfers` is

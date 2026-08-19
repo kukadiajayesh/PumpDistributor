@@ -155,6 +155,13 @@ drop policy if exists notifications_update on notifications;
 create policy notifications_update on notifications
   for update using (org_id = app_org_id() or audience = app_org_role());
 
+alter table fcm_tokens         enable row level security;
+
+-- ----------------------------------------------------------- fcm_tokens ---
+drop policy if exists fcm_tokens_self on fcm_tokens;
+create policy fcm_tokens_self on fcm_tokens
+  for all using (user_id = auth.uid());
+
 -- =============================================================================
 -- Function grants
 -- =============================================================================
@@ -175,6 +182,7 @@ grant execute on function raise_return(text, text, text)
                                                      to authenticated;
 grant execute on function resolve_return(text, boolean)
                                                      to authenticated;
+grant execute on function register_fcm_token(text)   to authenticated;
 -- Six arguments since onboarding started collecting an email; schema.sql drops
 -- the old five-argument overload, which takes its grant with it.
 grant execute on function create_organization(org_type, text, text, text, text, text)

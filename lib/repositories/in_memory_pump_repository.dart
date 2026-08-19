@@ -1643,6 +1643,11 @@ class InMemoryPumpRepository implements PumpRepository {
         (n) => n.orgId == orgId || (n.audience != null && n.audience == role),
       );
 
+  @override
+  Future<void> registerFcmToken(String token) async {
+    // No-op in memory mode.
+  }
+
   Pump _toPump(_Row row) => Pump(
     serial: row.serial,
     ownerOrgId: row.ownerOrgId,

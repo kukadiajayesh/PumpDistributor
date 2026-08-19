@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import '../firebase_options.dart';
 /// Top-level background message handler required by FirebaseMessaging.
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
   if (Firebase.apps.isEmpty) {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -20,7 +22,7 @@ class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
-  final FirebaseMessaging _fcm = FirebaseMessaging.instance;
+  FirebaseMessaging get _fcm => FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
@@ -44,6 +46,11 @@ class NotificationService {
       return;
     }
     _onNotificationClick = onNotificationClick;
+
+    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
+      _initialized = true;
+      return;
+    }
 
     try {
       if (Firebase.apps.isEmpty) {
@@ -164,6 +171,9 @@ class NotificationService {
 
   /// Retrieves the current device FCM token.
   Future<String?> getToken() async {
+    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
+      return 'test-token';
+    }
     try {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp(

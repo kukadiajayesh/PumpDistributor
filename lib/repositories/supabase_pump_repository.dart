@@ -904,6 +904,15 @@ class SupabasePumpRepository implements PumpRepository {
     return notificationsFor(orgId: orgId, role: role);
   }
 
+  @override
+  Future<void> registerFcmToken(String token) async {
+    try {
+      await _client.rpc('register_fcm_token', params: {'p_token': token});
+    } catch (e) {
+      print('SupabasePumpRepository: Error registering FCM token: $e');
+    }
+  }
+
   /// Postgres functions that `returns <table>` come back as a bare object,
   /// but a `returns setof` shape arrives as a single-element list.
   Map<String, dynamic> _single(dynamic value) => value is List
