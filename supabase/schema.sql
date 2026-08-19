@@ -685,6 +685,14 @@ begin
        and owner_org_id = v_org;
   end if;
 
+  insert into notifications (org_id, title, body, kind)
+  values (
+    p_to_org,
+    'Stock received',
+    v_expected || ' units · ' || p_serial_start || ' – ' || p_serial_end || ' from ' || (select name from organizations where id = v_org) || '.',
+    'green'
+  );
+
   return v_transfer;
 end;
 $$;
@@ -785,6 +793,14 @@ begin
   insert into returns (id, serial, dealer_org_id, reason, status, evidence_path)
   values (v_id, p_serial, v_org, p_reason, 'pending', p_evidence_path)
   returning * into v_return;
+
+  insert into notifications (audience, title, body, kind)
+  values (
+    'admin',
+    'Damaged unit escalated',
+    (select name from organizations where id = v_org) || ' escalated ' || p_serial || ' — ' || p_reason || '.',
+    'red'
+  );
 
   return v_return;
 end;

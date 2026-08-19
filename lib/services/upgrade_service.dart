@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
@@ -19,6 +20,10 @@ class UpgradeService {
   static Future<UpgradeConfig?> checkForUpgrade() async {
     try {
       debugPrint('UpgradeService: Starting check for upgrade...');
+      if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
+        debugPrint('UpgradeService: Running in tests, skipping upgrade check.');
+        return null;
+      }
       if (Firebase.apps.isEmpty) {
         debugPrint('UpgradeService: Initializing Firebase...');
         await Firebase.initializeApp(

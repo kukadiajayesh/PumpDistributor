@@ -72,6 +72,7 @@ class InMemoryPumpRepository implements PumpRepository {
   int _returnSeq = 43;
   int _distributorSeq = 15;
   int _dealerSeq = 109;
+  int _notificationSeq = 100;
 
   // ================================================================= seed ===
 
@@ -626,7 +627,6 @@ class InMemoryPumpRepository implements PumpRepository {
   }
 
   void _seedNotifications() {
-    var seq = 0;
     void add(
       String title,
       String body,
@@ -638,7 +638,7 @@ class InMemoryPumpRepository implements PumpRepository {
       _notifications.add(
         _Notification(
           NotificationRecord(
-            id: 'NTF-${++seq}',
+            id: 'NTF-${++_notificationSeq}',
             title: title,
             body: body,
             kind: kind,
@@ -659,14 +659,14 @@ class InMemoryPumpRepository implements PumpRepository {
     );
     add(
       'Delivery confirmed',
-      'Krishna Agri confirmed TRF-2261 · 100 units received.',
+      'Krishna Agri confirmed Transfer · 100 units received.',
       'green',
       1,
       audience: OrgRole.admin,
     );
     add(
       'Transfer awaiting shipment',
-      'TRF-2259 to Sahyadri Irrigation has been created for 2 days.',
+      'Transfer to Sahyadri Irrigation has been created for 2 days.',
       'orange',
       2,
       audience: OrgRole.admin,
@@ -680,7 +680,7 @@ class InMemoryPumpRepository implements PumpRepository {
     );
     add(
       'New dealer added',
-      'Godavari Pumps added Balaji Agro Agency · DLR-097.',
+      'Godavari Pumps added Balaji Agro Agency.',
       'muted',
       10,
       audience: OrgRole.admin,
@@ -695,7 +695,7 @@ class InMemoryPumpRepository implements PumpRepository {
     );
     add(
       'Escalation accepted',
-      'Admin accepted RTN-0039 · credit note issued.',
+      'Admin accepted Escalation · credit note issued.',
       'green',
       2,
       orgId: DemoOrgs.dealer,
@@ -709,7 +709,7 @@ class InMemoryPumpRepository implements PumpRepository {
     );
     add(
       'Escalation rejected',
-      'RTN-0036 rejected — damage outside warranty terms.',
+      'Escalation rejected — damage outside warranty terms.',
       'red',
       14,
       orgId: DemoOrgs.dealer,
@@ -717,7 +717,7 @@ class InMemoryPumpRepository implements PumpRepository {
 
     add(
       'Incoming transfer shipped',
-      'TRF-2264 · 150 units are on their way from Admin.',
+      '150 units are on their way from Admin.',
       'cerulean',
       1,
       orgId: DemoOrgs.distributor,
@@ -1338,6 +1338,20 @@ class InMemoryPumpRepository implements PumpRepository {
       invoicePath: invoicePath,
       invoiceMeta: invoiceMeta,
     );
+
+    _notifications.add(
+      _Notification(
+        NotificationRecord(
+          id: 'NTF-${++_notificationSeq}',
+          title: 'Stock received',
+          body: '${record.qty} units · ${record.serialStart} – ${record.serialEnd} from ${_orgs[fromOrgId]?.name}.',
+          kind: 'green',
+          createdAt: now,
+        ),
+        orgId: toOrgId,
+      ),
+    );
+
     _transfers[id] = record;
     return record;
   }
@@ -1395,6 +1409,20 @@ class InMemoryPumpRepository implements PumpRepository {
       createdAt: DateTime.now(),
       evidencePath: evidencePath,
     );
+
+    _notifications.add(
+      _Notification(
+        NotificationRecord(
+          id: 'NTF-${++_notificationSeq}',
+          title: 'Damaged unit escalated',
+          body: '${_orgs[orgId]?.name} escalated $serial — ${reason.trim()}.',
+          kind: 'red',
+          createdAt: DateTime.now(),
+        ),
+        audience: OrgRole.admin,
+      ),
+    );
+
     _returns[id] = record;
     return record;
   }

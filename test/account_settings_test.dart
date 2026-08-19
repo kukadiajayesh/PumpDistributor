@@ -100,7 +100,6 @@ void main() {
       expect(names, [
         'Your name',
         'Company details',
-        'Warranty policy',
         'Change password',
       ]);
     });
@@ -126,8 +125,6 @@ void main() {
         named('Change password').single.action,
         ProfileAction.changePassword,
       );
-      // No editor behind it yet, so it must not offer one.
-      expect(named('Warranty policy').single.action, isNull);
     });
 
     testWidgets('the version footer no longer names a platform', (

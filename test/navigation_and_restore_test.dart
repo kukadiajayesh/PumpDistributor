@@ -63,9 +63,10 @@ void main() {
 
   group('submit validation', () {
     test('a non-numeric serial is rejected, not parsed', () async {
-      final s = AppState()
-        ..setTStart('0626000a')
-        ..setTEnd('06260010');
+      final s = AppState();
+      await s.bootstrap();
+      s.setTStart('0626000a');
+      s.setTEnd('06260010');
       await s.createTransfer(); // used to throw FormatException
       expect(s.tErr, contains('8 digits'));
     });

@@ -262,15 +262,15 @@ insert into returns (id, serial, dealer_org_id, reason, status, created_at, reso
 -- --------------------------------------------------------- notifications ---
 insert into notifications (org_id, audience, title, body, kind, created_at) values
   (null, 'admin',  'Damaged unit escalated',       'Sai Pump Center escalated 06260102 — motor winding burnt.',        'red',     now() - interval '2 hours'),
-  (null, 'admin',  'Delivery confirmed',           'Krishna Agri confirmed TRF-2261 · 100 units received.',            'green',   now() - interval '1 day'),
-  (null, 'admin',  'Transfer awaiting shipment',   'TRF-2259 to Sahyadri Irrigation has been created for 2 days.',     'orange',  now() - interval '2 days'),
+  (null, 'admin',  'Delivery confirmed',           'Krishna Agri confirmed Transfer · 100 units received.',            'green',   now() - interval '1 day'),
+  (null, 'admin',  'Transfer awaiting shipment',   'Transfer to Sahyadri Irrigation has been created for 2 days.',     'orange',  now() - interval '2 days'),
   (null, 'admin',  '18 warranties expiring',       'Units sold in Aug 2025 with 12-month cover expire this month.',    'cerulean',now() - interval '3 days'),
-  (null, 'admin',  'New dealer added',             'Godavari Pumps added Balaji Agro Agency · DLR-097.',               'muted',   now() - interval '10 days'),
+  (null, 'admin',  'New dealer added',             'Godavari Pumps added Balaji Agro Agency.',                         'muted',   now() - interval '10 days'),
 
   ('DLR-108', null, 'Stock received',              '46 units · 06260101 – 06260146 from Krishna Agri.',                'green',   now() - interval '8 days'),
-  ('DLR-108', null, 'Escalation accepted',         'Admin accepted RTN-0039 · credit note issued.',                    'green',   now() - interval '2 days'),
+  ('DLR-108', null, 'Escalation accepted',         'Admin accepted Escalation · credit note issued.',                  'green',   now() - interval '2 days'),
   ('DLR-108', null, '4 warranties expire this month', 'Units sold Aug 2025 with 12-month cover.',                      'orange',  now() - interval '3 days'),
-  ('DLR-108', null, 'Escalation rejected',         'RTN-0036 rejected — damage outside warranty terms.',               'red',     now() - interval '14 days');
+  ('DLR-108', null, 'Escalation rejected',         'Escalation rejected — damage outside warranty terms.',             'red',     now() - interval '14 days');
 
 commit;
 
