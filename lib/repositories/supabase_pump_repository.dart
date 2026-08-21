@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/metrics.dart';
@@ -906,10 +905,22 @@ class SupabasePumpRepository implements PumpRepository {
 
   @override
   Future<void> registerFcmToken(String token) async {
+    // Swallowed rather than thrown: a device that cannot register its token
+    // still works, it just does not buzz, and there is no screen this belongs
+    // on. It is logged so a silent pipeline is at least traceable.
     try {
       await _client.rpc('register_fcm_token', params: {'p_token': token});
     } catch (e) {
-      print('SupabasePumpRepository: Error registering FCM token: $e');
+      debugPrint('SupabasePumpRepository: could not register FCM token: $e');
+    }
+  }
+
+  @override
+  Future<void> unregisterFcmToken(String token) async {
+    try {
+      await _client.rpc('unregister_fcm_token', params: {'p_token': token});
+    } catch (e) {
+      debugPrint('SupabasePumpRepository: could not release FCM token: $e');
     }
   }
 

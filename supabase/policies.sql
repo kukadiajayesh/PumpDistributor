@@ -183,6 +183,7 @@ grant execute on function raise_return(text, text, text)
 grant execute on function resolve_return(text, boolean)
                                                      to authenticated;
 grant execute on function register_fcm_token(text)   to authenticated;
+grant execute on function unregister_fcm_token(text) to authenticated;
 -- Six arguments since onboarding started collecting an email; schema.sql drops
 -- the old five-argument overload, which takes its grant with it.
 grant execute on function create_organization(org_type, text, text, text, text, text)

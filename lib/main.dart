@@ -128,6 +128,9 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
       state.role = restored.role.uiKey;
       state.screen = restored.homeScreen;
       unawaited(state.refreshStock());
+      // A restored session never passes through _adoptSession, so this is the
+      // only place a relaunch re-claims the device for its user.
+      unawaited(state.syncPushToken());
     }
 
     state.addListener(_onStateChanged);

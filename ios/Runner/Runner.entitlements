@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Without this key the app never registers with APNs, so
+	     FirebaseMessaging.getToken() returns null on iOS, no row ever reaches
+	     `fcm_tokens`, and the send-push function has nothing to deliver to.
+
+	     `development` is correct for debug and TestFlight builds. Xcode's
+	     automatic signing rewrites it to `production` for a distribution
+	     build, so this does not need changing for the App Store. -->
+	<key>aps-environment</key>
+	<string>development</string>
+</dict>
+</plist>

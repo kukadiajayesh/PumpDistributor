@@ -277,6 +277,12 @@ abstract class PumpRepository {
     required OrgRole role,
   });
 
-  /// Registers an FCM token for push notifications.
+  /// Registers this device's FCM token against the signed-in user, taking it
+  /// away from whoever held it last so the previous user's notifications stop
+  /// arriving here.
   Future<void> registerFcmToken(String token);
+
+  /// Releases this device's token on sign-out. Must run *before* the session
+  /// is torn down — the server identifies the row by the caller's own id.
+  Future<void> unregisterFcmToken(String token);
 }

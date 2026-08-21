@@ -187,6 +187,22 @@ class NotificationService {
     }
   }
 
-  /// Stream of FCM token refreshes.
-  Stream<String> get onTokenRefresh => _fcm.onTokenRefresh;
+  /// Stream of FCM token refreshes. FCM rotates a token on app restore,
+  /// reinstall and long inactivity, and the old one stops delivering the
+  /// moment it does.
+  ///
+  /// Guarded the same way [getToken] is: under `flutter test` there is no
+  /// platform channel behind `FirebaseMessaging.instance`, and reaching for
+  /// one throws rather than returning an inert stream.
+  Stream<String> get onTokenRefresh {
+    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
+      return const Stream<String>.empty();
+    }
+    try {
+      return _fcm.onTokenRefresh;
+    } catch (e) {
+      debugPrint('NotificationService: token refresh unavailable: $e');
+      return const Stream<String>.empty();
+    }
+  }
 }

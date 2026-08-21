@@ -18,6 +18,19 @@
 
 begin;
 
+-- The nine notifications below are demo history, not events. With the
+-- `notifications_push` trigger live they would each POST to send-push and,
+-- once a real Firebase key is configured, fan five "Damaged unit escalated"
+-- style alerts out to whatever real devices the admins are signed in on —
+-- every time anyone re-seeds. Silenced for the duration of this script and
+-- restored before it commits; guarded because a database that has not had
+-- schema.sql applied yet has no such trigger to disable.
+do $$ begin
+  if exists (select 1 from pg_trigger where tgname = 'notifications_push') then
+    alter table notifications disable trigger notifications_push;
+  end if;
+end $$;
+
 truncate notifications, returns, sales, transfers, pumps, pump_models restart identity cascade;
 delete from profiles;
 delete from organizations;
@@ -271,6 +284,12 @@ insert into notifications (org_id, audience, title, body, kind, created_at) valu
   ('DLR-108', null, 'Escalation accepted',         'Admin accepted Escalation · credit note issued.',                  'green',   now() - interval '2 days'),
   ('DLR-108', null, '4 warranties expire this month', 'Units sold Aug 2025 with 12-month cover.',                      'orange',  now() - interval '3 days'),
   ('DLR-108', null, 'Escalation rejected',         'Escalation rejected — damage outside warranty terms.',             'red',     now() - interval '14 days');
+
+do $$ begin
+  if exists (select 1 from pg_trigger where tgname = 'notifications_push') then
+    alter table notifications enable trigger notifications_push;
+  end if;
+end $$;
 
 commit;
 

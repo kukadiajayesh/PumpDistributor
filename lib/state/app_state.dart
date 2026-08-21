@@ -305,6 +305,7 @@ class AppState extends ChangeNotifier {
     selectedSale = null;
 
     unawaited(bootstrap());
+    unawaited(syncPushToken());
   }
 
   void toggleBio() {
@@ -339,6 +340,14 @@ class AppState extends ChangeNotifier {
 
   /// Clears the session and returns to sign-in (prototype's `signOut`).
   Future<void> signOut() async {
+    // Started here, awaited at the bottom. The request has to leave while the
+    // session is still valid — the server matches the row on `auth.uid()`, so
+    // releasing after `auth.signOut()` would delete nothing — but awaiting it
+    // here would push the whole teardown below past a microtask, and callers
+    // rely on the session being cleared the moment this is called, not one
+    // event loop turn later. An async function runs synchronously up to its
+    // first await, so the call is already in flight by the next line.
+    final released = _releasePushToken();
     email = '';
     pw = '';
     authErr = '';
@@ -376,7 +385,65 @@ class AppState extends ChangeNotifier {
     // it there let a back press re-enter the app with no user attached.
     history.clear();
     go('login', asRoot: true);
+    await released;
     await auth.signOut();
+  }
+
+  // ---- push token lifecycle ------------------------------------------------
+  //
+  // This used to live at the tail of [bootstrap]'s `try`, after fourteen
+  // awaited queries. Any one of them throwing jumped to the `catch` and the
+  // device was never registered for the whole session — a dashboard that
+  // failed to load also silently cost you every notification. It is its own
+  // thing now, tied to the session rather than to a data load.
+
+  StreamSubscription<String>? _tokenRefreshSub;
+
+  /// The token currently registered, kept so sign-out can release exactly the
+  /// row it claimed rather than trusting [NotificationService] to hand back
+  /// the same value a second time.
+  String? _pushToken;
+
+  /// Claims this device for the signed-in user. Safe to call more than once —
+  /// [signIn] and a restored session both route through here.
+  Future<void> syncPushToken() async {
+    if (user == null) return;
+
+    // FCM rotates tokens on restore, reinstall and long inactivity. Without
+    // this the database keeps serving the dead one until the next sign-in.
+    _tokenRefreshSub ??= NotificationService.instance.onTokenRefresh.listen((
+      token,
+    ) {
+      if (_disposed || user == null) return;
+      _pushToken = token;
+      unawaited(repository.registerFcmToken(token));
+    });
+
+    final token = await NotificationService.instance.getToken();
+    if (token == null || _disposed || user == null) return;
+    _pushToken = token;
+    await repository.registerFcmToken(token);
+  }
+
+  /// Hands the device back before the session ends, so the next person to sign
+  /// in here does not inherit this organization's notifications.
+  Future<void> _releasePushToken() async {
+    final token = _pushToken;
+    _pushToken = null;
+    unawaited(_tokenRefreshSub?.cancel());
+    _tokenRefreshSub = null;
+    if (token == null) return;
+    // Bounded, because signing out must not hang behind a slow network. If it
+    // does time out the row survives until someone signs in on this device
+    // again, since registering claims the token away from its previous owner.
+    try {
+      await repository
+          .unregisterFcmToken(token)
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // Best effort — there is no screen this belongs on, and the session is
+      // ending either way.
+    }
   }
 
   /// The organization the signed-in user acts for, once loaded.
@@ -2780,16 +2847,6 @@ class AppState extends ChangeNotifier {
       incomingTransfers = results[13] as List<TransferRecord>;
 
       _applyDefaultSelections();
-      
-      // Register for push notifications after successful bootstrap if logged in
-      if (user != null) {
-        unawaited(() async {
-          final token = await NotificationService.instance.getToken();
-          if (token != null && !_disposed) {
-            await repository.registerFcmToken(token);
-          }
-        }());
-      }
     } on RepositoryException catch (e) {
       if (_disposed || seq != _loadSeq) return;
       loadError = e.message;
@@ -3148,6 +3205,7 @@ class AppState extends ChangeNotifier {
     _disposed = true;
     _toastTimer?.cancel();
     unawaited(_setupSub?.cancel());
+    unawaited(_tokenRefreshSub?.cancel());
     super.dispose();
   }
 }

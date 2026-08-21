@@ -987,12 +987,49 @@ $$;
 -- =============================================================================
 -- fcm_tokens — device push tokens for notifications
 -- =============================================================================
+-- Keyed on the pair, not on `user_id` alone. A person signed in on a phone and
+-- a tablet holds two tokens, and the old single-column key silently discarded
+-- whichever device registered first.
 create table if not exists fcm_tokens (
-  user_id     uuid primary key references auth.users (id) on delete cascade,
+  user_id     uuid not null references auth.users (id) on delete cascade,
   token       text not null,
   created_at  timestamptz not null default now(),
-  updated_at  timestamptz not null default now()
+  updated_at  timestamptz not null default now(),
+  primary key (user_id, token)
 );
+
+-- Widen the key on databases created before that change. `create table if not
+-- exists` above leaves an existing table alone, so the repair has to be
+-- explicit.
+do $$ begin
+  if exists (
+    select 1
+      from pg_constraint
+     where conname   = 'fcm_tokens_pkey'
+       and conrelid  = 'fcm_tokens'::regclass
+       and array_length(conkey, 1) = 1
+  ) then
+    alter table fcm_tokens drop constraint fcm_tokens_pkey;
+    alter table fcm_tokens add primary key (user_id, token);
+  end if;
+end $$;
+
+-- Any handset that more than one person signed in and out of before the index
+-- below existed is holding duplicate rows — that is precisely the bug being
+-- fixed, and the leftovers would make the index impossible to create. Keep the
+-- most recent claim, which is whoever is actually signed in there now, and
+-- drop the rest. The user_id tiebreak only matters for rows written in the
+-- same instant, and exists so the outcome is deterministic.
+delete from fcm_tokens a
+ using fcm_tokens b
+ where a.token = b.token
+   and (a.updated_at, a.user_id) < (b.updated_at, b.user_id);
+
+-- A token identifies one app install, so exactly one person can hold it: the
+-- one currently signed in on that device. Without this, signing out and
+-- signing in as someone else left the previous user's row pointing at the same
+-- device, and *their* organization's notifications kept arriving on it.
+create unique index if not exists fcm_tokens_token_key on fcm_tokens (token);
 
 create or replace function register_fcm_token(p_token text)
 returns void
@@ -1007,13 +1044,148 @@ begin
     raise exception 'NOT_AUTHENTICATED' using errcode = '28000';
   end if;
 
+  -- Claim the device from whoever held it last. This is what stops one user's
+  -- notifications reaching the next person to sign in on the same handset, and
+  -- it is also what keeps the unique index below from rejecting the insert.
+  delete from fcm_tokens
+   where token = p_token
+     and user_id <> v_uid;
+
   insert into fcm_tokens (user_id, token)
   values (v_uid, p_token)
-  on conflict (user_id) do update
-    set token = excluded.token,
-        updated_at = now();
+  on conflict (user_id, token) do update
+    set updated_at = now();
 end;
 $$;
+
+-- Called on sign-out, before the session is torn down — `auth.uid()` is gone
+-- afterwards. Scoped to the caller's own rows so that knowing someone else's
+-- token is not enough to silence their device.
+create or replace function unregister_fcm_token(p_token text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from fcm_tokens
+   where token = p_token
+     and user_id = auth.uid();
+end;
+$$;
+
+-- =============================================================================
+-- Push delivery — a notifications INSERT calls the send-push edge function
+-- =============================================================================
+-- This used to be a Database Webhook created by hand in the dashboard, which
+-- meant nothing in this repository said whether push was wired up at all: a
+-- freshly applied project silently had no webhook, and the only symptom was
+-- that nobody's phone buzzed. It is a trigger now, so it applies with the rest
+-- of the schema and is as reproducible as every other rule in this file.
+--
+-- The body deliberately matches the envelope a Database Webhook posts, so
+-- `send-push` cannot tell which one invoked it. If you would rather keep the
+-- dashboard webhook, drop this trigger — leaving both wired up fans every
+-- notification out twice.
+--
+-- `net.http_post` is asynchronous: it queues the request and returns an id
+-- immediately, so a slow or unreachable function can never hold open the
+-- transaction that created the transfer. The flip side is that failures land
+-- in `net._http_response` rather than in the caller's face — see the query in
+-- supabase/README.md for reading them back.
+
+do $$ begin
+  create extension if not exists pg_net;
+exception when others then
+  raise notice 'pg_net unavailable (%); push delivery will be inert', sqlerrm;
+end $$;
+
+-- The project URL and service-role key are per-project, so they cannot live in
+-- this file. They come out of Supabase Vault, which is encrypted at rest and —
+-- unlike a custom GUC such as `app.settings.*` — is not reachable through
+-- PostgREST:
+--
+--   select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+--   select vault.create_secret('<service-role-key>',        'service_role_key');
+--
+create or replace function app_vault_secret(p_name text)
+returns text
+language plpgsql
+security definer
+set search_path = public, vault
+as $$
+declare
+  v_value text;
+begin
+  select decrypted_secret into v_value
+    from vault.decrypted_secrets
+   where name = p_name
+   limit 1;
+  return v_value;
+exception when others then
+  -- Vault is not enabled on this project, or this role cannot read it. Push is
+  -- optional, so this reports "not configured" rather than failing the insert.
+  return null;
+end;
+$$;
+
+-- Nothing but the trigger has any business reading secrets back out.
+revoke all on function app_vault_secret(text) from public;
+
+create or replace function notify_push()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, extensions, net
+as $$
+declare
+  v_url text := app_vault_secret('project_url');
+  v_key text := app_vault_secret('service_role_key');
+begin
+  -- No secrets, or no pg_net, means push was never set up here. That is a
+  -- supported state — the app works without it — so the insert goes through
+  -- rather than failing a stock transfer over an undelivered notification.
+  if v_url is null or v_key is null then
+    return null;
+  end if;
+  -- Checked against pg_proc rather than to_regproc, which also returns null
+  -- for an *ambiguous* name — an overload of http_post would otherwise read as
+  -- "pg_net is missing" and disable push silently.
+  if not exists (
+    select 1
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'net'
+       and p.proname = 'http_post'
+  ) then
+    return null;
+  end if;
+
+  -- Dynamic so the reference to net.http_post is never resolved on a database
+  -- where pg_net is missing and the guard above already returned.
+  execute 'select net.http_post(url := $1, headers := $2, body := $3)'
+    using
+      rtrim(v_url, '/') || '/functions/v1/send-push',
+      jsonb_build_object(
+        'Content-Type',  'application/json',
+        'Authorization', 'Bearer ' || v_key
+      ),
+      jsonb_build_object(
+        'type',       'INSERT',
+        'table',      'notifications',
+        'schema',     'public',
+        'record',     to_jsonb(new),
+        'old_record', null
+      );
+
+  return null;
+end;
+$$;
+
+drop trigger if exists notifications_push on notifications;
+create trigger notifications_push
+  after insert on notifications
+  for each row execute function notify_push();
 
 -- =============================================================================
 -- Deferred constraints

@@ -130,34 +130,126 @@ Links are single-use and expire within the hour. A mail scanner that prefetches
 URLs can consume one before the recipient clicks it — *Resend password link* is
 the remedy.
 
-## 5. Deploy Push Notifications
+## 5. Deploy push notifications
 
-Push notifications use Firebase Cloud Messaging. When a stock transfer is created or an escalation is raised, the database inserts a notification record. An Edge Function (`send-push`) listens for these inserts via a Database Webhook and sends the push notification.
+Creating a stock transfer or escalating a damaged unit inserts a row into
+`notifications`. A trigger on that table (`notifications_push`, in
+`schema.sql`) posts the row to the `send-push` edge function, which resolves
+the audience to a set of device tokens and calls Firebase Cloud Messaging.
 
-### Deploy the Edge Function
-First, deploy the edge function to your project:
+The trigger ships in the schema rather than being clicked together in the
+dashboard, so a freshly applied project either has working push or says why it
+does not. Nothing here is required — with the secrets below unset the trigger
+returns immediately and the app works exactly as before.
+
+### Deploy the function
+
 ```bash
 supabase functions deploy send-push
+supabase secrets set FIREBASE_SERVICE_ACCOUNT="$(cat path/to/service-account.json)"
 ```
 
-Then, set your Firebase Service Account JSON as a Supabase Secret so the function can authenticate with Firebase:
+The service account comes from the Firebase console under *Project settings →
+Service accounts → Generate new private key*. It must belong to the same
+Firebase project as `android/app/google-services.json`
+(`vedarya-9a319`) — a key from a different project authenticates fine and then
+rejects every token with `SENDER_ID_MISMATCH`.
+
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected by the platform.
+
+### Tell the database where to post
+
+The trigger needs the project URL and a service-role key, and neither can live
+in source control. They go in [Vault](https://supabase.com/docs/guides/database/vault),
+which is encrypted at rest and — unlike a custom `app.settings.*` GUC — is not
+reachable through PostgREST:
+
+```sql
+select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+select vault.create_secret('<service-role-key>',        'service_role_key');
+```
+
+Both names are exact; the trigger looks them up by name. Re-run
+`schema.sql` afterwards only if you applied it before adding this section —
+the secrets are read per-insert, so they can be set at any time.
+
+That is the whole setup. **Do not also create a Database Webhook** on
+`notifications` — the trigger and a webhook would each fan every notification
+out, and every device would buzz twice.
+
+### Checking it works
+
+The function is deliberately loud. Anything that means *nothing was delivered*
+comes back non-2xx, because the previous version returned `200 {success:true}`
+even when Firebase had never initialized, which made a completely dead pipeline
+indistinguishable from a working one.
+
 ```bash
-supabase secrets set FIREBASE_SERVICE_ACCOUNT='{ "type": "service_account", "project_id": "...", ... }'
+supabase functions logs send-push
 ```
 
-### Create the Database Webhook
-In your Supabase Dashboard:
-1. Go to **Database → Webhooks**.
-2. Click **Create a new Webhook**.
-3. **Name**: `on_notification_created`
-4. **Table**: `notifications`
-5. **Events**: `Insert`
-6. **Type**: `Supabase Edge Function`
-7. **Edge Function**: select `send-push`
-8. **Method**: `POST`
-9. Click **Create webhook**.
+| Response | Meaning |
+|---|---|
+| `{delivered: n, pruned: m}` | Sent. `pruned` counts tokens FCM reported as dead, which are deleted |
+| `{delivered: 0, reason: "no registered devices"}` | Nobody in the audience has a row in `fcm_tokens` |
+| `{delivered: 0, reason: "no users in audience"}` | The org has no profiles |
+| `500 FIREBASE_SERVICE_ACCOUNT …` | The secret is unset or malformed |
+| `502 every send failed` | Credentials authenticate but FCM rejects the sends — usually the wrong Firebase project |
 
-Real-time push notifications are now active.
+`net.http_post` is asynchronous, so a failing call shows up in pg_net's own
+table rather than in the statement that caused it:
+
+```sql
+select r.status_code, r.content, r.created
+  from net._http_response r
+ order by r.created desc
+ limit 10;
+```
+
+To separate a client problem from a server one, take a token straight from the
+table and push to it from the Firebase console (*Messaging → Send test
+message*). If that arrives, everything on the device is fine:
+
+```sql
+select user_id, right(token, 12) as token_tail, updated_at from fcm_tokens;
+```
+
+An empty `fcm_tokens` means no device ever registered — on iOS that is expected
+until APNs is configured (see below).
+
+### One more step for iOS
+
+The Xcode side is in the repository — `Runner.entitlements` with
+`aps-environment`, `CODE_SIGN_ENTITLEMENTS` on all three build configurations,
+and the `remote-notification` background mode. What cannot be committed is the
+APNs key, so do this once:
+
+1. In the [Apple Developer portal](https://developer.apple.com/account/resources/authkeys/list),
+   create an **APNs Auth Key** (`.p8`). Note the Key ID and your Team ID.
+2. In the Firebase console, under *Project settings → Cloud Messaging → Apple
+   app configuration*, upload the `.p8` with those two IDs.
+
+Until that key is uploaded, `getToken()` returns null on iOS, no row reaches
+`fcm_tokens`, and `send-push` reports `no registered devices` — Android is
+unaffected and keeps working throughout.
+
+`aps-environment` is committed as `development`, which is right for debug and
+TestFlight; automatic signing rewrites it to `production` for an App Store
+build, so it does not need changing.
+
+### One device, one owner
+
+`fcm_tokens` is keyed on `(user_id, token)`, so one person can be signed in on
+a phone and a tablet and both receive. A *token*, though, is unique across the
+table: it identifies an app install, and only whoever is signed in there now
+should own it.
+
+That is enforced in two places. `register_fcm_token` deletes the token from any
+other user before claiming it, and signing out calls `unregister_fcm_token`
+first — before the session is torn down, since the server matches on
+`auth.uid()`. Without both, signing out and signing back in as someone else
+left the previous user's row pointing at the same handset, and that
+organization's notifications kept arriving on it.
 
 ## Demo accounts
 
@@ -209,10 +301,11 @@ The point of moving this off mock data is that the rules stop being suggestions:
 
 | File | Contents |
 |---|---|
-| `schema.sql` | Tables, enums, indexes, sequences, and the functions: `sell_pump`, `create_transfer`, `replace_unit`, `raise_return`, `resolve_return`, `create_organization`, `stock_ranges`, `org_directory`, `dashboard_metrics`, `sales_by_month`, `serial_history` |
+| `schema.sql` | Tables, enums, indexes, sequences, and the functions: `sell_pump`, `create_transfer`, `replace_unit`, `raise_return`, `resolve_return`, `create_organization`, `stock_ranges`, `org_directory`, `dashboard_metrics`, `sales_by_month`, `serial_history`, `register_fcm_token`. Also the `notifications_push` trigger that hands a new notification to `send-push` |
 | `policies.sql` | Row level security, plus function grants |
 | `seed.sql` | Organizations, demo auth users, 1,090 serials, transfers, twelve sales, swapped-out units, escalations and notifications |
 | `functions/invite-org/` | Edge function: creates an organization, its auth user and its profile together, then emails a single-use link for setting a password. Also serves *resend* and *forgot password* |
+| `functions/send-push/` | Edge function: resolves a notification's audience to device tokens and delivers it over the FCM HTTP v1 API, pruning tokens Firebase reports as dead |
 
 Re-applying `schema.sql` over an existing database is safe, but note two
 statements that are not `if not exists`: `org_directory` and

@@ -1645,6 +1645,11 @@ class InMemoryPumpRepository implements PumpRepository {
 
   @override
   Future<void> registerFcmToken(String token) async {
+    // No-op in memory mode: there is no push pipeline behind the demo data.
+  }
+
+  @override
+  Future<void> unregisterFcmToken(String token) async {
     // No-op in memory mode.
   }
 
