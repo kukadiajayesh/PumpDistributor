@@ -16,6 +16,12 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
+    // AGP disables generated resValue()s by default; the per-flavor
+    // "app_name" below needs this on.
+    buildFeatures {
+        resValues = true
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.vedarya.app"
@@ -32,6 +38,31 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    // Three separately installable apps built from this one codebase — pick
+    // the flavor with `flutter run --flavor <name> -t lib/main_<name>.dart`
+    // (admin uses the default lib/main.dart). Each flavor's applicationId
+    // must have a matching entry in google-services.json or the Gradle
+    // `processGoogleServices` task fails the build; only "admin" has one
+    // registered today.
+    flavorDimensions += "app"
+    productFlavors {
+        create("admin") {
+            dimension = "app"
+            applicationId = "com.vedarya.app"
+            resValue("string", "app_name", "Vedarya Admin")
+        }
+        create("distributor") {
+            dimension = "app"
+            applicationId = "com.vedarya.app.distributor"
+            resValue("string", "app_name", "Vedarya Distributor")
+        }
+        create("dealer") {
+            dimension = "app"
+            applicationId = "com.vedarya.app.dealer"
+            resValue("string", "app_name", "Vedarya Dealer")
         }
     }
 }

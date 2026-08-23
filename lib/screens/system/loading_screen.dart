@@ -13,7 +13,7 @@ class LoadingScreen extends StatelessWidget {
         children: [
           Container(
             width: double.infinity,
-            color: AppColors.forest,
+            color: AppColors.header,
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -27,7 +27,7 @@ class ProfileScreen extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          color: AppColors.forest,
+          color: AppColors.header,
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

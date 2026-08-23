@@ -23,6 +23,44 @@
           "other_platform_oauth_client": []
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:468523415080:android:f60b1716a21c31ab3a671d",
+        "android_client_info": {
+          "package_name": "com.vedarya.app.dealer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJwmvjoGFg8t6EfobmmJYDIkuEzuEVeFs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:468523415080:android:334bf84b33c99b683a671d",
+        "android_client_info": {
+          "package_name": "com.vedarya.app.distributor"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJwmvjoGFg8t6EfobmmJYDIkuEzuEVeFs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
     }
   ],
   "configuration_version": "1"

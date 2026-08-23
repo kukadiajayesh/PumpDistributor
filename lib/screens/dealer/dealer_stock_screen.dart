@@ -17,7 +17,7 @@ class DealerStockScreen extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          color: AppColors.forest,
+          color: AppColors.header,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

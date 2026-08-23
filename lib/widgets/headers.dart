@@ -90,7 +90,7 @@ class BrandHeader extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: padding,
-      color: AppColors.forest,
+      color: AppColors.header,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

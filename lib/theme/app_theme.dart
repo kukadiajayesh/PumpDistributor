@@ -11,8 +11,16 @@ import 'package:google_fonts/google_fonts.dart';
 class AppColors {
   AppColors._();
 
-  /// Vedarya green. Headers, primary fills, emphasis text. (prototype `NAVY`)
+  /// Vedarya green. Primary fills, emphasis text, and the header bar on the
+  /// admin flavor. (prototype `NAVY`)
   static const forest = Color(0xFF163726);
+
+  /// Header-bar background. Same as [forest] by default; a `main_*.dart`
+  /// entrypoint overrides it once at boot to the running flavor's
+  /// [AppFlavorConfig.headerColor] (see `lib/config/app_flavor.dart`) before
+  /// `runApp`. Everything else — buttons, icons, full-screen brand surfaces —
+  /// keeps using [forest] regardless of flavor.
+  static Color header = forest;
 
   /// Pressed/hover step under [forest].
   static const forestDark = Color(0xFF10281B);

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'router.dart';
+import 'config/app_flavor.dart';
 import 'services/backend.dart';
 import 'services/notification_service.dart';
 import 'services/upgrade_service.dart';
@@ -12,7 +13,14 @@ import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 import 'screens/system/loading_screen.dart';
 
-void main() {
+void main() => bootstrap(AppFlavorConfig.admin);
+
+/// Shared entrypoint for every flavor's `main_*.dart` — sets the running
+/// flavor before anything reads [AppFlavorConfig.current] or
+/// [AppColors.header].
+void bootstrap(AppFlavorConfig config) {
+  AppFlavorConfig.current = config;
+  AppColors.header = config.headerColor;
   // Supabase.initialize touches platform channels, so the binding has to exist
   // before Backend.create() runs.
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,7 +36,7 @@ class VedaryaApp extends StatelessWidget {
     // state. Without it nothing below is ever asked to save, and a
     // low-memory kill takes the whole session with it.
     return MaterialApp(
-      title: 'Vedarya',
+      title: AppFlavorConfig.current.appTitle,
       debugShowCheckedModeBanner: false,
       restorationScopeId: 'pumpWarranty',
       theme: buildAppTheme(),
