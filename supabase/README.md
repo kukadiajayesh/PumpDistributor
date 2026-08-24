@@ -152,7 +152,7 @@ supabase secrets set FIREBASE_SERVICE_ACCOUNT="$(cat path/to/service-account.jso
 The service account comes from the Firebase console under *Project settings →
 Service accounts → Generate new private key*. It must belong to the same
 Firebase project as `android/app/google-services.json`
-(`vedarya-9a319`) — a key from a different project authenticates fine and then
+(`vedarya-221a8`) — a key from a different project authenticates fine and then
 rejects every token with `SENDER_ID_MISMATCH`.
 
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected by the platform.

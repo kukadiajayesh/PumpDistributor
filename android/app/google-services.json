@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "468523415080",
-    "project_id": "vedarya-9a319",
-    "storage_bucket": "vedarya-9a319.firebasestorage.app"
+    "project_number": "138069688092",
+    "project_id": "vedarya-221a8",
+    "storage_bucket": "vedarya-221a8.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:468523415080:android:75acd361409ab1853a671d",
+        "mobilesdk_app_id": "1:138069688092:android:72a374ca29efd81a6d44d9",
         "android_client_info": {
           "package_name": "com.vedarya.app"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBJwmvjoGFg8t6EfobmmJYDIkuEzuEVeFs"
+          "current_key": "AIzaSyDXr5jhV8gh7CbTOz-VSK_uRchpO1yQ-xg"
         }
       ],
       "services": {
@@ -26,7 +26,7 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:468523415080:android:f60b1716a21c31ab3a671d",
+        "mobilesdk_app_id": "1:138069688092:android:886ca73536b460956d44d9",
         "android_client_info": {
           "package_name": "com.vedarya.app.dealer"
         }
@@ -34,7 +34,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBJwmvjoGFg8t6EfobmmJYDIkuEzuEVeFs"
+          "current_key": "AIzaSyDXr5jhV8gh7CbTOz-VSK_uRchpO1yQ-xg"
         }
       ],
       "services": {
@@ -45,7 +45,7 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:468523415080:android:334bf84b33c99b683a671d",
+        "mobilesdk_app_id": "1:138069688092:android:469b1f90f93455c16d44d9",
         "android_client_info": {
           "package_name": "com.vedarya.app.distributor"
         }
@@ -53,7 +53,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBJwmvjoGFg8t6EfobmmJYDIkuEzuEVeFs"
+          "current_key": "AIzaSyDXr5jhV8gh7CbTOz-VSK_uRchpO1yQ-xg"
         }
       ],
       "services": {

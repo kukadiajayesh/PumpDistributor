@@ -45,85 +45,86 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyCf5lSYa2LhKBlfagiwPI2Ga49hx64X86Q',
-    appId: '1:468523415080:web:fb7d4046b119351b3a671d',
-    messagingSenderId: '468523415080',
-    projectId: 'vedarya-9a319',
-    authDomain: 'vedarya-9a319.firebaseapp.com',
-    storageBucket: 'vedarya-9a319.firebasestorage.app',
-    measurementId: 'G-Z48KHJPPPV',
+    apiKey: 'AIzaSyBzyrfSmUYSeB_nFUqNGDnJrFiNiUgtuIk',
+    appId: '1:138069688092:web:712575102674fbe86d44d9',
+    messagingSenderId: '138069688092',
+    projectId: 'vedarya-221a8',
+    authDomain: 'vedarya-221a8.firebaseapp.com',
+    storageBucket: 'vedarya-221a8.firebasestorage.app',
+    measurementId: 'G-25G5CVY0JY',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBJwmvjoGFg8t6EfobmmJYDIkuEzuEVeFs',
-    appId: '1:468523415080:android:75acd361409ab1853a671d',
-    messagingSenderId: '468523415080',
-    projectId: 'vedarya-9a319',
-    storageBucket: 'vedarya-9a319.firebasestorage.app',
+    apiKey: 'AIzaSyDXr5jhV8gh7CbTOz-VSK_uRchpO1yQ-xg',
+    appId: '1:138069688092:android:72a374ca29efd81a6d44d9',
+    messagingSenderId: '138069688092',
+    projectId: 'vedarya-221a8',
+    storageBucket: 'vedarya-221a8.firebasestorage.app',
   );
+
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyC6sgwHikS5KgzIaXDOfq3t67cBTt-cFy0',
-    appId: '1:468523415080:ios:db6341c9d2791ff33a671d',
-    messagingSenderId: '468523415080',
-    projectId: 'vedarya-9a319',
-    storageBucket: 'vedarya-9a319.firebasestorage.app',
+    apiKey: 'AIzaSyCsXxFhj7VumoTpNy273LUQ3LX5__bcJQw',
+    appId: '1:138069688092:ios:9d19fc821ba86f276d44d9',
+    messagingSenderId: '138069688092',
+    projectId: 'vedarya-221a8',
+    storageBucket: 'vedarya-221a8.firebasestorage.app',
     iosBundleId: 'com.vedarya.app',
   );
 
   /// `com.vedarya.app.distributor`
   static const FirebaseOptions androidDistributor = FirebaseOptions(
-    apiKey: 'AIzaSyBJwmvjoGFg8t6EfobmmJYDIkuEzuEVeFs',
-    appId: '1:468523415080:android:334bf84b33c99b683a671d',
-    messagingSenderId: '468523415080',
-    projectId: 'vedarya-9a319',
-    storageBucket: 'vedarya-9a319.firebasestorage.app',
+    apiKey: 'AIzaSyDXr5jhV8gh7CbTOz-VSK_uRchpO1yQ-xg',
+    appId: '1:138069688092:android:469b1f90f93455c16d44d9',
+    messagingSenderId: '138069688092',
+    projectId: 'vedarya-221a8',
+    storageBucket: 'vedarya-221a8.firebasestorage.app',
   );
 
   /// `com.vedarya.app.distributor`
   static const FirebaseOptions iosDistributor = FirebaseOptions(
-    apiKey: 'AIzaSyC6sgwHikS5KgzIaXDOfq3t67cBTt-cFy0',
-    appId: '1:468523415080:ios:072835b3d57ab45c3a671d',
-    messagingSenderId: '468523415080',
-    projectId: 'vedarya-9a319',
-    storageBucket: 'vedarya-9a319.firebasestorage.app',
+    apiKey: 'AIzaSyCsXxFhj7VumoTpNy273LUQ3LX5__bcJQw',
+    appId: '1:138069688092:ios:0ce920d1843c03ba6d44d9',
+    messagingSenderId: '138069688092',
+    projectId: 'vedarya-221a8',
+    storageBucket: 'vedarya-221a8.firebasestorage.app',
     iosBundleId: 'com.vedarya.app.distributor',
   );
 
   /// `com.vedarya.app.dealer`
   static const FirebaseOptions androidDealer = FirebaseOptions(
-    apiKey: 'AIzaSyBJwmvjoGFg8t6EfobmmJYDIkuEzuEVeFs',
-    appId: '1:468523415080:android:f60b1716a21c31ab3a671d',
-    messagingSenderId: '468523415080',
-    projectId: 'vedarya-9a319',
-    storageBucket: 'vedarya-9a319.firebasestorage.app',
+    apiKey: 'AIzaSyDXr5jhV8gh7CbTOz-VSK_uRchpO1yQ-xg',
+    appId: '1:138069688092:android:886ca73536b460956d44d9',
+    messagingSenderId: '138069688092',
+    projectId: 'vedarya-221a8',
+    storageBucket: 'vedarya-221a8.firebasestorage.app',
   );
 
   /// `com.vedarya.app.dealer`
   static const FirebaseOptions iosDealer = FirebaseOptions(
-    apiKey: 'AIzaSyC6sgwHikS5KgzIaXDOfq3t67cBTt-cFy0',
-    appId: '1:468523415080:ios:5c760b0febd684633a671d',
-    messagingSenderId: '468523415080',
-    projectId: 'vedarya-9a319',
-    storageBucket: 'vedarya-9a319.firebasestorage.app',
+    apiKey: 'AIzaSyCsXxFhj7VumoTpNy273LUQ3LX5__bcJQw',
+    appId: '1:138069688092:ios:c6ce4a11e65082906d44d9',
+    messagingSenderId: '138069688092',
+    projectId: 'vedarya-221a8',
+    storageBucket: 'vedarya-221a8.firebasestorage.app',
     iosBundleId: 'com.vedarya.app.dealer',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyC6sgwHikS5KgzIaXDOfq3t67cBTt-cFy0',
-    appId: '1:468523415080:ios:db6341c9d2791ff33a671d',
-    messagingSenderId: '468523415080',
-    projectId: 'vedarya-9a319',
-    storageBucket: 'vedarya-9a319.firebasestorage.app',
+    apiKey: 'AIzaSyCsXxFhj7VumoTpNy273LUQ3LX5__bcJQw',
+    appId: '1:138069688092:ios:9d19fc821ba86f276d44d9',
+    messagingSenderId: '138069688092',
+    projectId: 'vedarya-221a8',
+    storageBucket: 'vedarya-221a8.firebasestorage.app',
     iosBundleId: 'com.vedarya.app',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyCf5lSYa2LhKBlfagiwPI2Ga49hx64X86Q',
-    appId: '1:468523415080:web:575d7394fedabc123a671d',
-    messagingSenderId: '468523415080',
-    projectId: 'vedarya-9a319',
-    authDomain: 'vedarya-9a319.firebaseapp.com',
-    storageBucket: 'vedarya-9a319.firebasestorage.app',
-    measurementId: 'G-089Q3N5CH7',
+    apiKey: 'AIzaSyBzyrfSmUYSeB_nFUqNGDnJrFiNiUgtuIk',
+    appId: '1:138069688092:web:8af4e58989fc3ff66d44d9',
+    messagingSenderId: '138069688092',
+    projectId: 'vedarya-221a8',
+    authDomain: 'vedarya-221a8.firebaseapp.com',
+    storageBucket: 'vedarya-221a8.firebasestorage.app',
+    measurementId: 'G-K7BRN80G6Y',
   );
 }
