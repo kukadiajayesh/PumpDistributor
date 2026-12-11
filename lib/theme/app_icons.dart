@@ -9,7 +9,11 @@ import 'package:flutter/widgets.dart';
 /// than the stroke width, exactly like the SVG `viewBox` does in the browser.
 @immutable
 class LucideGlyph {
-  const LucideGlyph(this.name, this.paths, {this.circles = const <List<double>>[]});
+  const LucideGlyph(
+    this.name,
+    this.paths, {
+    this.circles = const <List<double>>[],
+  });
 
   /// Stable identity, used to memoise the parsed [Path].
   final String name;
@@ -30,135 +34,93 @@ class AppIcons {
   AppIcons._();
 
   /// Fingerprint sign-in (login screen + profile setting row).
-  static const fingerprint = LucideGlyph(
-    'fingerprint',
-    <String>[
-      'M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4',
-      'M14 13.12c0 2.38 0 6.38-1 8.88',
-      'M17.29 21.02c.12-.6.43-2.3.5-3.02',
-      'M2 12a10 10 0 0 1 18-6',
-      'M2 16h.01',
-      'M21.8 16c.2-2 .131-5.354 0-6',
-      'M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2',
-      'M8.65 22c.21-.66.45-1.32.57-2',
-      'M9 6.8a6 6 0 0 1 9 5.2v2',
-    ],
-  );
+  static const fingerprint = LucideGlyph('fingerprint', <String>[
+    'M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4',
+    'M14 13.12c0 2.38 0 6.38-1 8.88',
+    'M17.29 21.02c.12-.6.43-2.3.5-3.02',
+    'M2 12a10 10 0 0 1 18-6',
+    'M2 16h.01',
+    'M21.8 16c.2-2 .131-5.354 0-6',
+    'M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2',
+    'M8.65 22c.21-.66.45-1.32.57-2',
+    'M9 6.8a6 6 0 0 1 9 5.2v2',
+  ]);
 
   /// Back arrow, used by every header bar.
-  static const arrowLeft = LucideGlyph(
-    'arrowLeft',
-    <String>[
-      'm12 19-7-7 7-7',
-      'M19 12H5',
-    ],
-  );
+  static const arrowLeft = LucideGlyph('arrowLeft', <String>[
+    'm12 19-7-7 7-7',
+    'M19 12H5',
+  ]);
 
   /// Success tick. The design strokes it at 2.2 on hero screens, 2.4 inline.
-  static const check = LucideGlyph(
-    'check',
-    <String>[
-      'M20 6 9 17l-5-5',
-    ],
-  );
+  static const check = LucideGlyph('check', <String>['M20 6 9 17l-5-5']);
 
   /// Notifications button in the dashboard headers.
-  static const bell = LucideGlyph(
-    'bell',
-    <String>[
-      'M10.268 21a2 2 0 0 0 3.464 0',
-      'M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326',
-    ],
-  );
+  static const bell = LucideGlyph('bell', <String>[
+    'M10.268 21a2 2 0 0 0 3.464 0',
+    'M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326',
+  ]);
 
   /// Stock transfer / "send to dealer" action.
-  static const send = LucideGlyph(
-    'send',
-    <String>[
-      'M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z',
-      'm21.854 2.147-10.94 10.939',
-    ],
-  );
+  static const send = LucideGlyph('send', <String>[
+    'M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z',
+    'm21.854 2.147-10.94 10.939',
+  ]);
 
   /// Add distributor, add dealer, record a sale (the 24px CTA strokes at 2).
-  static const plus = LucideGlyph(
-    'plus',
-    <String>[
-      'M5 12h14',
-      'M12 5v14',
-    ],
-  );
+  static const plus = LucideGlyph('plus', <String>['M5 12h14', 'M12 5v14']);
 
   /// Serial trace, warranty check, and the lookup search fields.
   static const search = LucideGlyph(
     'search',
-    <String>[
-      'm21 21-4.3-4.3',
-    ],
+    <String>['m21 21-4.3-4.3'],
     circles: <List<double>>[
       <double>[11.0, 11.0, 8.0],
     ],
   );
 
   /// Reports / export CSV card.
-  static const chartColumn = LucideGlyph(
-    'chartColumn',
-    <String>[
-      'M3 3v16a2 2 0 0 0 2 2h16',
-      'M18 17V9',
-      'M13 17V5',
-      'M8 17v-3',
-    ],
-  );
+  static const chartColumn = LucideGlyph('chartColumn', <String>[
+    'M3 3v16a2 2 0 0 0 2 2h16',
+    'M18 17V9',
+    'M13 17V5',
+    'M8 17v-3',
+  ]);
 
   /// Trailing affordance on tappable list rows.
-  static const chevronRight = LucideGlyph(
-    'chevronRight',
-    <String>[
-      'm9 18 6-6-6-6',
-    ],
-  );
+  static const chevronRight = LucideGlyph('chevronRight', <String>[
+    'm9 18 6-6-6-6',
+  ]);
 
   /// Suspend distributor — the red circular button on the detail screen.
   static const ban = LucideGlyph(
     'ban',
-    <String>[
-      'm4.9 4.9 14.2 14.2',
-    ],
+    <String>['m4.9 4.9 14.2 14.2'],
     circles: <List<double>>[
       <double>[12.0, 12.0, 10.0],
     ],
   );
 
   /// Download a single report row.
-  static const arrowDown = LucideGlyph(
-    'arrowDown',
-    <String>[
-      'M12 5v14',
-      'm19 12-7 7-7-7',
-    ],
-  );
+  static const arrowDown = LucideGlyph('arrowDown', <String>[
+    'M12 5v14',
+    'm19 12-7 7-7-7',
+  ]);
 
   /// Stock / network tabs and the dealer "My stock" card.
-  static const package = LucideGlyph(
-    'package',
-    <String>[
-      'm7.5 4.27 9 5.15',
-      'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z',
-      'm3.3 7 8.7 5 8.7-5',
-      'M12 22V12',
-    ],
-  );
+  static const package = LucideGlyph('package', <String>[
+    'm7.5 4.27 9 5.15',
+    'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z',
+    'm3.3 7 8.7 5 8.7-5',
+    'M12 22V12',
+  ]);
 
   /// Invoice photo and damage-evidence upload tiles.
-  static const receipt = LucideGlyph(
-    'receipt',
-    <String>[
-      'M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z',
-      'M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8',
-      'M12 17.5v-11',
-    ],
-  );
+  static const receipt = LucideGlyph('receipt', <String>[
+    'M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z',
+    'M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8',
+    'M12 17.5v-11',
+  ]);
 
   /// "Choose from gallery" tile on the transfer invoice attach flow.
   static const image = LucideGlyph(
@@ -173,71 +135,50 @@ class AppIcons {
   );
 
   /// Clear an attached file.
-  static const close = LucideGlyph(
-    'close',
-    <String>[
-      'M18 6 6 18',
-      'm6 6 12 12',
-    ],
-  );
+  static const close = LucideGlyph('close', <String>[
+    'M18 6 6 18',
+    'm6 6 12 12',
+  ]);
 
   /// Old serial to new serial, in the instant-replacement flow.
-  static const arrowRight = LucideGlyph(
-    'arrowRight',
-    <String>[
-      'M5 12h14',
-      'm12 5 7 7-7 7',
-    ],
-  );
+  static const arrowRight = LucideGlyph('arrowRight', <String>[
+    'M5 12h14',
+    'm12 5 7 7-7 7',
+  ]);
 
   /// Sign out row in profile.
-  static const logOut = LucideGlyph(
-    'logOut',
-    <String>[
-      'm16 17 5-5-5-5',
-      'M21 12H9',
-      'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4',
-    ],
-  );
+  static const logOut = LucideGlyph('logOut', <String>[
+    'm16 17 5-5-5-5',
+    'M21 12H9',
+    'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4',
+  ]);
 
   /// Home tab.
-  static const house = LucideGlyph(
-    'house',
-    <String>[
-      'M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8',
-      'M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
-    ],
-  );
+  static const house = LucideGlyph('house', <String>[
+    'M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8',
+    'M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  ]);
 
   /// Returns tab.
-  static const rotateCcw = LucideGlyph(
-    'rotateCcw',
-    <String>[
-      'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8',
-      'M3 3v5h5',
-    ],
-  );
+  static const rotateCcw = LucideGlyph('rotateCcw', <String>[
+    'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8',
+    'M3 3v5h5',
+  ]);
 
   /// Sales tab.
-  static const indianRupee = LucideGlyph(
-    'indianRupee',
-    <String>[
-      'M6 3h12',
-      'M6 8h12',
-      'm6 13 8.5 8',
-      'M6 13h3',
-      'M9 13c6.667 0 6.667-10 0-10',
-    ],
-  );
+  static const indianRupee = LucideGlyph('indianRupee', <String>[
+    'M6 3h12',
+    'M6 8h12',
+    'm6 13 8.5 8',
+    'M6 13h3',
+    'M9 13c6.667 0 6.667-10 0-10',
+  ]);
 
   /// Incoming shipments tab.
-  static const inbox = LucideGlyph(
-    'inbox',
-    <String>[
-      'M22 12h-6l-2 3h-4l-2-3H2',
-      'M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z',
-    ],
-  );
+  static const inbox = LucideGlyph('inbox', <String>[
+    'M22 12h-6l-2 3h-4l-2-3H2',
+    'M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z',
+  ]);
 
   /// Dealers tab.
   static const users = LucideGlyph(
@@ -253,20 +194,36 @@ class AppIcons {
   );
 
   /// Filter button on the stock transfers list header.
-  static const sliders = LucideGlyph(
-    'sliders',
+  static const sliders = LucideGlyph('sliders', <String>[
+    'M21 4H14',
+    'M10 4H3',
+    'M21 12H12',
+    'M8 12H3',
+    'M21 20H16',
+    'M12 20H3',
+    'M14 2V6',
+    'M8 10V14',
+    'M16 18V22',
+  ]);
+
+  /// Show a hidden password.
+  static const eye = LucideGlyph(
+    'eye',
     <String>[
-      'M21 4H14',
-      'M10 4H3',
-      'M21 12H12',
-      'M8 12H3',
-      'M21 20H16',
-      'M12 20H3',
-      'M14 2V6',
-      'M8 10V14',
-      'M16 18V22',
+      'M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0',
+    ],
+    circles: <List<double>>[
+      [12, 12, 3],
     ],
   );
+
+  /// Hide a shown password.
+  static const eyeOff = LucideGlyph('eyeOff', <String>[
+    'M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49',
+    'M14.084 14.158a3 3 0 0 1-4.242-4.242',
+    'M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143',
+    'M2 2L22 22',
+  ]);
 }
 
 /// Renders a [LucideGlyph] at [size] logical pixels.

@@ -7,7 +7,10 @@ import 'common.dart';
 
 /// Text field with an uppercase eyebrow label above it — the standard
 /// form field used across the app. Pass [mono] for serial-number entry.
-class LabeledField extends StatelessWidget {
+///
+/// With [obscure] the text is hidden behind an eye button the user can tap
+/// to show it, so a password can be checked before it is submitted.
+class LabeledField extends StatefulWidget {
   const LabeledField({
     super.key,
     required this.label,
@@ -38,7 +41,26 @@ class LabeledField extends StatelessWidget {
   final int maxLines;
 
   @override
+  State<LabeledField> createState() => _LabeledFieldState();
+}
+
+class _LabeledFieldState extends State<LabeledField> {
+  bool _revealed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final label = widget.label;
+    final controller = widget.controller;
+    final placeholder = widget.placeholder;
+    final error = widget.error;
+    final mono = widget.mono;
+    final fontSize = widget.fontSize;
+    final height = widget.height;
+    final keyboardType = widget.keyboardType;
+    final obscure = widget.obscure;
+    final textCapitalization = widget.textCapitalization;
+    final onChanged = widget.onChanged;
+    final maxLines = widget.maxLines;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -48,7 +70,7 @@ class LabeledField extends StatelessWidget {
           height: maxLines > 1 ? null : height,
           child: TextField(
             controller: controller,
-            obscureText: obscure,
+            obscureText: obscure && !_revealed,
             keyboardType: keyboardType,
             maxLines: maxLines,
             textCapitalization: textCapitalization,
@@ -63,6 +85,13 @@ class LabeledField extends StatelessWidget {
             decoration: InputDecoration(
               hintText: placeholder,
               hintStyle: const TextStyle(color: Color(0xFFB0B0B0)),
+              suffixIcon: obscure
+                  ? _RevealButton(
+                      revealed: _revealed,
+                      color: AppColors.textSecondary,
+                      onTap: () => setState(() => _revealed = !_revealed),
+                    )
+                  : null,
               filled: true,
               fillColor: AppColors.fieldFill,
               contentPadding: maxLines > 1
@@ -149,7 +178,10 @@ class PlainField extends StatelessWidget {
           hintStyle: const TextStyle(color: Color(0xFFB0B0B0)),
           filled: true,
           fillColor: fillColor,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 16,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.sm),
             borderSide: BorderSide(
@@ -246,7 +278,8 @@ class SerialLookupField extends StatelessWidget {
 }
 
 /// The dark, translucent field variant used on the brand-green Sign-in screen.
-class DarkLabeledField extends StatelessWidget {
+/// With [obscure] it gets the same show/hide eye button as [LabeledField].
+class DarkLabeledField extends StatefulWidget {
   const DarkLabeledField({
     super.key,
     required this.label,
@@ -265,7 +298,20 @@ class DarkLabeledField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
 
   @override
+  State<DarkLabeledField> createState() => _DarkLabeledFieldState();
+}
+
+class _DarkLabeledFieldState extends State<DarkLabeledField> {
+  bool _revealed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final label = widget.label;
+    final controller = widget.controller;
+    final placeholder = widget.placeholder;
+    final error = widget.error;
+    final obscure = widget.obscure;
+    final onChanged = widget.onChanged;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -283,15 +329,25 @@ class DarkLabeledField extends StatelessWidget {
           height: 50,
           child: TextField(
             controller: controller,
-            obscureText: obscure,
+            obscureText: obscure && !_revealed,
             onChanged: onChanged,
             style: const TextStyle(fontSize: 15, color: Colors.white),
             decoration: InputDecoration(
               hintText: placeholder,
               hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.45)),
+              suffixIcon: obscure
+                  ? _RevealButton(
+                      revealed: _revealed,
+                      color: Colors.white.withValues(alpha: 0.7),
+                      onTap: () => setState(() => _revealed = !_revealed),
+                    )
+                  : null,
               filled: true,
               fillColor: Colors.white.withValues(alpha: 0.08),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 16,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.sm),
                 borderSide: BorderSide(
@@ -349,7 +405,10 @@ class SearchField extends StatelessWidget {
           hintStyle: const TextStyle(color: Color(0xFFB0B0B0)),
           filled: true,
           fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 16,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.sm),
             borderSide: const BorderSide(color: AppColors.border),
@@ -411,7 +470,11 @@ class PickerField extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const AppIcon(AppIcons.search, size: 16, color: AppColors.textFaint),
+                const AppIcon(
+                  AppIcons.search,
+                  size: 16,
+                  color: AppColors.textFaint,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: hasSelection
@@ -525,6 +588,43 @@ class DateField extends StatelessWidget {
                   color: AppColors.textFaint,
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The eye button at the end of a password field: shows the password while
+/// it is "revealed", hides it again on the next tap.
+class _RevealButton extends StatelessWidget {
+  const _RevealButton({
+    required this.revealed,
+    required this.color,
+    required this.onTap,
+  });
+
+  final bool revealed;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: revealed ? 'Hide password' : 'Show password',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: AppIcon(
+              revealed ? AppIcons.eyeOff : AppIcons.eye,
+              size: 20,
+              color: color,
             ),
           ),
         ),
