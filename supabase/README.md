@@ -77,11 +77,43 @@ supabase secrets set \
 > 2. Visit `myaccount.google.com/apppasswords`.
 > 3. Generate a 16-character app password and set it in `GMAIL_APP_PASSWORD`.
 
-`INVITE_APP_NAME` is optional and defaults to `Sai Pumps`. `INVITE_LINK_SCHEME`
-is optional too and defaults to `vedarya://auth-callback` — if you change
-it, change the intent-filter in `android/app/src/main/AndroidManifest.xml` and
-`CFBundleURLTypes` in `ios/Runner/Info.plist` to match, or the mailed link will
-open nothing.
+`INVITE_APP_NAME` is optional and defaults to `Sai Pumps`.
+
+The mailed button is an `https` link to the `open-link` function, which
+redirects into the app — mail clients such as Gmail will not open a
+`vedarya://` link directly. Deploy it without JWT verification, since a
+browser opens it with no session:
+
+```bash
+supabase functions deploy open-link --no-verify-jwt
+```
+
+`INVITE_LINK_SCHEME` (read by `open-link`) is optional and defaults to
+`vedarya://auth-callback` — if you change it, change the intent-filter in
+`android/app/src/main/AndroidManifest.xml` and `CFBundleURLTypes` in
+`ios/Runner/Info.plist` to match, or the link will open nothing.
+
+#### The "Open the app" page (recommended)
+
+`open-link` only redirects, and many Android browsers (Opera, Samsung
+Internet, OEM browsers) refuse to open an app from a redirect: the recipient
+sees a blank page. They do open it from a tap, so `link-page/index.html` is a
+small static page with an **Open the app** button. Supabase will not serve
+HTML from a function, so host the page elsewhere:
+
+1. Put `link-page/index.html` on any static host that serves HTML over
+   `https` — GitHub Pages, Netlify or Cloudflare Pages all work on their free
+   tiers. Note its URL, e.g. `https://example.github.io/set-password/`.
+2. Point `invite-org` at it (run outside the project folder if `.env` holds an
+   old `SUPABASE_ACCESS_TOKEN`):
+
+   ```bash
+   supabase secrets set INVITE_LINK_PAGE=https://example.github.io/set-password/
+   ```
+
+Mail sent after that links to the page. Without the secret, mail links to
+`open-link` as before. If you change the app's link scheme, change
+`APP_LINK` in the page too.
 
 Note what is *not* required: nothing goes in the dashboard's **Redirect URLs**
 allow-list. The function mails the link's `hashed_token` rather than GoTrue's

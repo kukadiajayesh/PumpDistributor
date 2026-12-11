@@ -50,10 +50,15 @@ const GMAIL_USER = Deno.env.get("GMAIL_USER") ?? "";
 const GMAIL_APP_PASSWORD = Deno.env.get("GMAIL_APP_PASSWORD") ?? "";
 const APP_NAME = Deno.env.get("INVITE_APP_NAME") ?? "Sai Pumps";
 
-/** Where the mailed link points. Must match the scheme/host registered in
- *  AndroidManifest.xml and Info.plist, or the link opens nothing. */
-const LINK_BASE = Deno.env.get("INVITE_LINK_SCHEME") ??
-  "vedarya://auth-callback";
+/** Where the mailed link points. Mail clients will not follow a `vedarya://`
+ *  link directly, so the button has to be `https`.
+ *
+ *  INVITE_LINK_PAGE is the hosted "Open the app" page (link-page/index.html):
+ *  a tap on it opens the app in every browser. Without it, the open-link
+ *  function redirects instead, which works in Chrome but not in browsers such
+ *  as Opera that refuse to open an app from a redirect. */
+const LINK_BASE = Deno.env.get("INVITE_LINK_PAGE")?.trim() ||
+  `${SUPABASE_URL}/functions/v1/open-link`;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -590,10 +595,8 @@ async function sendInviteLink(args: {
     `— ${APP_NAME}`,
   ].join("\n");
 
-  // A `vedarya://` link is not `http(s)`, so plain-text mail clients
-  // never auto-link it — the recipient would have to copy/paste it by hand.
-  // An explicit `<a href>` button is the only reliable way to make it
-  // tappable.
+  // The link is `https` (see LINK_BASE), so both the button and the
+  // plain-text copy are tappable in every mail client.
   const buttonUrl = escapeHtml(args.url);
   const html = [
     `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;`,
