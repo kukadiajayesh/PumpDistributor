@@ -241,7 +241,11 @@ class SupabaseAuthService implements AuthService {
   late final AppLinks _links;
   StreamSubscription<Uri>? _linkSub;
 
-  final _setupRequests = StreamController<PasswordSetupRequest>.broadcast();
+  /// Deliberately not a broadcast controller: a link that launches the app is
+  /// verified while the app is still booting, before [AppState] has subscribed.
+  /// A broadcast stream would drop that result; this one holds it until the
+  /// single listener attaches, then delivers it.
+  final _setupRequests = StreamController<PasswordSetupRequest>();
 
   /// The last token acted on. Guards against handling one link twice — the
   /// tokens are single-use, so a repeat would fail verification and replace a

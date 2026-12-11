@@ -734,7 +734,7 @@ class AppState extends ChangeNotifier {
       // and say why on the way past. `flash` before `go` — the toast is
       // written to survive exactly one navigation.
       spErr = '';
-      flash(request.failure!);
+      flash(request.failure!, duration: const Duration(seconds: 8));
       go('login', asRoot: true);
       return;
     }
@@ -1015,12 +1015,17 @@ class AppState extends ChangeNotifier {
     toast = '';
   }
 
-  void flash(String msg) {
+  /// Shows [msg] as a toast. Pass a longer [duration] for a message the user
+  /// needs time to read, such as why a mailed link did not work.
+  void flash(
+    String msg, {
+    Duration duration = const Duration(milliseconds: 2600),
+  }) {
     toast = msg;
     _toastSurvivesNav = true;
     notifyListeners();
     _toastTimer?.cancel();
-    _toastTimer = Timer(const Duration(milliseconds: 2600), () {
+    _toastTimer = Timer(duration, () {
       toast = '';
       _toastSurvivesNav = false;
       _notify();
