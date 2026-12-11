@@ -473,10 +473,12 @@ as $$
     -- Whether the login behind this org has ever chosen a password. GoTrue's
     -- admin API has no flag for this (see invite-org's handleResend), but the
     -- function runs as the DB owner, which can read `auth.users` directly.
-    -- An account created without a password can hold '' rather than NULL, so
-    -- both count as "not set" — otherwise "Resend password link" never shows.
+    -- The password hash cannot answer that: GoTrue stores a random hash even
+    -- for an account created without a password. A new org's only way in is
+    -- its set-password link, so "has ever signed in" stands for "has chosen a
+    -- password" — until then "Resend password link" stays on offer.
     coalesce((
-      select coalesce(u.encrypted_password, '') <> ''
+      select u.last_sign_in_at is not null
       from profiles pr
       join auth.users u on u.id = pr.id
       where pr.org_id = o.id
