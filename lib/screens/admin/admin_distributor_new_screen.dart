@@ -99,9 +99,9 @@ class _AdminDistributorNewScreenState extends State<AdminDistributorNewScreen> {
                   ),
                   const SizedBox(height: 16),
                   LabeledField(
-                    label: 'GST number',
+                    label: 'GST number · optional',
                     controller: _gst,
-                    placeholder: '27AABCK1234M1Z5',
+                    placeholder: 'Leave blank if unregistered',
                     textCapitalization: TextCapitalization.characters,
                     onChanged: s.setNdGst,
                   ),

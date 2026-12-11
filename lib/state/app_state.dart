@@ -1098,12 +1098,6 @@ class AppState extends ChangeNotifier {
       _notify();
       return;
     }
-    if (ndGst.isEmpty) {
-      ndErr = 'GST number is required for distributors.';
-      _notify();
-      return;
-    }
-
     ndErr = '';
     savingOrg = true;
     _notify();
@@ -1115,7 +1109,7 @@ class AppState extends ChangeNotifier {
         place: ndPlace,
         mobile: ndMobile,
         email: ndEmail,
-        gst: ndGst,
+        gst: ndGst.isEmpty ? null : ndGst,
       );
       if (_disposed) return;
       distributors = await repository.directory(OrgRole.distributor);
@@ -1767,10 +1761,6 @@ class AppState extends ChangeNotifier {
   /// that is already on its way should not be dismissed out from under itself.
   bool get busyManagingOrg => savingOrgEdit || deletingOrg || resendingInvite;
 
-  /// Whether the org in the sheet is a distributor — GST is mandatory for those
-  /// and optional for dealers, matching [saveDist] and [saveDealer].
-  bool get _managingDistributor => manageOrg?.org.role == OrgRole.distributor;
-
   void openManage(OrgSummary record) {
     manageOrg = record;
     manageUsage = null;
@@ -1889,12 +1879,6 @@ class AppState extends ChangeNotifier {
       _notify();
       return;
     }
-    if (_managingDistributor && moGst.trim().isEmpty) {
-      moErr = 'GST number is required for distributors.';
-      _notify();
-      return;
-    }
-
     moErr = '';
     savingOrgEdit = true;
     _notify();

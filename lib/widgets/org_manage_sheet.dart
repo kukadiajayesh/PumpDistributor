@@ -113,13 +113,9 @@ class _OrgManageSheetState extends State<OrgManageSheet> {
                   ),
                   const SizedBox(height: 14),
                   LabeledField(
-                    label: isDistributor
-                        ? 'GST number'
-                        : 'GST number · optional',
+                    label: 'GST number · optional',
                     controller: _gst,
-                    placeholder: isDistributor
-                        ? '27AABCK1234M1Z5'
-                        : 'Leave blank if unregistered',
+                    placeholder: 'Leave blank if unregistered',
                     textCapitalization: TextCapitalization.characters,
                     onChanged: s.setMoGst,
                   ),

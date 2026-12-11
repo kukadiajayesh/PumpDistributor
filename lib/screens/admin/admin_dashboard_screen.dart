@@ -86,7 +86,7 @@ class AdminDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
                             iconColor: AppColors.green,
                             iconBg: AppColors.green.withValues(alpha: 0.16),
                             title: 'Add distributor',
-                            subtitle: 'GST, place, mobile',
+                            subtitle: 'Place, mobile, GST optional',
                             onTap: () => state.go('aDistNew'),
                           ),
                           QuickActionCard(
