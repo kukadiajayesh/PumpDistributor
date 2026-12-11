@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<!--
+  "Open the app" page for set-password links mailed by invite-org.
+
+  Mail clients will not follow a `vedarya://` link, and many Android browsers
+  (Opera, Samsung Internet, OEM browsers) refuse to open an app from a
+  redirect. They do open one when the user taps a link on a page, so this page
+  gives them that tap. Chrome usually opens the app straight away from the
+  automatic attempt below.
+
+  Static and self-contained: host it anywhere that serves HTML over https
+  (GitHub Pages, Netlify, Cloudflare Pages), then point invite-org at it with
+  the INVITE_LINK_PAGE secret. See supabase/README.md.
+
+  The token only passes through to the app, which spends it with verifyOtp.
+  Opening this page does not use it up.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Set your password</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #163726;
+      color: #ffffff;
+      font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main { max-width: 360px; padding: 32px 24px; text-align: center; }
+    h1 { font-size: 22px; margin: 0 0 12px; }
+    p { margin: 0 0 24px; line-height: 1.5; color: rgba(255, 255, 255, 0.8); }
+    a.button {
+      display: block;
+      padding: 16px 24px;
+      border-radius: 999px;
+      background: #f2b552;
+      color: #163726;
+      font-weight: 700;
+      font-size: 16px;
+      text-decoration: none;
+    }
+    .note { margin-top: 24px; font-size: 13px; color: rgba(255, 255, 255, 0.6); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <div id="ready">
+      <h1>Set your password</h1>
+      <p>Tap the button to open the app and choose your password.</p>
+      <a id="open" class="button" href="#">Open the app</a>
+      <p class="note">
+        Open this on the phone that has the app installed. The link works once
+        and expires within the hour.
+      </p>
+    </div>
+    <div id="broken" class="hidden">
+      <h1>This link is incomplete</h1>
+      <p>
+        Open the button in your email again, or ask for a new link with
+        "Forgot password" on the app's sign-in screen.
+      </p>
+    </div>
+  </main>
+  <script>
+    (function () {
+      // Must match the scheme/host in AndroidManifest.xml and Info.plist.
+      var APP_LINK = "vedarya://auth-callback";
+
+      // Only the parameters the app reads, each checked to its expected
+      // shape, so this page cannot bounce anything else into the app.
+      var allowed = {
+        token_hash: /^[A-Za-z0-9_-]{1,256}$/,
+        type: /^recovery$/,
+        flow: /^(invite|reset)$/
+      };
+      var source = new URLSearchParams(window.location.search);
+      var query = new URLSearchParams();
+      Object.keys(allowed).forEach(function (key) {
+        var value = source.get(key);
+        if (value !== null && allowed[key].test(value)) query.set(key, value);
+      });
+
+      if (!query.has("token_hash")) {
+        document.getElementById("ready").className = "hidden";
+        document.getElementById("broken").className = "";
+        return;
+      }
+
+      var target = APP_LINK + "?" + query.toString();
+      var ua = navigator.userAgent;
+      var android = /Android/i.test(ua);
+      // Chrome on Android opens `intent://` reliably; other browsers take the
+      // plain scheme from a tap.
+      var chrome = android && /Chrome\//.test(ua) &&
+        !/OPR\/|OPT\/|Opera|SamsungBrowser|HeyTap|EdgA|Firefox|UCBrowser|MiuiBrowser|YaBrowser|; wv\)/i.test(ua);
+      var parts = target.split("://");
+      var href = chrome
+        ? "intent://" + parts[1] + "#Intent;scheme=" + parts[0] + ";end"
+        : target;
+
+      document.getElementById("open").setAttribute("href", href);
+      // Browsers that allow it open the app at once; the rest wait for the
+      // tap on the button.
+      if (chrome) window.location.href = href;
+    })();
+  </script>
+</body>
+</html>
