@@ -4,8 +4,10 @@ import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
+import '../../theme/app_motion.dart';
 
-class AdminDistributorDetailScreen extends StatelessWidget {
+class AdminDistributorDetailScreen extends StatelessWidget
+    with PinnedHeaderScreen {
   const AdminDistributorDetailScreen({super.key, required this.state});
   final AppState state;
 
@@ -13,168 +15,178 @@ class AdminDistributorDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final org = state.selectedOrg;
     if (org == null) {
-      return const EmptyState(
-        icon: AppIcons.users,
-        title: 'No distributor selected',
-        body: 'Pick one from the distributor list to see its details.',
+      return const ScreenFrame(
+        body: EmptyState(
+          icon: AppIcons.users,
+          title: 'No distributor selected',
+          body: 'Pick one from the distributor list to see its details.',
+        ),
       );
     }
     final ranges = state.selectedOrgRanges;
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          color: AppColors.header,
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  CircleIconButton(
-                    icon: const AppIcon(AppIcons.arrowLeft, size: 20),
-                    onTap: state.back,
-                    background: Colors.white.withValues(alpha: 0.08),
-                    foreground: Colors.white,
-                    border: Colors.white.withValues(alpha: 0.25),
-                  ),
-                  const SizedBox(width: 14),
-                  Text(
-                    'Distributor',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.3,
-                      color: Colors.white.withValues(alpha: 0.75),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                org.name,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+    return ScreenFrame(
+      header: Container(
+        width: double.infinity,
+        color: AppColors.header,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleIconButton(
+                  icon: const AppIcon(AppIcons.arrowLeft, size: 20),
+                  onTap: state.back,
+                  background: Colors.white.withValues(alpha: 0.08),
+                  foreground: Colors.white,
+                  border: Colors.white.withValues(alpha: 0.25),
                 ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                [
-                  org.org.contactLine,
-                  if ((org.org.gst ?? '').isNotEmpty) 'GST ${org.org.gst}',
-                ].where((line) => line.isNotEmpty).join('\n'),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.white.withValues(alpha: 0.78),
-                  height: 1.5,
+                const SizedBox(width: 14),
+                Text(
+                  'Distributor',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.3,
+                    color: Colors.white.withValues(alpha: 0.75),
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              org.name,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              [
+                org.org.contactLine,
+                if ((org.org.gst ?? '').isNotEmpty) 'GST ${org.org.gst}',
+              ].where((line) => line.isNotEmpty).join('\n'),
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.white.withValues(alpha: 0.78),
+                height: 1.5,
+              ),
+            ),
+          ],
         ),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      _StatBlock(value: '${org.stockCount}', label: 'IN STOCK'),
-                      const SizedBox(width: 12),
-                      _StatBlock(value: '${org.dealerCount}', label: 'DEALERS'),
-                      const SizedBox(width: 12),
-                      _StatBlock(value: '${org.soldCount}', label: 'SOLD'),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Serial ranges held',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        _StatBlock(
+                          value: '${org.stockCount}',
+                          label: 'IN STOCK',
+                        ),
+                        const SizedBox(width: 12),
+                        _StatBlock(
+                          value: '${org.dealerCount}',
+                          label: 'DEALERS',
+                        ),
+                        const SizedBox(width: 12),
+                        _StatBlock(value: '${org.soldCount}', label: 'SOLD'),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (ranges.isEmpty)
-                    const EmptyState(
-                      icon: AppIcons.package,
-                      title: 'No unallocated serials on hand',
-                      body:
-                          'Serial ranges transferred to this distributor will appear here.',
-                    )
-                  else
-                    AppCard(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < ranges.length; i++)
-                            CardListRow(
-                              showDivider: i != ranges.length - 1,
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      ranges[i].rangeLabel,
-                                      style: monoStyle(fontSize: 13),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${ranges[i].count} units',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Serial ranges held',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                ],
+                    const SizedBox(height: 10),
+                    if (ranges.isEmpty)
+                      const EmptyState(
+                        icon: AppIcons.package,
+                        title: 'No unallocated serials on hand',
+                        body:
+                            'Serial ranges transferred to this distributor will appear here.',
+                      )
+                    else
+                      AppCard(
+                        padding: EdgeInsets.zero,
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < ranges.length; i++)
+                              CardListRow(
+                                showDivider: i != ranges.length - 1,
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        ranges[i].rangeLabel,
+                                        style: monoStyle(fontSize: 13),
+                                      ),
+                                    ),
+                                    Text(
+                                      '${ranges[i].count} units',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        // Pinned to the bottom rather than sitting at the end of the scroll:
-        // a distributor holding many serial ranges pushed these buttons off
-        // screen, reachable only after scrolling all the way down.
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: AppColors.border)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: PrimaryPillButton(
-                  label: 'Transfer stock',
-                  height: 48,
-                  onPressed: () => state.go('aTransferNew'),
+          // Pinned to the bottom rather than sitting at the end of the scroll:
+          // a distributor holding many serial ranges pushed these buttons off
+          // screen, reachable only after scrolling all the way down.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: PrimaryPillButton(
+                    label: 'Transfer stock',
+                    height: 48,
+                    onPressed: () => state.go('aTransferNew'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              // Replaces the prototype's inert "deactivate" button: edit the
-              // contact details, or delete the record when nothing
-              // references it.
-              Expanded(
-                child: OutlinePillButton(
-                  label: 'Manage',
-                  height: 48,
-                  onPressed: () => state.openManage(org),
+                const SizedBox(width: 12),
+                // Replaces the prototype's inert "deactivate" button: edit the
+                // contact details, or delete the record when nothing
+                // references it.
+                Expanded(
+                  child: OutlinePillButton(
+                    label: 'Manage',
+                    height: 48,
+                    onPressed: () => state.openManage(org),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

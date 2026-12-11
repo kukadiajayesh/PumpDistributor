@@ -6,7 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
 
-class DealerLookupScreen extends StatefulWidget {
+class DealerLookupScreen extends StatefulWidget with PinnedHeaderScreen {
   const DealerLookupScreen({super.key, required this.state});
   final AppState state;
 
@@ -32,47 +32,47 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    return Container(
-      color: Colors.white,
-      child: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            color: AppColors.forest,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'DEALER',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.3,
-                    color: Colors.white.withValues(alpha: 0.7),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Warranty check',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'A farmer walks in with a pump. Type the serial to see if it is still covered.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.white.withValues(alpha: 0.78),
-                    height: 1.5,
-                  ),
-                ),
-              ],
+    return ScreenFrame(
+      background: Colors.white,
+      header: Container(
+        width: double.infinity,
+        color: AppColors.forest,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'DEALER',
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.3,
+                color: Colors.white.withValues(alpha: 0.7),
+              ),
             ),
-          ),
+            const SizedBox(height: 2),
+            const Text(
+              'Warranty check',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'A farmer walks in with a pump. Type the serial to see if it is still covered.',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.white.withValues(alpha: 0.78),
+                height: 1.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),

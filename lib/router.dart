@@ -79,7 +79,11 @@ List<NavTabItem> _adminTabs(AppState state) => [
     label: 'TRANSFERS',
     screen: 'aTransfers',
   ),
-  const NavTabItem(icon: AppIcons.package, label: 'DISTRIBUTOR', screen: 'aDist'),
+  const NavTabItem(
+    icon: AppIcons.package,
+    label: 'DISTRIBUTOR',
+    screen: 'aDist',
+  ),
   const NavTabItem(
     icon: AppIcons.rotateCcw,
     label: 'RETURNS',
@@ -189,7 +193,7 @@ class AppRouter extends StatelessWidget {
             // Screens are swapped by id rather than pushed, so the transition
             // between them is explicit. Its direction comes from the state:
             // pushes come in from the trailing edge, a back press reverses it,
-            // and tab hops fade through — tabs are siblings, not a stack.
+            // and tab hops cut over instantly — tabs are siblings, not a stack.
             Positioned.fill(
               child: Column(
                 children: [
@@ -200,31 +204,11 @@ class AppRouter extends StatelessWidget {
                       child: _buildScreen(screen),
                     ),
                   ),
-                  // The bar itself comes and goes as the user moves between
-                  // tabbed screens and the forms opened from them, so that
-                  // swap is animated too rather than snapping a 60px block in
-                  // and out of the layout.
-                  //
-                  // Kept deliberately short. This is a *height* animation, and
-                  // the body it is resizing has two whole screens mounted in
-                  // it mid-transition — every frame of this re-lays-out both
-                  // of them. Getting it done inside the handoff gap, before
-                  // the incoming screen has begun to fade up, keeps that work
-                  // off the frames where the screen change is what the eye is
-                  // actually following.
-                  AnimatedSwitcher(
-                    duration: AppDurations.fast,
-                    switchInCurve: AppCurves.enter,
-                    switchOutCurve: AppCurves.exit,
-                    transitionBuilder: (child, animation) => SizeTransition(
-                      sizeFactor: animation,
-                      alignment: Alignment.topCenter,
-                      child: FadeTransition(opacity: animation, child: child),
-                    ),
-                    child:
-                        bottomNav ??
-                        const SizedBox.shrink(key: ValueKey('nav-none')),
-                  ),
+                  // The bar comes and goes as the user moves between tabbed
+                  // screens and the screens opened from them. It is shown or
+                  // hidden at once: fading or collapsing it reads as the
+                  // toolbar blinking on every navigation.
+                  ?bottomNav,
                 ],
               ),
             ),

@@ -4,8 +4,9 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../theme/app_motion.dart';
 
-class DealerRep1Screen extends StatefulWidget {
+class DealerRep1Screen extends StatefulWidget with PinnedHeaderScreen {
   const DealerRep1Screen({super.key, required this.state});
   final AppState state;
 
@@ -33,15 +34,15 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    return Container(
-      color: Colors.white,
-      child: Column(
+    return ScreenFrame(
+      background: Colors.white,
+      header: BackTitleBar(
+        title: 'Instant replacement',
+        subtitle: 'STEP 1 · DAMAGED UNIT',
+        onBack: s.back,
+      ),
+      body: Column(
         children: [
-          BackTitleBar(
-            title: 'Instant replacement',
-            subtitle: 'STEP 1 · DAMAGED UNIT',
-            onBack: s.back,
-          ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -140,9 +141,7 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
             ),
             child: PrimaryPillButton(
               label: 'Pick replacement',
-              background: s.rFound
-                  ? AppColors.forest
-                  : const Color(0xFFC4C4C4),
+              background: s.rFound ? AppColors.forest : const Color(0xFFC4C4C4),
               onPressed: s.rFound ? s.toRep2 : null,
             ),
           ),

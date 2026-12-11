@@ -9,7 +9,7 @@ import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/timeline.dart';
 
-class AdminLookupScreen extends StatefulWidget {
+class AdminLookupScreen extends StatefulWidget with PinnedHeaderScreen {
   const AdminLookupScreen({super.key, required this.state});
   final AppState state;
 
@@ -35,82 +35,88 @@ class _AdminLookupScreenState extends State<AdminLookupScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    return Column(
-      children: [
-        // Not a tab destination, so without this the screen had no exit at all.
-        BrandHeader(eyebrow: 'Admin', title: 'Trace a serial', onBack: s.back),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SerialLookupField(
-                    controller: _lookup,
-                    onChanged: s.setLookup,
-                    onSearch: s.doLookup,
-                    // This screen sits on the grey page background, where the
-                    // default off-white fill leaves the field barely visible.
-                    fillColor: Colors.white,
-                  ),
-                  // The answer to a search is the one thing on this screen the
-                  // user is waiting for, so it arrives rather than appears.
-                  // Keyed on the serial, so a second search plays again.
-                  if (s.lookupFound) ...[
-                    const SizedBox(height: 20),
-                    EntranceIn(
-                      key: ValueKey('found-${s.trace!.serial}'),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppColors.pageBackground,
-                          borderRadius: BorderRadius.circular(AppRadii.md),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const EyebrowLabel('Chain of custody'),
-                            const SizedBox(height: 14),
-                            ChainTimeline(
-                              steps: [
-                                for (final c in s.trace!.steps)
-                                  ChainStepData(
-                                    stage: c.stage,
-                                    who: c.who,
-                                    when: c.whenLabel,
-                                  ),
-                              ],
-                            ),
-                          ],
+    return ScreenFrame(
+      // Not a tab destination, so without this the screen had no exit at all.
+      header: BrandHeader(
+        eyebrow: 'Admin',
+        title: 'Trace a serial',
+        onBack: s.back,
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SerialLookupField(
+                      controller: _lookup,
+                      onChanged: s.setLookup,
+                      onSearch: s.doLookup,
+                      // This screen sits on the grey page background, where the
+                      // default off-white fill leaves the field barely visible.
+                      fillColor: Colors.white,
+                    ),
+                    // The answer to a search is the one thing on this screen the
+                    // user is waiting for, so it arrives rather than appears.
+                    // Keyed on the serial, so a second search plays again.
+                    if (s.lookupFound) ...[
+                      const SizedBox(height: 20),
+                      EntranceIn(
+                        key: ValueKey('found-${s.trace!.serial}'),
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.pageBackground,
+                            borderRadius: BorderRadius.circular(AppRadii.md),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const EyebrowLabel('Chain of custody'),
+                              const SizedBox(height: 14),
+                              ChainTimeline(
+                                steps: [
+                                  for (final c in s.trace!.steps)
+                                    ChainStepData(
+                                      stage: c.stage,
+                                      who: c.who,
+                                      when: c.whenLabel,
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    EntranceIn(
-                      key: ValueKey('warranty-${s.trace!.serial}'),
-                      index: 1,
-                      child: _WarrantyBanner(trace: s.trace!),
-                    ),
-                  ],
-                  if (s.lookupMissing) ...[
-                    const SizedBox(height: 36),
-                    EntranceIn(
-                      key: ValueKey('missing-${s.trace!.serial}'),
-                      child: const EmptyState(
-                        icon: AppIcons.search,
-                        title: 'Serial not found',
-                        body:
-                            'No pump with this serial exists in the system. Check the digits on the nameplate.',
+                      const SizedBox(height: 12),
+                      EntranceIn(
+                        key: ValueKey('warranty-${s.trace!.serial}'),
+                        index: 1,
+                        child: _WarrantyBanner(trace: s.trace!),
                       ),
-                    ),
+                    ],
+                    if (s.lookupMissing) ...[
+                      const SizedBox(height: 36),
+                      EntranceIn(
+                        key: ValueKey('missing-${s.trace!.serial}'),
+                        child: const EmptyState(
+                          icon: AppIcons.search,
+                          title: 'Serial not found',
+                          body:
+                              'No pump with this serial exists in the system. Check the digits on the nameplate.',
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

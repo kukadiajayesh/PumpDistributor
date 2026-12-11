@@ -132,7 +132,9 @@ class _EntranceInState extends State<EntranceIn>
       parent: _controller,
       curve: Interval(start, 1, curve: AppCurves.enter),
     );
-    if (widget.enabled && firstPlay) {
+    final scopeAllows =
+        context.getInheritedWidgetOfExactType<EntranceScope>()?.animate ?? true;
+    if (widget.enabled && firstPlay && scopeAllows) {
       _controller.forward();
     } else {
       _controller.value = 1;
@@ -414,8 +416,8 @@ enum NavDirection {
   /// Back out of one — the reverse.
   backward,
 
-  /// A tab hop or a root swap. Siblings, not a stack, so they fade through
-  /// each other rather than sliding.
+  /// A tab hop or a root swap. Siblings, not a stack, so they cut over
+  /// instantly rather than sliding or fading.
   lateral;
 
   static NavDirection fromSign(int sign) => switch (sign) {
@@ -459,6 +461,14 @@ class ScreenTransition extends StatelessWidget {
   /// dissolve, and it costs nothing: the gap is under a tenth of a second.
   static const _handoff = 0.34;
 
+  /// A tab hop's outgoing screen goes at once.
+  static final _hideAtOnce = Tween(
+    begin: 1.0,
+    end: 0.0,
+  ).chain(CurveTween(curve: const Threshold(0)));
+
+  static const _still = AlwaysStoppedAnimation(Offset.zero);
+
   @override
   Widget build(BuildContext context) {
     final dir = switch (direction) {
@@ -468,6 +478,24 @@ class ScreenTransition extends StatelessWidget {
     };
     final lateral = direction == NavDirection.lateral;
 
+    // A [PinnedHeaderScreen] gets its motion through [_EnterMotion] and
+    // [_ExitMotion] and applies it to its body alone (see [ScreenFrame]), so
+    // its header stays put. Any other screen moves as one piece. Either way
+    // the widget shape is the same, so a screen is never remounted when the
+    // next navigation switches direction mid-flight.
+    Widget wrap({
+      required bool pinned,
+      required Animation<double> opacity,
+      required Animation<Offset> position,
+      required Widget child,
+    }) => FadeTransition(
+      opacity: pinned ? kAlwaysCompleteAnimation : opacity,
+      child: SlideTransition(
+        position: pinned ? _still : position,
+        child: child,
+      ),
+    );
+
     return AnimatedSwitcher(
       duration: AppDurations.screen,
       reverseDuration: AppDurations.screenOut,
@@ -475,62 +503,259 @@ class ScreenTransition extends StatelessWidget {
       // switcher itself must hand over an unshaped animation.
       switchInCurve: Curves.linear,
       switchOutCurve: Curves.linear,
-      layoutBuilder: (current, previous) =>
-          Stack(fit: StackFit.expand, children: [...previous, ?current]),
-      transitionBuilder: (child, animation) => DualTransitionBuilder(
-        animation: animation,
-        forwardBuilder: (context, anim, child) {
-          final moved = anim.drive(CurveTween(curve: AppCurves.enter));
-          return FadeTransition(
-            opacity: anim.drive(
-              CurveTween(
-                curve: const Interval(_handoff, 1, curve: Curves.easeOut),
-              ),
+      // Leaving screens are marked as such, so a [ScreenFrame] hides its
+      // header at once however the leaving screen's own animation is running
+      // (an interrupted entrance runs backwards rather than as an exit). On a
+      // tab hop they are not painted at all: only the new tab shows, from
+      // the first frame.
+      layoutBuilder: (current, previous) => Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final w in previous)
+            _StackEntry(key: w.key, leaving: true, hidden: lateral, child: w),
+          if (current != null)
+            _StackEntry(
+              key: current.key,
+              leaving: false,
+              hidden: false,
+              child: current,
             ),
-            child: SlideTransition(
-              position: moved.drive(
-                Tween(begin: Offset(_slideIn * dir, 0), end: Offset.zero),
-              ),
-              // Tab hops are lateral, so there is no direction to slide in
-              // from — they grow very slightly into place instead, which is
-              // what distinguishes "a sibling" from "a page underneath".
-              child: lateral
-                  ? ScaleTransition(
-                      scale: moved.drive(Tween(begin: 0.96, end: 1.0)),
-                      child: child,
-                    )
-                  : child,
-            ),
-          );
-        },
-        reverseBuilder: (context, anim, child) {
-          // `anim` runs 0 → 1 as this child leaves. It is gone well before the
-          // end of its own run, so the incoming screen is never fading up
-          // through it.
-          return FadeTransition(
-            opacity: anim.drive(
-              Tween(
-                begin: 1.0,
-                end: 0.0,
-              ).chain(CurveTween(curve: const Interval(0, 0.7))),
-            ),
-            child: SlideTransition(
-              position: anim.drive(
-                Tween(
-                  begin: Offset.zero,
-                  end: Offset(-_slideOut * dir, 0),
-                ).chain(CurveTween(curve: AppCurves.exit)),
-              ),
-              child: child,
-            ),
-          );
-        },
-        child: child,
+        ],
       ),
+      transitionBuilder: (child, animation) {
+        // Read off the child itself: this builder is re-run for screens that
+        // are already leaving, which may not be the same kind as [child].
+        final pinned = (child as _ScreenSlot).pinned;
+        return DualTransitionBuilder(
+          animation: animation,
+          forwardBuilder: (context, anim, child) {
+            // Tab hops cut over instantly: fading or scaling a sibling reads
+            // as the whole screen blinking.
+            final opacity = lateral
+                ? kAlwaysCompleteAnimation
+                : anim.drive(
+                    CurveTween(
+                      curve: const Interval(_handoff, 1, curve: Curves.easeOut),
+                    ),
+                  );
+            final position = anim
+                .drive(CurveTween(curve: AppCurves.enter))
+                .drive(
+                  Tween(begin: Offset(_slideIn * dir, 0), end: Offset.zero),
+                );
+            return wrap(
+              pinned: pinned,
+              opacity: opacity,
+              position: position,
+              child: _EnterMotion(
+                opacity: opacity,
+                position: position,
+                child: child!,
+              ),
+            );
+          },
+          reverseBuilder: (context, anim, child) {
+            // `anim` runs 0 → 1 as this child leaves, and sits at 0 while it
+            // is the current screen. It is gone well before the end of its
+            // own run, so the incoming screen is never fading up through it.
+            // On a tab hop it is hidden at once.
+            final opacity = anim.drive(
+              lateral
+                  ? _hideAtOnce
+                  : Tween(
+                      begin: 1.0,
+                      end: 0.0,
+                    ).chain(CurveTween(curve: const Interval(0, 0.7))),
+            );
+            final position = anim.drive(
+              Tween(
+                begin: Offset.zero,
+                end: Offset(-_slideOut * dir, 0),
+              ).chain(CurveTween(curve: AppCurves.exit)),
+            );
+            return wrap(
+              pinned: pinned,
+              opacity: opacity,
+              position: position,
+              child: _ExitMotion(
+                opacity: opacity,
+                position: position,
+                child: child!,
+              ),
+            );
+          },
+          child: child,
+        );
+      },
       // Both screens are static for the length of the transition, so each one
       // gets a layer of its own: the fade then changes a layer's opacity
       // rather than repainting a whole screen every frame.
-      child: RepaintBoundary(key: ValueKey(screenId), child: child),
+      child: _ScreenSlot(
+        key: ValueKey(screenId),
+        pinned: child is PinnedHeaderScreen,
+        child: RepaintBoundary(
+          child: EntranceScope(animate: !lateral, child: child),
+        ),
+      ),
     );
   }
+}
+
+/// The keyed child [ScreenTransition] hands its switcher, carrying whether
+/// the screen inside pins its own header.
+class _ScreenSlot extends StatelessWidget {
+  const _ScreenSlot({super.key, required this.pinned, required this.child});
+
+  final bool pinned;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+/// Marks a screen whose root is a [ScreenFrame]. [ScreenTransition] then
+/// leaves its header still and animates only its body.
+mixin PinnedHeaderScreen on Widget {}
+
+/// The incoming half of a screen's transition, for [ScreenFrame] to apply.
+class _EnterMotion extends InheritedWidget {
+  const _EnterMotion({
+    required this.opacity,
+    required this.position,
+    required super.child,
+  });
+
+  final Animation<double> opacity;
+  final Animation<Offset> position;
+
+  @override
+  bool updateShouldNotify(_EnterMotion oldWidget) =>
+      opacity != oldWidget.opacity || position != oldWidget.position;
+}
+
+/// The outgoing half of a screen's transition, for [ScreenFrame] to apply.
+class _ExitMotion extends InheritedWidget {
+  const _ExitMotion({
+    required this.opacity,
+    required this.position,
+    required super.child,
+  });
+
+  final Animation<double> opacity;
+  final Animation<Offset> position;
+
+  @override
+  bool updateShouldNotify(_ExitMotion oldWidget) =>
+      opacity != oldWidget.opacity || position != oldWidget.position;
+}
+
+/// One screen in [ScreenTransition]'s stack. The same widget whether the
+/// screen is arriving or leaving, so nothing is remounted when it changes
+/// sides.
+class _StackEntry extends StatelessWidget {
+  const _StackEntry({
+    super.key,
+    required this.leaving,
+    required this.hidden,
+    required this.child,
+  });
+
+  final bool leaving;
+  final bool hidden;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Offstage(
+    offstage: hidden,
+    child: _Leaving(leaving: leaving, child: child),
+  );
+}
+
+/// Whether the screen below is on its way out.
+class _Leaving extends InheritedWidget {
+  const _Leaving({required this.leaving, required super.child});
+
+  final bool leaving;
+
+  @override
+  bool updateShouldNotify(_Leaving oldWidget) => leaving != oldWidget.leaving;
+}
+
+/// A screen's header over its body. Under a [ScreenTransition] only the body
+/// fades and slides; the header stays where it is, so moving between screens
+/// never makes the toolbar blink.
+///
+/// [background] paints behind both, as one surface. [header] may be null for
+/// a screen's fallback state (nothing selected), which still needs the body's
+/// motion.
+class ScreenFrame extends StatelessWidget {
+  const ScreenFrame({
+    super.key,
+    this.header,
+    required this.body,
+    this.background,
+  });
+
+  final Widget? header;
+  final Widget body;
+  final Color? background;
+
+  @override
+  Widget build(BuildContext context) {
+    final enter = context.dependOnInheritedWidgetOfExactType<_EnterMotion>();
+    final exit = context.dependOnInheritedWidgetOfExactType<_ExitMotion>();
+    final leaving =
+        context.dependOnInheritedWidgetOfExactType<_Leaving>()?.leaving ??
+        false;
+    final color = background;
+    final header = this.header;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // The leaving header goes at once rather than fading: the incoming
+        // header is already standing in its place.
+        if (header != null)
+          Opacity(
+            opacity: leaving ? 0 : 1,
+            child: color == null
+                ? header
+                : ColoredBox(color: color, child: header),
+          ),
+        Expanded(
+          child: FadeTransition(
+            opacity: enter?.opacity ?? kAlwaysCompleteAnimation,
+            child: SlideTransition(
+              position: enter?.position ?? ScreenTransition._still,
+              child: FadeTransition(
+                opacity: exit?.opacity ?? kAlwaysCompleteAnimation,
+                child: SlideTransition(
+                  position: exit?.position ?? ScreenTransition._still,
+                  child: RepaintBoundary(
+                    child: color == null
+                        ? body
+                        : ColoredBox(color: color, child: body),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Tells every [EntranceIn] below it whether to play its fade-and-rise.
+///
+/// [ScreenTransition] turns it off for tab hops, so switching tabs shows the
+/// screen in place instead of having its cards fade up one by one.
+class EntranceScope extends InheritedWidget {
+  const EntranceScope({super.key, required this.animate, required super.child});
+
+  final bool animate;
+
+  // Only read once, when an [EntranceIn] is first mounted, so a change never
+  // needs to rebuild anything.
+  @override
+  bool updateShouldNotify(EntranceScope oldWidget) => false;
 }

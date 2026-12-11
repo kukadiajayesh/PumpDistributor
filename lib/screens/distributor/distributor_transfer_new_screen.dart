@@ -5,8 +5,10 @@ import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/upload_toggle.dart';
+import '../../theme/app_motion.dart';
 
-class DistributorTransferNewScreen extends StatefulWidget {
+class DistributorTransferNewScreen extends StatefulWidget
+    with PinnedHeaderScreen {
   const DistributorTransferNewScreen({super.key, required this.state});
   final AppState state;
 
@@ -36,14 +38,11 @@ class _DistributorTransferNewScreenState
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    return Container(
-      color: Colors.white,
-      child: Column(
+    return ScreenFrame(
+      background: Colors.white,
+      header: BackTitleBar(title: 'Send stock to dealer', onBack: s.back),
+      body: Column(
         children: [
-          BackTitleBar(
-            title: 'Send stock to dealer',
-            onBack: s.back,
-          ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -145,7 +144,8 @@ class _DistributorTransferNewScreenState
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        for (final serial in s.dtSerials) SerialChip(text: serial),
+                        for (final serial in s.dtSerials)
+                          SerialChip(text: serial),
                       ],
                     ),
                     if (s.dtSerialsRemaining > 0) ...[

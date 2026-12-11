@@ -13,7 +13,7 @@ import '../models/transfer.dart';
 /// `AdminTransfersScreen`'s own list but for `incomingTransfers` rather than
 /// `transfers`, and no accept/reject step (that state machine is gone — see
 /// `AppState.openIncomingTransfer`).
-class IncomingTransfersScreen extends StatelessWidget {
+class IncomingTransfersScreen extends StatelessWidget with PinnedHeaderScreen {
   const IncomingTransfersScreen({super.key, required this.state});
   final AppState state;
 
@@ -21,40 +21,42 @@ class IncomingTransfersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDistributor = state.orgRole == OrgRole.distributor;
     final list = state.incomingTransfers;
-    return Column(
-      children: [
-        BrandHeader(
-          eyebrow: isDistributor ? 'Distributor' : 'Dealer',
-          title: 'Incoming stock',
-          // Not a tab destination — reached from the dashboard's quick
-          // action, so without this the screen had no exit at all.
-          onBack: state.back,
-        ),
-        Expanded(
-          child: list.isEmpty
-              ? const EmptyState(
-                  icon: AppIcons.inbox,
-                  title: 'Nothing here yet',
-                  body: 'Stock sent to you will show up here.',
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-                  children: [
-                    for (final (i, t) in list.indexed) ...[
-                      EntranceIn(
-                        key: ValueKey(t.id),
-                        index: i,
-                        child: _IncomingCard(
-                          transfer: t,
-                          onTap: () => state.openIncomingTransfer(t),
+    return ScreenFrame(
+      header: BrandHeader(
+        eyebrow: isDistributor ? 'Distributor' : 'Dealer',
+        title: 'Incoming stock',
+        // Not a tab destination — reached from the dashboard's quick
+        // action, so without this the screen had no exit at all.
+        onBack: state.back,
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: list.isEmpty
+                ? const EmptyState(
+                    icon: AppIcons.inbox,
+                    title: 'Nothing here yet',
+                    body: 'Stock sent to you will show up here.',
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                    children: [
+                      for (final (i, t) in list.indexed) ...[
+                        EntranceIn(
+                          key: ValueKey(t.id),
+                          index: i,
+                          child: _IncomingCard(
+                            transfer: t,
+                            onTap: () => state.openIncomingTransfer(t),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
+                        const SizedBox(height: 12),
+                      ],
                     ],
-                  ],
-                ),
-        ),
-      ],
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

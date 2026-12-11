@@ -10,7 +10,7 @@ import '../../models/metrics.dart';
 import '../../models/transfer.dart';
 import '../../util/format.dart';
 
-class AdminDashboardScreen extends StatelessWidget {
+class AdminDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
   const AdminDashboardScreen({super.key, required this.state});
   final AppState state;
 
@@ -18,161 +18,163 @@ class AdminDashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final metrics = state.metrics;
     final topTransfers = state.transfers.take(3).toList();
-    return Column(
-      children: [
-        BrandHeader(
-          eyebrow: 'Admin',
-          title: 'Network overview',
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircleIconButton(
-                icon: const AppIcon(AppIcons.bell, size: 19),
-                onTap: () => state.go('aNotif'),
-                background: Colors.white.withValues(alpha: 0.08),
-                foreground: Colors.white,
-                border: Colors.white.withValues(alpha: 0.25),
-                size: 40,
-                badge: state.hasUnreadNotifications,
-              ),
-              const SizedBox(width: 10),
-              HeaderAvatarButton(
-                initials: state.profile.initials,
-                onTap: () => state.go('sysProfile'),
-              ),
-            ],
-          ),
+    return ScreenFrame(
+      header: BrandHeader(
+        eyebrow: 'Admin',
+        title: 'Network overview',
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircleIconButton(
+              icon: const AppIcon(AppIcons.bell, size: 19),
+              onTap: () => state.go('aNotif'),
+              background: Colors.white.withValues(alpha: 0.08),
+              foreground: Colors.white,
+              border: Colors.white.withValues(alpha: 0.25),
+              size: 40,
+              badge: state.hasUnreadNotifications,
+            ),
+            const SizedBox(width: 10),
+            HeaderAvatarButton(
+              initials: state.profile.initials,
+              onTap: () => state.go('sysProfile'),
+            ),
+          ],
         ),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // The dashboard reveals itself top to bottom on arrival:
-                  // figures first, then what to do about them, then the log.
-                  EntranceIn(
-                    child: _overviewCard(metrics, () => state.go('aDist')),
-                  ),
-                  const SizedBox(height: 22),
-                  const EntranceIn(
-                    index: 1,
-                    child: Text(
-                      'Quick actions',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // The dashboard reveals itself top to bottom on arrival:
+                    // figures first, then what to do about them, then the log.
+                    EntranceIn(
+                      child: _overviewCard(metrics, () => state.go('aDist')),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  EntranceIn(
-                    index: 2,
-                    child: QuickActionGrid(
-                      cards: [
-                        QuickActionCard(
-                          icon: const AppIcon(AppIcons.send, size: 18),
-                          iconColor: AppColors.gold,
-                          iconBg: AppColors.gold.withValues(alpha: 0.12),
-                          title: 'New transfer',
-                          subtitle: 'Serial range to distributor',
-                          onTap: () => state.go('aTransferNew'),
-                        ),
-                        QuickActionCard(
-                          icon: const AppIcon(AppIcons.plus, size: 18),
-                          iconColor: AppColors.green,
-                          iconBg: AppColors.green.withValues(alpha: 0.16),
-                          title: 'Add distributor',
-                          subtitle: 'GST, place, mobile',
-                          onTap: () => state.go('aDistNew'),
-                        ),
-                        QuickActionCard(
-                          icon: const AppIcon(AppIcons.search, size: 18),
-                          iconColor: AppColors.gold,
-                          iconBg: const Color(0x57F1B353),
-                          title: 'Trace a serial',
-                          subtitle: 'Full chain of custody',
-                          onTap: () => state.go('aLookup'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  EntranceIn(
-                    index: 3,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        const Text(
-                          'Recent transfers',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => state.go('aTransfers'),
-                          // Zeroed so the label sits flush with the page's
-                          // right margin, matching the cards above it —
-                          // TextButton's default padding otherwise inset it.
-                          style: TextButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: const Text(
-                            'SEE ALL',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1,
-                              color: AppColors.gold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (topTransfers.isEmpty)
+                    const SizedBox(height: 22),
                     const EntranceIn(
-                      index: 4,
-                      child: EmptyState(
-                        icon: AppIcons.package,
-                        title: 'No transfers yet',
-                        body:
-                            'Stock you send to distributors will appear here.',
+                      index: 1,
+                      child: Text(
+                        'Quick actions',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                    )
-                  else
-                    AppCard(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < topTransfers.length; i++)
-                            EntranceIn(
-                              index: 4 + i,
-                              offset: 8,
-                              child: CardListRow(
-                                showDivider: i != topTransfers.length - 1,
-                                onTap: () =>
-                                    state.openTransfer(topTransfers[i]),
-                                child: _transferRow(topTransfers[i]),
-                              ),
-                            ),
+                    ),
+                    const SizedBox(height: 10),
+                    EntranceIn(
+                      index: 2,
+                      child: QuickActionGrid(
+                        cards: [
+                          QuickActionCard(
+                            icon: const AppIcon(AppIcons.send, size: 18),
+                            iconColor: AppColors.gold,
+                            iconBg: AppColors.gold.withValues(alpha: 0.12),
+                            title: 'New transfer',
+                            subtitle: 'Serial range to distributor',
+                            onTap: () => state.go('aTransferNew'),
+                          ),
+                          QuickActionCard(
+                            icon: const AppIcon(AppIcons.plus, size: 18),
+                            iconColor: AppColors.green,
+                            iconBg: AppColors.green.withValues(alpha: 0.16),
+                            title: 'Add distributor',
+                            subtitle: 'GST, place, mobile',
+                            onTap: () => state.go('aDistNew'),
+                          ),
+                          QuickActionCard(
+                            icon: const AppIcon(AppIcons.search, size: 18),
+                            iconColor: AppColors.gold,
+                            iconBg: const Color(0x57F1B353),
+                            title: 'Trace a serial',
+                            subtitle: 'Full chain of custody',
+                            onTap: () => state.go('aLookup'),
+                          ),
                         ],
                       ),
                     ),
-                ],
+                    const SizedBox(height: 22),
+                    EntranceIn(
+                      index: 3,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          const Text(
+                            'Recent transfers',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => state.go('aTransfers'),
+                            // Zeroed so the label sits flush with the page's
+                            // right margin, matching the cards above it —
+                            // TextButton's default padding otherwise inset it.
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text(
+                              'SEE ALL',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1,
+                                color: AppColors.gold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (topTransfers.isEmpty)
+                      const EntranceIn(
+                        index: 4,
+                        child: EmptyState(
+                          icon: AppIcons.package,
+                          title: 'No transfers yet',
+                          body:
+                              'Stock you send to distributors will appear here.',
+                        ),
+                      )
+                    else
+                      AppCard(
+                        padding: EdgeInsets.zero,
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < topTransfers.length; i++)
+                              EntranceIn(
+                                index: 4 + i,
+                                offset: 8,
+                                child: CardListRow(
+                                  showDivider: i != topTransfers.length - 1,
+                                  onTap: () =>
+                                      state.openTransfer(topTransfers[i]),
+                                  child: _transferRow(topTransfers[i]),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

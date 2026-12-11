@@ -9,7 +9,7 @@ import '../../widgets/inputs.dart';
 import '../../widgets/common.dart';
 import '../../models/organization.dart';
 
-class AdminDistributorsScreen extends StatefulWidget {
+class AdminDistributorsScreen extends StatefulWidget with PinnedHeaderScreen {
   const AdminDistributorsScreen({super.key, required this.state});
   final AppState state;
 
@@ -36,61 +36,63 @@ class _AdminDistributorsScreenState extends State<AdminDistributorsScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    return Column(
-      children: [
-        BrandHeader(
-          eyebrow: 'Admin',
-          title: 'Distributors',
-          trailing: HeaderPillButton(
-            label: '+ Add',
-            onTap: () => s.go('aDistNew'),
-          ),
+    return ScreenFrame(
+      header: BrandHeader(
+        eyebrow: 'Admin',
+        title: 'Distributors',
+        trailing: HeaderPillButton(
+          label: '+ Add',
+          onTap: () => s.go('aDistNew'),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-          child: SearchField(
-            controller: _q,
-            placeholder: 'Search by name, place or GST',
-            onChanged: s.setQ,
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+            child: SearchField(
+              controller: _q,
+              placeholder: 'Search by name, place or GST',
+              onChanged: s.setQ,
+            ),
           ),
-        ),
-        Expanded(
-          child: Builder(
-            builder: (context) {
-              final list = s.distributorsFiltered;
-              if (list.isEmpty) {
-                return EmptyState(
-                  icon: s.q.isEmpty ? AppIcons.users : AppIcons.search,
-                  title: s.q.isEmpty ? 'No distributors yet' : 'No matches',
-                  body: s.q.isEmpty
-                      ? 'Add your first distributor to start moving stock.'
-                      : 'Nothing matches “${s.q}”. Try a different name or place.',
-                );
-              }
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-                children: [
-                  // Rows rise into place one after the next. Keyed on the row
-                  // itself, so filtering animates only what actually arrives:
-                  // rows that survive a keystroke stay put instead of the
-                  // whole list flashing on every letter typed.
-                  for (final (i, d) in list.indexed) ...[
-                    EntranceIn(
-                      key: ValueKey(d.id),
-                      index: i,
-                      child: _DistributorRow(
-                        distributor: d,
-                        onTap: () => s.openOrg(d),
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                final list = s.distributorsFiltered;
+                if (list.isEmpty) {
+                  return EmptyState(
+                    icon: s.q.isEmpty ? AppIcons.users : AppIcons.search,
+                    title: s.q.isEmpty ? 'No distributors yet' : 'No matches',
+                    body: s.q.isEmpty
+                        ? 'Add your first distributor to start moving stock.'
+                        : 'Nothing matches “${s.q}”. Try a different name or place.',
+                  );
+                }
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                  children: [
+                    // Rows rise into place one after the next. Keyed on the row
+                    // itself, so filtering animates only what actually arrives:
+                    // rows that survive a keystroke stay put instead of the
+                    // whole list flashing on every letter typed.
+                    for (final (i, d) in list.indexed) ...[
+                      EntranceIn(
+                        key: ValueKey(d.id),
+                        index: i,
+                        child: _DistributorRow(
+                          distributor: d,
+                          onTap: () => s.openOrg(d),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
+                      const SizedBox(height: 12),
+                    ],
                   ],
-                ],
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

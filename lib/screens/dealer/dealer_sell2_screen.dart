@@ -4,8 +4,9 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../theme/app_motion.dart';
 
-class DealerSell2Screen extends StatefulWidget {
+class DealerSell2Screen extends StatefulWidget with PinnedHeaderScreen {
   const DealerSell2Screen({super.key, required this.state});
   final AppState state;
 
@@ -33,15 +34,15 @@ class _DealerSell2ScreenState extends State<DealerSell2Screen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    return Container(
-      color: Colors.white,
-      child: Column(
+    return ScreenFrame(
+      background: Colors.white,
+      header: BackTitleBar(
+        title: 'Farmer & warranty',
+        subtitle: 'STEP 2 OF 3 · ${s.sSerialShown}',
+        onBack: s.back,
+      ),
+      body: Column(
         children: [
-          BackTitleBar(
-            title: 'Farmer & warranty',
-            subtitle: 'STEP 2 OF 3 · ${s.sSerialShown}',
-            onBack: s.back,
-          ),
           const StepProgressBar(fraction: 0.66),
           Expanded(
             child: SingleChildScrollView(

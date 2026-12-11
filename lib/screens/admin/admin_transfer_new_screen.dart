@@ -5,8 +5,9 @@ import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/upload_toggle.dart';
+import '../../theme/app_motion.dart';
 
-class AdminTransferNewScreen extends StatefulWidget {
+class AdminTransferNewScreen extends StatefulWidget with PinnedHeaderScreen {
   const AdminTransferNewScreen({super.key, required this.state});
   final AppState state;
 
@@ -34,14 +35,11 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    return Container(
-      color: Colors.white,
-      child: Column(
+    return ScreenFrame(
+      background: Colors.white,
+      header: BackTitleBar(title: 'New stock transfer', onBack: s.back),
+      body: Column(
         children: [
-          BackTitleBar(
-            title: 'New stock transfer',
-            onBack: s.back,
-          ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -122,7 +120,8 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        for (final serial in s.tSerials) SerialChip(text: serial),
+                        for (final serial in s.tSerials)
+                          SerialChip(text: serial),
                       ],
                     ),
                     if (s.tSerialsRemaining > 0) ...[

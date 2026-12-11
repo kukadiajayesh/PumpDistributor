@@ -5,8 +5,10 @@ import '../../widgets/common.dart';
 import '../../widgets/debug_autofill_button.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../theme/app_motion.dart';
 
-class DistributorDealerNewScreen extends StatefulWidget {
+class DistributorDealerNewScreen extends StatefulWidget
+    with PinnedHeaderScreen {
   const DistributorDealerNewScreen({super.key, required this.state});
   final AppState state;
 
@@ -55,11 +57,11 @@ class _DistributorDealerNewScreenState
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    return Container(
-      color: Colors.white,
-      child: Column(
+    return ScreenFrame(
+      background: Colors.white,
+      header: BackTitleBar(title: 'New dealer', onBack: s.back),
+      body: Column(
         children: [
-          BackTitleBar(title: 'New dealer', onBack: s.back),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),

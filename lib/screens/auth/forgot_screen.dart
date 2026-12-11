@@ -4,8 +4,9 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../theme/app_motion.dart';
 
-class ForgotScreen extends StatefulWidget {
+class ForgotScreen extends StatefulWidget with PinnedHeaderScreen {
   const ForgotScreen({super.key, required this.state});
   final AppState state;
 
@@ -31,11 +32,11 @@ class _ForgotScreenState extends State<ForgotScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    return Container(
-      color: Colors.white,
-      child: Column(
+    return ScreenFrame(
+      background: Colors.white,
+      header: BackTitleBar(title: 'Reset password', onBack: s.back),
+      body: Column(
         children: [
-          BackTitleBar(title: 'Reset password', onBack: s.back),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),

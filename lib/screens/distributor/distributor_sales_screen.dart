@@ -10,13 +10,12 @@ import '../../widgets/inputs.dart';
 import '../../theme/status_styles.dart';
 import '../../models/sale_record.dart';
 
-class DistributorSalesScreen extends StatefulWidget {
+class DistributorSalesScreen extends StatefulWidget with PinnedHeaderScreen {
   const DistributorSalesScreen({super.key, required this.state});
   final AppState state;
 
   @override
-  State<DistributorSalesScreen> createState() =>
-      _DistributorSalesScreenState();
+  State<DistributorSalesScreen> createState() => _DistributorSalesScreenState();
 }
 
 class _DistributorSalesScreenState extends State<DistributorSalesScreen> {
@@ -37,82 +36,84 @@ class _DistributorSalesScreenState extends State<DistributorSalesScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    return Column(
-      children: [
-        BrandHeader(
-          eyebrow: 'Distributor · read only',
-          title: 'Sales in my network',
-          trailing: CircleIconButton(
-            icon: const AppIcon(AppIcons.sliders, size: 17),
-            onTap: s.openSalesFilter,
-            background: Colors.white.withValues(alpha: 0.08),
-            foreground: Colors.white,
-            border: Colors.white.withValues(alpha: 0.25),
-            badge: s.salesFiltersActive,
-          ),
+    return ScreenFrame(
+      header: BrandHeader(
+        eyebrow: 'Distributor · read only',
+        title: 'Sales in my network',
+        trailing: CircleIconButton(
+          icon: const AppIcon(AppIcons.sliders, size: 17),
+          onTap: s.openSalesFilter,
+          background: Colors.white.withValues(alpha: 0.08),
+          foreground: Colors.white,
+          border: Colors.white.withValues(alpha: 0.25),
+          badge: s.salesFiltersActive,
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 14, 20, 0),
-          child: Text(
-            "Sales recorded by your dealers. You cannot edit a dealer's sale.",
-            style: TextStyle(
-              fontSize: 11,
-              color: AppColors.textSecondary,
-              height: 1.5,
+      ),
+      body: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: Text(
+              "Sales recorded by your dealers. You cannot edit a dealer's sale.",
+              style: TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+                height: 1.5,
+              ),
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-          child: SearchField(
-            controller: _q,
-            placeholder: 'Search serial, farmer or dealer',
-            onChanged: s.setQ,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            child: SearchField(
+              controller: _q,
+              placeholder: 'Search serial, farmer or dealer',
+              onChanged: s.setQ,
+            ),
           ),
-        ),
-        Expanded(
-          child: Builder(
-            builder: (context) {
-              final sales = s.networkSalesFiltered;
-              if (sales.isEmpty) {
-                final narrowed = s.q.isNotEmpty || s.salesFiltersActive;
-                return EmptyState(
-                  icon: narrowed ? AppIcons.search : AppIcons.receipt,
-                  title: narrowed ? 'No matches' : 'No sales yet',
-                  body: narrowed
-                      ? (s.q.isEmpty
-                            ? 'No sales match these filters.'
-                            : 'Nothing matches “${s.q}”.')
-                      : 'Sales recorded by your dealers will appear here.',
-                );
-              }
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                children: [
-                  AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < sales.length; i++)
-                          EntranceIn(
-                            key: ValueKey(sales[i].id),
-                            index: i,
-                            offset: 8,
-                            child: CardListRow(
-                              showDivider: i != sales.length - 1,
-                              onTap: () => s.openSale(sales[i]),
-                              child: _row(sales[i]),
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                final sales = s.networkSalesFiltered;
+                if (sales.isEmpty) {
+                  final narrowed = s.q.isNotEmpty || s.salesFiltersActive;
+                  return EmptyState(
+                    icon: narrowed ? AppIcons.search : AppIcons.receipt,
+                    title: narrowed ? 'No matches' : 'No sales yet',
+                    body: narrowed
+                        ? (s.q.isEmpty
+                              ? 'No sales match these filters.'
+                              : 'Nothing matches “${s.q}”.')
+                        : 'Sales recorded by your dealers will appear here.',
+                  );
+                }
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                  children: [
+                    AppCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < sales.length; i++)
+                            EntranceIn(
+                              key: ValueKey(sales[i].id),
+                              index: i,
+                              offset: 8,
+                              child: CardListRow(
+                                showDivider: i != sales.length - 1,
+                                onTap: () => s.openSale(sales[i]),
+                                child: _row(sales[i]),
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

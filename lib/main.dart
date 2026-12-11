@@ -84,6 +84,11 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
   Map<String, dynamic>? _pending;
   bool _booted = false;
 
+  /// Whether a saved session was found, once the backend has said. Until
+  /// then nobody is known to be signed in, so the dashboard skeleton is not
+  /// shown — a signed-out user would see a dashboard flash before sign-in.
+  bool _hasSession = false;
+
   @override
   String get restorationId => 'appRoot';
 
@@ -110,18 +115,24 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
   /// Connects to Supabase when it is configured, otherwise falls back to the
   /// in-memory demo data, then builds the app state around whichever it got.
   Future<void> _boot() async {
-    final results = await Future.wait([
-      Backend.create(),
-      UpgradeService.checkForUpgrade(),
-      // Hold the loading skeleton briefly so it does not flash on a fast
-      // connection — the one authentic place that screen belongs, per the
-      // source design's own description of it.
-      Future<void>.delayed(const Duration(milliseconds: 600)),
-    ]);
-    if (!mounted) return;
+    final upgradeCheck = UpgradeService.checkForUpgrade();
+    // Hold the loading skeleton briefly so it does not flash on a fast
+    // connection — the one authentic place that screen belongs, per the
+    // source design's own description of it.
+    final skeletonHold = Future<void>.delayed(
+      const Duration(milliseconds: 600),
+    );
 
-    final backend = results[0] as Backend;
-    final upgradeConfig = results[1] as UpgradeConfig?;
+    final backend = await Backend.create();
+    if (!mounted) return;
+    // The skeleton is a dashboard, so it is only for a returning user. A
+    // signed-out one goes straight to sign-in without waiting on it.
+    if (backend.auth.currentUser != null) {
+      setState(() => _hasSession = true);
+      await skeletonHold;
+    }
+    final upgradeConfig = await upgradeCheck;
+    if (!mounted) return;
 
     final state = AppState(repository: backend.repository, auth: backend.auth);
     if (upgradeConfig != null) {
@@ -146,17 +157,19 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
     _booted = true;
 
     // Initialize Push Notifications
-    unawaited(NotificationService.instance.initialize(
-      onNotificationClick: (payload) {
-        if (!mounted || _state == null) return;
-        final st = _state!;
-        if (st.user == null) return; // Ignore if not logged in
-        
-        // Go to notifications tab
-        final prefix = st.role.substring(0, 1); // 'a', 'd', 'l'
-        st.go('${prefix}Notif', asRoot: true);
-      },
-    ));
+    unawaited(
+      NotificationService.instance.initialize(
+        onNotificationClick: (payload) {
+          if (!mounted || _state == null) return;
+          final st = _state!;
+          if (st.user == null) return; // Ignore if not logged in
+
+          // Go to notifications tab
+          final prefix = st.role.substring(0, 1); // 'a', 'd', 'l'
+          st.go('${prefix}Notif', asRoot: true);
+        },
+      ),
+    );
 
     _applyPending();
     if (mounted) setState(() {});
@@ -196,7 +209,14 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
   @override
   Widget build(BuildContext context) {
     final state = _state;
-    if (state == null) return const LoadingScreen();
+    if (state == null) {
+      // Before a session is known, the sign-in screen's own background: a
+      // signed-out user then sees sign-in appear on it, with no dashboard
+      // skeleton first.
+      return _hasSession
+          ? const LoadingScreen()
+          : const ColoredBox(color: AppColors.forest);
+    }
     // The whole app is one Navigator route, so without this every system back
     // press — and every iOS edge swipe — popped that route and quit the app,
     // discarding half-finished forms. Route the gesture into the app's own

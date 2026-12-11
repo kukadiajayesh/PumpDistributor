@@ -5,8 +5,9 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../theme/app_motion.dart';
 
-class DealerRep2Screen extends StatefulWidget {
+class DealerRep2Screen extends StatefulWidget with PinnedHeaderScreen {
   const DealerRep2Screen({super.key, required this.state});
   final AppState state;
 
@@ -32,15 +33,15 @@ class _DealerRep2ScreenState extends State<DealerRep2Screen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    return Container(
-      color: Colors.white,
-      child: Column(
+    return ScreenFrame(
+      background: Colors.white,
+      header: BackTitleBar(
+        title: 'Pick replacement',
+        subtitle: 'STEP 2 · FROM YOUR OWN STOCK',
+        onBack: s.back,
+      ),
+      body: Column(
         children: [
-          BackTitleBar(
-            title: 'Pick replacement',
-            subtitle: 'STEP 2 · FROM YOUR OWN STOCK',
-            onBack: s.back,
-          ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -87,7 +88,9 @@ class _DealerRep2ScreenState extends State<DealerRep2Screen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  EyebrowLabel('Replacement serial number · ${s.stockCount} in stock'),
+                  EyebrowLabel(
+                    'Replacement serial number · ${s.stockCount} in stock',
+                  ),
                   const SizedBox(height: 9),
                   PlainField(
                     controller: _newSerial,

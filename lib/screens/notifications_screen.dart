@@ -10,7 +10,7 @@ import '../widgets/dashboard_bits.dart';
 /// (`lNotif`) — same layout, and the rows come from whatever the signed-in
 /// organization is addressed by. Uses `state.back()` exactly as the source
 /// does for these screens.
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatelessWidget with PinnedHeaderScreen {
   const NotificationsScreen({super.key, required this.state});
   final AppState state;
 
@@ -29,61 +29,63 @@ class NotificationsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          color: AppColors.header,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Row(
-            children: [
-              CircleIconButton(
-                icon: const AppIcon(AppIcons.arrowLeft, size: 20),
-                onTap: state.back,
-                background: Colors.white.withValues(alpha: 0.08),
-                foreground: Colors.white,
-                border: Colors.white.withValues(alpha: 0.25),
+    return ScreenFrame(
+      header: Container(
+        width: double.infinity,
+        color: AppColors.header,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Row(
+          children: [
+            CircleIconButton(
+              icon: const AppIcon(AppIcons.arrowLeft, size: 20),
+              onTap: state.back,
+              background: Colors.white.withValues(alpha: 0.08),
+              foreground: Colors.white,
+              border: Colors.white.withValues(alpha: 0.25),
+            ),
+            const SizedBox(width: 14),
+            const Text(
+              'Notifications',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
               ),
-              const SizedBox(width: 14),
-              const Text(
-                'Notifications',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-        Expanded(
-          child: state.notifications.isEmpty
-              ? const EmptyState(
-                  icon: AppIcons.bell,
-                  title: 'Nothing new',
-                  body:
-                      'Deliveries, escalations and warranty alerts show up here.',
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                  children: [
-                    for (final (i, n) in state.notifications.indexed) ...[
-                      EntranceIn(
-                        key: ValueKey(n.id),
-                        index: i,
-                        child: NotifRow(
-                          title: n.title,
-                          body: n.body,
-                          when: n.whenLabel,
-                          dot: _dotFor(n.kind),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: state.notifications.isEmpty
+                ? const EmptyState(
+                    icon: AppIcons.bell,
+                    title: 'Nothing new',
+                    body:
+                        'Deliveries, escalations and warranty alerts show up here.',
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                    children: [
+                      for (final (i, n) in state.notifications.indexed) ...[
+                        EntranceIn(
+                          key: ValueKey(n.id),
+                          index: i,
+                          child: NotifRow(
+                            title: n.title,
+                            body: n.body,
+                            when: n.whenLabel,
+                            dot: _dotFor(n.kind),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
+                        const SizedBox(height: 10),
+                      ],
                     ],
-                  ],
-                ),
-        ),
-      ],
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

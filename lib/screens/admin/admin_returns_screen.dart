@@ -7,41 +7,43 @@ import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../models/return_record.dart';
 
-class AdminReturnsScreen extends StatelessWidget {
+class AdminReturnsScreen extends StatelessWidget with PinnedHeaderScreen {
   const AdminReturnsScreen({super.key, required this.state});
   final AppState state;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const BrandHeader(eyebrow: 'Admin', title: 'Damaged returns'),
-        Expanded(
-          child: state.returns.isEmpty
-              ? const EmptyState(
-                  icon: AppIcons.rotateCcw,
-                  title: 'Nothing escalated',
-                  body: 'Damaged units sent up by dealers will appear here.',
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                  children: [
-                    for (final (i, r) in state.returns.indexed) ...[
-                      EntranceIn(
-                        key: ValueKey(r.id),
-                        index: i,
-                        child: _ReturnCard(
-                          item: r,
-                          seen: state.returnSeen(r.id),
-                          onTap: () => state.openReturn(r),
+    return ScreenFrame(
+      header: const BrandHeader(eyebrow: 'Admin', title: 'Damaged returns'),
+      body: Column(
+        children: [
+          Expanded(
+            child: state.returns.isEmpty
+                ? const EmptyState(
+                    icon: AppIcons.rotateCcw,
+                    title: 'Nothing escalated',
+                    body: 'Damaged units sent up by dealers will appear here.',
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                    children: [
+                      for (final (i, r) in state.returns.indexed) ...[
+                        EntranceIn(
+                          key: ValueKey(r.id),
+                          index: i,
+                          child: _ReturnCard(
+                            item: r,
+                            seen: state.returnSeen(r.id),
+                            onTap: () => state.openReturn(r),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
+                        const SizedBox(height: 12),
+                      ],
                     ],
-                  ],
-                ),
-        ),
-      ],
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

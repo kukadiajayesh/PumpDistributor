@@ -5,23 +5,24 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/upload_toggle.dart';
+import '../../theme/app_motion.dart';
 
-class DealerSell3Screen extends StatelessWidget {
+class DealerSell3Screen extends StatelessWidget with PinnedHeaderScreen {
   const DealerSell3Screen({super.key, required this.state});
   final AppState state;
 
   @override
   Widget build(BuildContext context) {
     final s = state;
-    return Container(
-      color: Colors.white,
-      child: Column(
+    return ScreenFrame(
+      background: Colors.white,
+      header: BackTitleBar(
+        title: 'Attach invoice',
+        subtitle: 'STEP 3 OF 3 · REQUIRED',
+        onBack: s.back,
+      ),
+      body: Column(
         children: [
-          BackTitleBar(
-            title: 'Attach invoice',
-            subtitle: 'STEP 3 OF 3 · REQUIRED',
-            onBack: s.back,
-          ),
           const StepProgressBar(fraction: 1),
           Expanded(
             child: SingleChildScrollView(

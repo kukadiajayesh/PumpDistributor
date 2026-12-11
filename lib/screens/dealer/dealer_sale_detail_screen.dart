@@ -3,8 +3,9 @@ import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
+import '../../theme/app_motion.dart';
 
-class DealerSaleDetailScreen extends StatelessWidget {
+class DealerSaleDetailScreen extends StatelessWidget with PinnedHeaderScreen {
   const DealerSaleDetailScreen({super.key, required this.state});
   final AppState state;
 
@@ -12,191 +13,199 @@ class DealerSaleDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final sale = state.selectedSale;
     if (sale == null) {
-      return const EmptyState(
-        icon: AppIcons.receipt,
-        title: 'No sale selected',
-        body: 'Pick a sale from the list to see its warranty card.',
+      return const ScreenFrame(
+        body: EmptyState(
+          icon: AppIcons.receipt,
+          title: 'No sale selected',
+          body: 'Pick a sale from the list to see its warranty card.',
+        ),
       );
     }
     final active = sale.warrantyActive;
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          color: AppColors.header,
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  CircleIconButton(
-                    icon: const AppIcon(AppIcons.arrowLeft, size: 20),
-                    onTap: state.back,
-                    background: Colors.white.withValues(alpha: 0.08),
-                    foreground: Colors.white,
-                    border: Colors.white.withValues(alpha: 0.25),
-                  ),
-                  const SizedBox(width: 14),
-                  Text(
-                    'Sale · ${sale.id}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.3,
-                      color: Colors.white.withValues(alpha: 0.75),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                sale.serial,
-                style: monoStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+    return ScreenFrame(
+      header: Container(
+        width: double.infinity,
+        color: AppColors.header,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleIconButton(
+                  icon: const AppIcon(AppIcons.arrowLeft, size: 20),
+                  onTap: state.back,
+                  background: Colors.white.withValues(alpha: 0.08),
+                  foreground: Colors.white,
+                  border: Colors.white.withValues(alpha: 0.25),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Sold by ${sale.dealerName ?? sale.dealerOrgId}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.white.withValues(alpha: 0.78),
+                const SizedBox(width: 14),
+                Text(
+                  'Sale · ${sale.id}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.3,
+                    color: Colors.white.withValues(alpha: 0.75),
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              sale.serial,
+              style: monoStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Sold by ${sale.dealerName ?? sale.dealerOrgId}',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.white.withValues(alpha: 0.78),
+              ),
+            ),
+          ],
         ),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: (active ? AppColors.green : AppColors.orange)
-                          .withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: active ? AppColors.green : AppColors.orange,
-                            shape: BoxShape.circle,
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: (active ? AppColors.green : AppColors.orange)
+                            .withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(AppRadii.md),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? AppColors.green
+                                  : AppColors.orange,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const AppIcon(
+                              AppIcons.check,
+                              size: 16,
+                              strokeWidth: 2.4,
+                              color: Colors.white,
+                            ),
                           ),
-                          child: const AppIcon(
-                            AppIcons.check,
-                            size: 16,
-                            strokeWidth: 2.4,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              EyebrowLabel(
-                                active ? 'Warranty active' : 'Warranty expired',
-                                color: active
-                                    ? AppColors.greenDark
-                                    : AppColors.orangeDark,
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                '${sale.warrantyMonths} months · '
-                                'ends ${sale.warrantyEndLabel}',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                EyebrowLabel(
+                                  active
+                                      ? 'Warranty active'
+                                      : 'Warranty expired',
                                   color: active
                                       ? AppColors.greenDark
                                       : AppColors.orangeDark,
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const EyebrowLabel('Farmer'),
-                        const SizedBox(height: 9),
-                        _kv('Name', sale.farmerName),
-                        const SizedBox(height: 8),
-                        _kv('Mobile', sale.farmerMobile),
-                        const SizedBox(height: 8),
-                        _kv('Sold on', sale.soldOnLabel),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const EyebrowLabel('Invoice'),
-                        const SizedBox(height: 10),
-                        Container(
-                          height: 130,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF2F0F4),
-                            borderRadius: BorderRadius.circular(AppRadii.sm),
-                          ),
-                          child: Text(
-                            sale.invoicePath ?? 'no invoice on file',
-                            style: monoStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w400,
-                              color: const Color(0xFF8B8B8B),
+                                const SizedBox(height: 3),
+                                Text(
+                                  '${sale.warrantyMonths} months · '
+                                  'ends ${sale.warrantyEndLabel}',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: active
+                                        ? AppColors.greenDark
+                                        : AppColors.orangeDark,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const EyebrowLabel('Farmer'),
+                          const SizedBox(height: 9),
+                          _kv('Name', sale.farmerName),
+                          const SizedBox(height: 8),
+                          _kv('Mobile', sale.farmerMobile),
+                          const SizedBox(height: 8),
+                          _kv('Sold on', sale.soldOnLabel),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const EyebrowLabel('Invoice'),
+                          const SizedBox(height: 10),
+                          Container(
+                            height: 130,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF2F0F4),
+                              borderRadius: BorderRadius.circular(AppRadii.sm),
+                            ),
+                            child: Text(
+                              sale.invoicePath ?? 'no invoice on file',
+                              style: monoStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w400,
+                                color: const Color(0xFF8B8B8B),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinePillButton(
+                            label: 'Replace unit',
+                            background: AppColors.goldFill,
+                            height: 50,
+                            onPressed: () => state.startReplace(sale.serial),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinePillButton(
+                            label: 'Escalate',
+                            foreground: AppColors.red,
+                            height: 50,
+                            onPressed: () => state.go('lReturnNew'),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinePillButton(
-                          label: 'Replace unit',
-                          background: AppColors.goldFill,
-                          height: 50,
-                          onPressed: () => state.startReplace(sale.serial),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinePillButton(
-                          label: 'Escalate',
-                          foreground: AppColors.red,
-                          height: 50,
-                          onPressed: () => state.go('lReturnNew'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

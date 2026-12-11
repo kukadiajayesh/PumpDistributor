@@ -11,7 +11,7 @@ import '../../theme/status_styles.dart';
 import '../../models/metrics.dart';
 import '../../models/sale_record.dart';
 
-class AdminSalesScreen extends StatefulWidget {
+class AdminSalesScreen extends StatefulWidget with PinnedHeaderScreen {
   const AdminSalesScreen({super.key, required this.state});
   final AppState state;
 
@@ -37,87 +37,89 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    return Column(
-      children: [
-        BrandHeader(
-          eyebrow: 'Admin',
-          title: 'All network sales',
-          trailing: CircleIconButton(
-            icon: const AppIcon(AppIcons.sliders, size: 17),
-            onTap: s.openSalesFilter,
-            background: Colors.white.withValues(alpha: 0.08),
-            foreground: Colors.white,
-            border: Colors.white.withValues(alpha: 0.25),
-            badge: s.salesFiltersActive,
-          ),
+    return ScreenFrame(
+      header: BrandHeader(
+        eyebrow: 'Admin',
+        title: 'All network sales',
+        trailing: CircleIconButton(
+          icon: const AppIcon(AppIcons.sliders, size: 17),
+          onTap: s.openSalesFilter,
+          background: Colors.white.withValues(alpha: 0.08),
+          foreground: Colors.white,
+          border: Colors.white.withValues(alpha: 0.25),
+          badge: s.salesFiltersActive,
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-          child: SearchField(
-            controller: _q,
-            placeholder: 'Search serial, farmer or dealer',
-            onChanged: s.setQ,
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: SearchField(
+              controller: _q,
+              placeholder: 'Search serial, farmer or dealer',
+              onChanged: s.setQ,
+            ),
           ),
-        ),
-        Expanded(
-          child: Builder(
-            builder: (context) {
-              final sales = s.networkSalesFiltered;
-              // The chart scrolls away with the list rather than sitting
-              // pinned above it — it lives inside the same ListView as the
-              // rows (or the empty state) instead of the fixed header area.
-              final chart = s.salesChart.isNotEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: _SalesChartCard(chart: s.salesChartFiltered),
-                    )
-                  : null;
-              if (sales.isEmpty) {
-                final narrowed = s.q.isNotEmpty || s.salesFiltersActive;
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                final sales = s.networkSalesFiltered;
+                // The chart scrolls away with the list rather than sitting
+                // pinned above it — it lives inside the same ListView as the
+                // rows (or the empty state) instead of the fixed header area.
+                final chart = s.salesChart.isNotEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: _SalesChartCard(chart: s.salesChartFiltered),
+                      )
+                    : null;
+                if (sales.isEmpty) {
+                  final narrowed = s.q.isNotEmpty || s.salesFiltersActive;
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                    children: [
+                      if (chart != null) chart,
+                      EmptyState(
+                        icon: narrowed ? AppIcons.search : AppIcons.receipt,
+                        title: narrowed ? 'No matches' : 'No sales yet',
+                        body: narrowed
+                            ? (s.q.isEmpty
+                                  ? 'No sales match these filters.'
+                                  : 'Nothing matches “${s.q}”.')
+                            : 'Sales recorded by dealers across the network appear here.',
+                      ),
+                    ],
+                  );
+                }
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
                   children: [
                     if (chart != null) chart,
-                    EmptyState(
-                      icon: narrowed ? AppIcons.search : AppIcons.receipt,
-                      title: narrowed ? 'No matches' : 'No sales yet',
-                      body: narrowed
-                          ? (s.q.isEmpty
-                                ? 'No sales match these filters.'
-                                : 'Nothing matches “${s.q}”.')
-                          : 'Sales recorded by dealers across the network appear here.',
+                    AppCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < sales.length; i++)
+                            EntranceIn(
+                              key: ValueKey(sales[i].id),
+                              index: i,
+                              offset: 8,
+                              child: CardListRow(
+                                showDivider: i != sales.length - 1,
+                                onTap: () => s.openSale(sales[i]),
+                                child: _saleRow(sales[i]),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                 );
-              }
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                children: [
-                  if (chart != null) chart,
-                  AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < sales.length; i++)
-                          EntranceIn(
-                            key: ValueKey(sales[i].id),
-                            index: i,
-                            offset: 8,
-                            child: CardListRow(
-                              showDivider: i != sales.length - 1,
-                              onTap: () => s.openSale(sales[i]),
-                              child: _saleRow(sales[i]),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            },
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -241,10 +243,9 @@ class _SalesChartCard extends StatelessWidget {
                                           : AppColors.gold.withValues(
                                               alpha: 0.3,
                                             ),
-                                      borderRadius:
-                                          const BorderRadius.vertical(
-                                            top: Radius.circular(6),
-                                          ),
+                                      borderRadius: const BorderRadius.vertical(
+                                        top: Radius.circular(6),
+                                      ),
                                     ),
                                   ),
                                 ),
