@@ -93,8 +93,8 @@ class AdminDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
                             icon: const AppIcon(AppIcons.search, size: 18),
                             iconColor: AppColors.gold,
                             iconBg: const Color(0x57F1B353),
-                            title: 'Trace a serial',
-                            subtitle: 'Full chain of custody',
+                            title: 'Warranty check',
+                            subtitle: 'Cover and chain of custody',
                             onTap: () => state.go('aLookup'),
                           ),
                           QuickActionCard(

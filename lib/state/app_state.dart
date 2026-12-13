@@ -2285,9 +2285,12 @@ class AppState extends ChangeNotifier {
 
   /// Admin traces any serial that exists; a dealer's warranty check only counts
   /// a sale made by that dealer as "covered".
-  bool get lookupFound => orgRole == OrgRole.dealer
-      ? (trace?.isSold ?? false) && trace!.soldBy(orgId)
-      : trace?.exists ?? false;
+  bool get lookupFound => switch (orgRole) {
+    OrgRole.dealer => (trace?.isSold ?? false) && trace!.soldBy(orgId),
+    // A distributor's warranty check covers any sale its dealers made.
+    OrgRole.distributor => trace?.isSold ?? false,
+    OrgRole.admin => trace?.exists ?? false,
+  };
 
   bool get lookupMissing => trace != null && !lookupFound;
 
@@ -2821,7 +2824,10 @@ class AppState extends ChangeNotifier {
   bool get rFound =>
       (rTrace?.isSold ?? false) &&
       rTrace!.soldBy(orgId) &&
-      rTrace!.warrantyActive;
+      rTrace!.warrantyActive &&
+      // A unit already swapped out keeps pointing at the cover it handed on,
+      // but it is not the unit the farmer has any more.
+      !rTrace!.isReplaced;
 
   bool get rMissing => rTrace != null && !rFound;
 

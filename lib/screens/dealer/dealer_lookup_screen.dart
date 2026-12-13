@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import '../../models/organization.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
+import '../../widgets/replacement_link.dart';
 
+/// Warranty check by serial. Dealers can start a replacement from it;
+/// distributors (and anyone else) see the same cover details read-only.
 class DealerLookupScreen extends StatefulWidget with PinnedHeaderScreen {
   const DealerLookupScreen({super.key, required this.state});
   final AppState state;
@@ -32,6 +36,16 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
+    final isDealer = s.orgRole == OrgRole.dealer;
+    final trace = s.trace;
+    // Only the selling dealer swaps a unit, only while cover lasts, and never
+    // a unit that has already been swapped out.
+    final canReplace =
+        isDealer &&
+        trace != null &&
+        trace.warrantyActive &&
+        !trace.isReplaced;
+    final soldByMe = trace?.sale != null && trace!.soldBy(s.orgId);
     return ScreenFrame(
       background: Colors.white,
       header: Container(
@@ -42,7 +56,7 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'DEALER',
+              isDealer ? 'DEALER' : 'DISTRIBUTOR',
               style: TextStyle(
                 fontSize: 9,
                 fontWeight: FontWeight.w700,
@@ -61,7 +75,9 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'A farmer walks in with a pump. Type the serial to see if it is still covered.',
+              isDealer
+                  ? 'A farmer walks in with a pump. Type the serial to see if it is still covered.'
+                  : 'Type a serial to see its warranty — sold by any of your dealers.',
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.white.withValues(alpha: 0.78),
@@ -89,8 +105,16 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                   // The verdict on a warranty check is what the dealer is
                   // standing there waiting for, so it arrives rather than
                   // appears. Keyed on the serial so a second check plays again.
-                  if (s.lookupFound) ...[
+                  if (s.lookupFound && trace != null) ...[
                     const SizedBox(height: 20),
+                    ReplacementLinkNote(
+                      trace: trace,
+                      onCheckSerial: (serial) {
+                        _lookup.text = serial;
+                        s.setLookup(serial);
+                        s.doLookup();
+                      },
+                    ),
                     EntranceIn(
                       key: ValueKey('covered-${s.trace!.serial}'),
                       child: Container(
@@ -127,13 +151,17 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const EyebrowLabel(
-                                        'Covered',
+                                      EyebrowLabel(
+                                        s.trace!.warrantyActive
+                                            ? 'Covered'
+                                            : 'Warranty expired',
                                         color: AppColors.greenDark,
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        '${s.trace!.daysRemaining} days remaining',
+                                        s.trace!.warrantyActive
+                                            ? '${s.trace!.daysRemaining} days remaining'
+                                            : 'Ended ${s.trace!.sale!.warrantyEndLabel}',
                                         style: const TextStyle(
                                           fontSize: 17,
                                           fontWeight: FontWeight.w700,
@@ -160,7 +188,10 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                             const SizedBox(height: 8),
                             _kv(
                               'Sold by',
-                              '${s.trace!.sale!.dealerName ?? s.orgId} · you',
+                              soldByMe
+                                  ? '${s.trace!.sale!.dealerName ?? s.orgId} · you'
+                                  : s.trace!.sale!.dealerName ??
+                                        s.trace!.sale!.dealerOrgId,
                             ),
                             const SizedBox(height: 8),
                             _kv(
@@ -172,12 +203,14 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                         ),
                       ),
                     ),
+                    if (isDealer) ...[
                     const SizedBox(height: 14),
                     EntranceIn(
                       key: ValueKey('covered-actions-${s.trace!.serial}'),
                       index: 1,
                       child: Row(
                         children: [
+                          if (canReplace) ...[
                           Expanded(
                             child: PrimaryPillButton(
                               label: 'Replace this unit',
@@ -186,6 +219,8 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                             ),
                           ),
                           const SizedBox(width: 12),
+                          ] else
+                            const Spacer(),
                           SizedBox(
                             height: 50,
                             child: OutlinedButton(
@@ -214,6 +249,7 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                         ],
                       ),
                     ),
+                    ],
                   ],
                   if (s.lookupMissing) ...[
                     const SizedBox(height: 20),
@@ -257,8 +293,12 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                               ),
                             ),
                             const SizedBox(height: 6),
-                            const Text(
-                              'This serial has no sale record under your shop — it may have been sold by another dealer, or the digits are wrong.',
+                            Text(
+                              !s.trace!.exists
+                                  ? 'No pump with this serial was found. Check the digits on the nameplate.'
+                                  : !s.trace!.isSold
+                                  ? 'This pump has not been sold to a farmer yet, so no warranty has started.'
+                                  : 'This serial has no sale record under your shop — it may have been sold by another dealer, or the digits are wrong.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 12,

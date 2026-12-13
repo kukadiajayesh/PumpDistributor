@@ -425,6 +425,8 @@ class AppRouter extends StatelessWidget {
         return IncomingTransfersScreen(state: state);
       case 'dIncomingDetail':
         return IncomingTransferDetailScreen(state: state);
+      case 'dLookup':
+        return DealerLookupScreen(state: state);
       case 'dNotif':
         return NotificationsScreen(state: state);
 

@@ -7,6 +7,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../widgets/replacement_link.dart';
 import '../../widgets/timeline.dart';
 
 class AdminLookupScreen extends StatefulWidget with PinnedHeaderScreen {
@@ -39,7 +40,7 @@ class _AdminLookupScreenState extends State<AdminLookupScreen> {
       // Not a tab destination, so without this the screen had no exit at all.
       header: BrandHeader(
         eyebrow: 'Admin',
-        title: 'Trace a serial',
+        title: 'Warranty check',
         onBack: s.back,
       ),
       body: Column(
@@ -96,6 +97,15 @@ class _AdminLookupScreenState extends State<AdminLookupScreen> {
                         key: ValueKey('warranty-${s.trace!.serial}'),
                         index: 1,
                         child: _WarrantyBanner(trace: s.trace!),
+                      ),
+                      const SizedBox(height: 12),
+                      ReplacementLinkNote(
+                        trace: s.trace!,
+                        onCheckSerial: (serial) {
+                          _lookup.text = serial;
+                          s.setLookup(serial);
+                          s.doLookup();
+                        },
                       ),
                     ],
                     if (s.lookupMissing) ...[
@@ -171,6 +181,19 @@ class _WarrantyBanner extends StatelessWidget {
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: accent,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            [
+              'Farmer ${trace.sale!.farmerName} · ${trace.sale!.farmerMobile}',
+              'Sold by ${trace.sale!.dealerName ?? trace.sale!.dealerOrgId}',
+              if (trace.sale!.placeLabel != null) trace.sale!.placeLabel!,
+            ].join('\n'),
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textPrimary,
+              height: 1.5,
             ),
           ),
         ],
