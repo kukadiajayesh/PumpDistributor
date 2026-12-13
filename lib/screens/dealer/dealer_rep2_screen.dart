@@ -120,6 +120,17 @@ class _DealerRep2ScreenState extends State<DealerRep2Screen> {
                           'That serial is not in your stock. Enter a unit you currently hold to swap in.',
                     ),
                   ],
+                  if (!s.rNewFound) ...[
+                    const SizedBox(height: 16),
+                    _StockPicker(
+                      state: s,
+                      onPick: (serial) {
+                        _newSerial.text = serial;
+                        s.setRNew(serial);
+                        FocusScope.of(context).unfocus();
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -199,6 +210,126 @@ class _DealerRep2ScreenState extends State<DealerRep2Screen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+/// Units in the dealer's stock to pick a replacement from. The list narrows as
+/// the serial is typed, so a long stock list stays usable; units of the same
+/// product type as the faulty one come first.
+class _StockPicker extends StatelessWidget {
+  const _StockPicker({required this.state, required this.onPick});
+
+  final AppState state;
+  final ValueChanged<String> onPick;
+
+  static const _shown = 30;
+
+  @override
+  Widget build(BuildContext context) {
+    final query = state.rNew.trim();
+    final faultyModel = state.rTrace?.pump?.modelLabel;
+    final options =
+        state.replacementOptions
+            .where((u) => u.serial != state.rSerial)
+            .where((u) => query.isEmpty || u.serial.contains(query))
+            .toList()
+          ..sort((a, b) {
+            final aSame = faultyModel != null && a.note.startsWith(faultyModel);
+            final bSame = faultyModel != null && b.note.startsWith(faultyModel);
+            if (aSame != bSame) return aSame ? -1 : 1;
+            return a.serial.compareTo(b.serial);
+          });
+
+    if (state.replacementOptions.isEmpty) {
+      return const Text(
+        'No units in your stock to swap in. Ask your distributor for stock.',
+        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        EyebrowLabel(
+          query.isEmpty
+              ? 'Or pick from your stock'
+              : '${options.length} matching ${options.length == 1 ? 'unit' : 'units'}',
+        ),
+        const SizedBox(height: 8),
+        if (options.isEmpty)
+          const Text(
+            'No unit in your stock matches those digits.',
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          )
+        else
+          Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+            ),
+            child: Column(
+              children: [
+                for (final (i, unit) in options.take(_shown).indexed) ...[
+                  if (i > 0) const Divider(height: 1, color: AppColors.divider),
+                  InkWell(
+                    onTap: () => onPick(unit.serial),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            unit.serial,
+                            style: monoStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              unit.note.split(' · ').take(
+                                unit.note.split(' · ').length > 1
+                                    ? unit.note.split(' · ').length - 1
+                                    : 1,
+                              ).join(' · '),
+                              textAlign: TextAlign.right,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color:
+                                    faultyModel != null &&
+                                        unit.note.startsWith(faultyModel)
+                                    ? AppColors.greenDark
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        if (options.length > _shown) ...[
+          const SizedBox(height: 6),
+          Text(
+            '+ ${options.length - _shown} more — type more digits to narrow',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.gold,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
