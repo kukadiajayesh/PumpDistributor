@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vedarya/services/auth_service.dart';
 import 'package:vedarya/state/app_state.dart';
@@ -253,7 +255,7 @@ void main() {
         ..setSName('Ramesh Patil')
         ..setSMobile('9860422317')
         ..setSWarranty(24);
-      before.attachPhoto();
+      await before.attachInvoiceBytes(Uint8List.fromList(const [1, 2, 3]));
       before.screen = 'lSell3';
 
       final payload = before.toRestorationMap();

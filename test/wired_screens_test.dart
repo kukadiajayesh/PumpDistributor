@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vedarya/router.dart';
@@ -377,7 +379,7 @@ void main() {
       state.setSMobile('9876543210');
       state.setSWarranty(6);
       state.toSell3();
-      state.attachPhoto();
+      await state.attachInvoiceBytes(Uint8List.fromList(const [1, 2, 3]));
       await state.completeSale();
       // Screens cross-fade now, so step 1 — serial field and all — is still on
       // its way out until the transition finishes.

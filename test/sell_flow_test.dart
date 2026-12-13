@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vedarya/repositories/in_memory_pump_repository.dart';
 import 'package:vedarya/services/auth_service.dart';
@@ -140,7 +142,7 @@ void main() {
 
     test('a valid sale is persisted and removed from stock', () async {
       await fillValidSale('06260121');
-      state.attachPhoto();
+      await state.attachInvoiceBytes(Uint8List.fromList(const [1, 2, 3]));
 
       await state.completeSale();
       await settle();
@@ -162,7 +164,7 @@ void main() {
 
     test('selling the same serial twice surfaces the conflict', () async {
       await fillValidSale('06260122');
-      state.attachPhoto();
+      await state.attachInvoiceBytes(Uint8List.fromList(const [1, 2, 3]));
       await state.completeSale();
       await settle();
 
@@ -174,7 +176,7 @@ void main() {
       await settle();
       second.setSName('Someone Else');
       second.setSMobile('9000000000');
-      second.attachPhoto();
+      await second.attachInvoiceBytes(Uint8List.fromList(const [1, 2, 3]));
 
       await second.completeSale();
 
@@ -185,7 +187,7 @@ void main() {
 
     test('starting another sale clears the previous one', () async {
       await fillValidSale('06260123');
-      state.attachPhoto();
+      await state.attachInvoiceBytes(Uint8List.fromList(const [1, 2, 3]));
       await state.completeSale();
       await settle();
 

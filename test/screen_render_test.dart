@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vedarya/router.dart';
@@ -132,7 +134,7 @@ void main() {
 
     // sell step 3 with invoice attached + error
     final s7 = AppState()..screen = 'lSell3';
-    s7.attachPhoto();
+    await s7.attachInvoiceBytes(base64Decode(_onePixelPng));
     await show(s7, 'lSell3/invoice');
 
     // replace step 1 found / missing
@@ -159,3 +161,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 }
+
+/// A valid 1×1 PNG, so the invoice preview has something it can decode.
+const _onePixelPng =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';

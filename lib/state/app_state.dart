@@ -2562,10 +2562,30 @@ class AppState extends ChangeNotifier {
       sMobile = '',
       sInvoice = '',
       sInvoiceMeta = '',
+      sState = '',
+      sCity = '',
       sErr = '',
       sInvErr = '';
   int sWarranty = 12;
   bool saving = false;
+
+  /// The invoice photo just attached, for its preview. [sInvoice] is where it
+  /// was uploaded; after an app restart only that path is left.
+  Uint8List? sInvoiceBytes;
+  bool sInvAttaching = false;
+
+  /// Farmer's state; picking another one clears a city from the old state.
+  void setSState(String v) {
+    if (v == sState) return;
+    sState = v;
+    sCity = '';
+    notifyListeners();
+  }
+
+  void setSCity(String v) {
+    sCity = v;
+    notifyListeners();
+  }
 
   /// Result of the last completed ownership check, or null when the field is
   /// incomplete or a check is still running.
@@ -2680,23 +2700,64 @@ class AppState extends ChangeNotifier {
     go('lSell3');
   }
 
-  void attachPhoto() {
-    sInvoice = 'invoice-${sSerial.isNotEmpty ? sSerial : "06260101"}.jpg';
-    sInvoiceMeta = 'Photo · 1.8 MB · just now';
+  Future<void> _attachSaleInvoice(ImageSource source) async {
     sInvErr = '';
-    notifyListeners();
+    sInvAttaching = true;
+    _notify();
+    try {
+      final result = await _pickAndCompress(source);
+      if (result == null) {
+        sInvAttaching = false;
+        _notify();
+        return;
+      }
+      await attachInvoiceBytes(result.bytes, filename: result.filename);
+    } catch (_) {
+      if (_disposed) return;
+      sInvAttaching = false;
+      sInvErr = 'Could not attach that photo. Please try again.';
+      _notify();
+    }
   }
 
-  void attachPdf() {
-    sInvoice = 'tax-invoice-4412.pdf';
-    sInvoiceMeta = 'PDF · 240 KB · just now';
+  /// Takes the invoice photo with the camera.
+  Future<void> attachPhoto() => _attachSaleInvoice(ImageSource.camera);
+
+  /// Picks the invoice photo from the gallery (a file chooser on the web).
+  Future<void> attachFromGallery() => _attachSaleInvoice(ImageSource.gallery);
+
+  /// Uploads an invoice photo and attaches it to the sale being recorded.
+  /// The pickers above end here; tests call it with bytes directly.
+  Future<void> attachInvoiceBytes(
+    Uint8List bytes, {
+    String filename = 'invoice.jpg',
+  }) async {
     sInvErr = '';
-    notifyListeners();
+    sInvAttaching = true;
+    _notify();
+    try {
+      final path = await repository.uploadFile(
+        orgId: orgId,
+        kind: 'sale-invoices',
+        bytes: bytes,
+        filename: filename,
+      );
+      if (_disposed) return;
+      sInvoice = path;
+      sInvoiceBytes = bytes;
+      sInvoiceMeta = _invoiceMetaLabel(bytes);
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      sInvErr = e.message;
+    }
+    sInvAttaching = false;
+    _notify();
   }
 
   void clearInvoice() {
     sInvoice = '';
     sInvoiceMeta = '';
+    sInvoiceBytes = null;
     notifyListeners();
   }
 
@@ -2705,8 +2766,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> completeSale() async {
     if (sInvoice.isEmpty) {
-      sInvErr =
-          'An invoice photo or PDF is required before the sale can be saved.';
+      sInvErr = 'An invoice photo is required before the sale can be saved.';
       _notify();
       return;
     }
@@ -2723,6 +2783,8 @@ class AppState extends ChangeNotifier {
         warrantyMonths: sWarranty,
         invoicePath: sInvoice,
         invoiceMeta: sInvoiceMeta,
+        farmerState: sState.isEmpty ? null : sState,
+        farmerCity: sCity.trim().isEmpty ? null : sCity.trim(),
       );
       if (_disposed) return;
       saving = false;
@@ -2758,6 +2820,9 @@ class AppState extends ChangeNotifier {
     sMobile = '';
     sInvoice = '';
     sInvoiceMeta = '';
+    sInvoiceBytes = null;
+    sState = '';
+    sCity = '';
     sErr = '';
     sInvErr = '';
     sWarranty = 12;
@@ -3560,6 +3625,8 @@ class AppState extends ChangeNotifier {
       'warranty': sWarranty,
       'invoice': sInvoice,
       'invoiceMeta': sInvoiceMeta,
+      'state': sState,
+      'city': sCity,
     },
     'newDist': {
       'name': ndName,
@@ -3607,6 +3674,8 @@ class AppState extends ChangeNotifier {
     sWarranty = sell['warranty'] as int? ?? 12;
     sInvoice = str(sell, 'invoice');
     sInvoiceMeta = str(sell, 'invoiceMeta');
+    sState = str(sell, 'state');
+    sCity = str(sell, 'city');
 
     final nd = sub('newDist');
     ndName = str(nd, 'name');

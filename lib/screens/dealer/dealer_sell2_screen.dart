@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../data/india_places.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../widgets/place_picker.dart';
 import '../../theme/app_motion.dart';
 
 class DealerSell2Screen extends StatefulWidget with PinnedHeaderScreen {
@@ -65,6 +67,36 @@ class _DealerSell2ScreenState extends State<DealerSell2Screen> {
                     keyboardType: TextInputType.number,
                     error: s.sMobileError,
                     onChanged: s.setSMobile,
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: PlacePickerField(
+                          label: 'State',
+                          value: s.sState,
+                          placeholder: 'Pick state',
+                          options: indiaStates,
+                          onSelected: s.setSState,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: PlacePickerField(
+                          label: 'City',
+                          value: s.sCity,
+                          placeholder: s.sState.isEmpty
+                              ? 'Pick state first'
+                              : 'Pick city',
+                          enabled: s.sState.isNotEmpty,
+                          options:
+                              indiaCitiesByState[s.sState] ?? const <String>[],
+                          allowCustom: true,
+                          onSelected: s.setSCity,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 18),
                   const EyebrowLabel('Warranty period'),

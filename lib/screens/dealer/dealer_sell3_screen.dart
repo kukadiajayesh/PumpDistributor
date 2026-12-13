@@ -30,43 +30,43 @@ class DealerSell3Screen extends StatelessWidget with PinnedHeaderScreen {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Once a file is attached, its summary tile replaces the
+                  // Once a photo is attached, its summary tile replaces the
                   // attach options rather than sitting alongside them.
                   if (s.sInvoice.isEmpty)
                     Row(
                       children: [
                         Expanded(
-                          child: UploadTile(
-                            icon: const AppIcon(AppIcons.receipt, size: 16),
-                            label: 'TAKE PHOTO',
-                            onTap: s.attachPhoto,
-                          ),
+                          child: s.sInvAttaching
+                              ? const _Attaching()
+                              : UploadTile(
+                                  icon: const AppIcon(
+                                    AppIcons.receipt,
+                                    size: 16,
+                                  ),
+                                  label: 'TAKE PHOTO',
+                                  onTap: s.attachPhoto,
+                                ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: UploadTile(
-                            // The design labels this tile with the word "PDF", not a glyph.
-                            icon: const Text(
-                              'PDF',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.orange,
-                              ),
-                            ),
-                            label: 'UPLOAD FILE',
+                            icon: const AppIcon(AppIcons.image, size: 16),
+                            label: 'CHOOSE PHOTO',
                             iconColor: AppColors.orange,
                             iconBg: AppColors.orange.withValues(alpha: 0.16),
-                            onTap: s.attachPdf,
+                            onTap: () {
+                              if (!s.sInvAttaching) s.attachFromGallery();
+                            },
                           ),
                         ),
                       ],
                     )
                   else
                     AttachedFileTile(
-                      name: s.sInvoice,
+                      name: 'Invoice photo',
                       meta: s.sInvoiceMeta,
                       onClear: s.clearInvoice,
+                      previewBytes: s.sInvoiceBytes,
                     ),
                   const SizedBox(height: 16),
                   Container(
@@ -85,6 +85,16 @@ class DealerSell3Screen extends StatelessWidget with PinnedHeaderScreen {
                         _kv('Farmer', s.sNameShown),
                         const SizedBox(height: 8),
                         _kv('Mobile', s.sMobileShown),
+                        if (s.sState.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          _kv(
+                            'Place',
+                            [
+                              if (s.sCity.isNotEmpty) s.sCity,
+                              s.sState,
+                            ].join(', '),
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         _kv('Warranty', '${s.sWarranty} months · to ${s.sEnd}'),
                       ],
@@ -125,5 +135,31 @@ class DealerSell3Screen extends StatelessWidget with PinnedHeaderScreen {
 
   Widget _kv(String k, String v, {bool mono = false}) {
     return KeyValueRow(label: k, value: v, mono: mono);
+  }
+}
+
+
+class _Attaching extends StatelessWidget {
+  const _Attaching();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 104,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.fieldFill,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: const Color(0xFFC7C7C7)),
+      ),
+      child: const SizedBox(
+        width: 22,
+        height: 22,
+        child: CircularProgressIndicator(
+          strokeWidth: 2.4,
+          valueColor: AlwaysStoppedAnimation(AppColors.gold),
+        ),
+      ),
+    );
   }
 }
