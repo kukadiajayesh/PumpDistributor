@@ -404,6 +404,7 @@ class AppState extends ChangeNotifier {
     // event loop turn later. An async function runs synchronously up to its
     // first await, so the call is already in flight by the next line.
     final released = _releasePushToken();
+    _stopLiveUpdates();
     email = '';
     pw = '';
     authErr = '';
@@ -3209,14 +3210,47 @@ class AppState extends ChangeNotifier {
   /// Loads everything the current session can see, in parallel. Called once on
   /// construction and again after sign-in; [go] then refreshes the narrower
   /// slice each screen needs.
-  Future<void> bootstrap() async {
+  // ---- live updates --------------------------------------------------------
+  //
+  // Any change another user makes (stock sent, a sale, a return, a
+  // notification) arrives over the repository's change stream; the data on
+  // screen is reloaded quietly, so nobody has to reopen the app to see it.
+
+  StreamSubscription<void>? _liveSub;
+  Timer? _liveDebounce;
+
+  void _startLiveUpdates() {
+    if (_liveSub != null || _disposed) return;
+    _liveSub = repository.changes.listen((_) {
+      // A single sale touches several tables; fold the burst into one reload.
+      _liveDebounce?.cancel();
+      _liveDebounce = Timer(const Duration(milliseconds: 700), () {
+        if (_disposed || user == null || loading) return;
+        unawaited(bootstrap(silent: true));
+      });
+    });
+  }
+
+  void _stopLiveUpdates() {
+    _liveDebounce?.cancel();
+    _liveDebounce = null;
+    unawaited(_liveSub?.cancel());
+    _liveSub = null;
+  }
+
+  /// Loads everything the signed-in org's screens show. [silent] is the live
+  /// reload: no loading shimmer, and a failure keeps what is on screen.
+  Future<void> bootstrap({bool silent = false}) async {
     final seq = ++_loadSeq;
     final scopedOrg = orgId;
     final scopedRole = orgRole;
 
-    loading = true;
-    loadError = '';
-    _notify();
+    if (!silent) {
+      loading = true;
+      loadError = '';
+      _notify();
+    }
+    _startLiveUpdates();
 
     try {
       final results = await Future.wait([
@@ -3257,16 +3291,44 @@ class AppState extends ChangeNotifier {
       productTypes = results[14] as List<ProductType>;
       faultyOwed = results[15] as List<FaultyOwed>;
 
+      if (silent) _refreshSelections();
       _applyDefaultSelections();
     } on RepositoryException catch (e) {
       if (_disposed || seq != _loadSeq) return;
-      loadError = e.message;
+      if (!silent) loadError = e.message;
     } finally {
       if (!_disposed && seq == _loadSeq) {
         loading = false;
         _notify();
       }
     }
+  }
+
+  /// After a live reload, swaps each open detail for its fresh copy, so a
+  /// detail screen shows the same row's new state.
+  void _refreshSelections() {
+    T? fresh<T>(T? current, Iterable<T> rows, String Function(T) id) {
+      if (current == null) return null;
+      final key = id(current);
+      for (final row in rows) {
+        if (id(row) == key) return row;
+      }
+      return current;
+    }
+
+    selectedTransfer = fresh(selectedTransfer, [
+      ...transfers,
+      ...incomingTransfers,
+    ], (t) => t.id);
+    selectedReturn = fresh(selectedReturn, returns, (r) => r.id);
+    selectedSale = fresh(selectedSale, [
+      ...networkSales,
+      ...mySales,
+    ], (x) => x.id);
+    selectedOrg = fresh(selectedOrg, [
+      ...distributors,
+      ...dealers,
+    ], (o) => o.id);
   }
 
   /// Detail screens are reachable directly (deep link, tab restore) without a
@@ -3635,6 +3697,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _stopLiveUpdates();
     _toastTimer?.cancel();
     unawaited(_setupSub?.cancel());
     unawaited(_tokenRefreshSub?.cancel());
