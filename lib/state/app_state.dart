@@ -1733,6 +1733,19 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Opens the sale form addressed to the first org still owed replacements,
+  /// so its owed panel is showing — from the "send replacements" shortcuts.
+  void sendOwedReplacements() {
+    final owed = faultyOwed.where((o) => o.owed > 0).firstOrNull;
+    if (orgRole == OrgRole.admin) {
+      if (owed != null) setTTo(owed.orgId);
+      go('aTransferNew');
+    } else {
+      if (owed != null) setDtTo(owed.orgId);
+      go('dTransferNew');
+    }
+  }
+
   // ---- shared: serial ranges on a sale to a distributor/dealer --------------
 
   /// Faulty units returned to this org, and what is still owed back.

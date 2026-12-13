@@ -183,7 +183,7 @@ class _OwedSummary extends StatelessWidget {
           OutlinePillButton(
             label: 'Send with a new sale',
             height: 42,
-            onPressed: () => state.go('aTransferNew'),
+            onPressed: state.sendOwedReplacements,
           ),
         ],
       ),

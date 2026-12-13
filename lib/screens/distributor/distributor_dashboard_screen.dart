@@ -293,7 +293,7 @@ class FaultyUnitsCard extends StatelessWidget {
                     label: 'Send replacements',
                     height: 42,
                     fontSize: 10,
-                    onPressed: () => state.go('dTransferNew'),
+                    onPressed: state.sendOwedReplacements,
                   ),
                 ),
             ],
