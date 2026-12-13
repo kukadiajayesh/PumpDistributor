@@ -15,6 +15,8 @@ class SaleRecord {
     this.dealerName,
     this.invoicePath,
     this.invoiceMeta,
+    this.farmerState,
+    this.farmerCity,
   });
 
   final String id;
@@ -28,6 +30,17 @@ class SaleRecord {
   final DateTime warrantyEnd;
   final String? invoicePath;
   final String? invoiceMeta;
+  final String? farmerState;
+  final String? farmerCity;
+
+  /// `Pune, Maharashtra`, or null when neither was recorded.
+  String? get placeLabel {
+    final parts = [
+      farmerCity,
+      farmerState,
+    ].whereType<String>().where((p) => p.trim().isNotEmpty);
+    return parts.isEmpty ? null : parts.join(', ');
+  }
 
   bool get warrantyActive => warrantyEnd.isAfter(DateTime.now());
 
@@ -49,5 +62,7 @@ class SaleRecord {
     warrantyEnd: DateTime.parse(json['warranty_end'] as String),
     invoicePath: json['invoice_path'] as String?,
     invoiceMeta: json['invoice_meta'] as String?,
+    farmerState: json['farmer_state'] as String?,
+    farmerCity: json['farmer_city'] as String?,
   );
 }

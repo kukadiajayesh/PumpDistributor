@@ -62,6 +62,13 @@ drop policy if exists pump_models_read on pump_models;
 create policy pump_models_read on pump_models
   for select using (auth.uid() is not null);
 
+-- Admin manages the product-type catalogue. A type still used by any pump or
+-- transfer cannot be deleted: the foreign keys refuse it.
+drop policy if exists pump_models_admin_write on pump_models;
+create policy pump_models_admin_write on pump_models
+  for all using (app_org_role() = 'admin')
+  with check (app_org_role() = 'admin');
+
 -- ----------------------------------------------------------------- pumps ---
 drop policy if exists pumps_read on pumps;
 create policy pumps_read on pumps
@@ -120,6 +127,24 @@ create policy transfer_invoices_read on storage.objects
 -- No update/delete policy — an uploaded invoice is never revisited, same
 -- invariant as the transfers row it belongs to.
 
+-- --------------------------------------------------- app-uploads storage ---
+-- Sale invoice photos and faulty-unit photos: `{orgId}/{kind}/{file}`. Any
+-- signed-in org writes under its own folder; anyone who can see that org can
+-- read it (its distributor, admin).
+drop policy if exists app_uploads_insert on storage.objects;
+create policy app_uploads_insert on storage.objects
+  for insert with check (
+    bucket_id = 'app-uploads'
+    and (storage.foldername(name))[1] = app_org_id()
+  );
+
+drop policy if exists app_uploads_read on storage.objects;
+create policy app_uploads_read on storage.objects
+  for select using (
+    bucket_id = 'app-uploads'
+    and app_can_see_org((storage.foldername(name))[1])
+  );
+
 -- ----------------------------------------------------------------- sales ---
 drop policy if exists sales_read on sales;
 create policy sales_read on sales
@@ -130,7 +155,11 @@ create policy sales_read on sales
 -- --------------------------------------------------------------- returns ---
 drop policy if exists returns_read on returns;
 create policy returns_read on returns
-  for select using (app_can_see_org(dealer_org_id) or app_org_role() = 'admin');
+  for select using (
+    app_can_see_org(dealer_org_id)
+    or to_org_id = app_org_id()
+    or app_org_role() = 'admin'
+  );
 
 -- A dealer raises an escalation for its own stock.
 drop policy if exists returns_insert on returns;
@@ -168,8 +197,14 @@ create policy fcm_tokens_self on fcm_tokens
 grant execute on function app_org_id()               to authenticated;
 grant execute on function app_org_role()             to authenticated;
 grant execute on function app_can_see_org(text)      to authenticated;
-grant execute on function sell_pump(text, text, text, int, text, text)
+grant execute on function sell_pump(text, text, text, int, text, text, text, text)
                                                      to authenticated;
+grant execute on function create_transfer_batch(text, jsonb, text, text)
+                                                     to authenticated;
+grant execute on function return_faulty(text[], text, text)
+                                                     to authenticated;
+grant execute on function faulty_owed()              to authenticated;
+grant execute on function serial_lookup(text)        to authenticated;
 grant execute on function serial_history(text)       to authenticated;
 grant execute on function stock_ranges(text)         to authenticated;
 grant execute on function org_directory(org_type)    to authenticated;

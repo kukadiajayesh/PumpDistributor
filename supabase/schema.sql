@@ -197,6 +197,11 @@ create table if not exists notifications (
 
 create index if not exists notifications_org_idx on notifications (org_id, created_at desc);
 
+-- Where tapping the notification should take the user: a role-neutral key
+-- ('incoming', 'faulty', 'returns', 'sales') the app maps to that role's
+-- screen. Null falls back to the notifications list.
+alter table notifications add column if not exists link text;
+
 -- =============================================================================
 -- Helper functions used by RLS
 -- =============================================================================
@@ -689,12 +694,13 @@ begin
        and owner_org_id = v_org;
   end if;
 
-  insert into notifications (org_id, title, body, kind)
+  insert into notifications (org_id, title, body, kind, link)
   values (
     p_to_org,
     'Stock received',
     v_expected || ' units · ' || p_serial_start || ' – ' || p_serial_end || ' from ' || (select name from organizations where id = v_org) || '.',
-    'green'
+    'green',
+    'incoming'
   );
 
   return v_transfer;
@@ -1203,3 +1209,616 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 
 create index if not exists pumps_received_via_idx on pumps (received_via);
+
+-- =============================================================================
+-- December 2026 feature set
+-- =============================================================================
+-- Product types, multi-range sales with a product type per range, the faulty
+-- return chain (dealer -> distributor -> admin) with like-for-like
+-- replacements sent back on the next sale, farmer state/city, uploads for
+-- sale invoices and return photos, and realtime so screens update live.
+-- Everything here is additive and safe to re-run.
+
+-- ------------------------------------------------------- product types ----
+-- `pump_models` is the product-type catalogue. Admin manages it from the app.
+alter table pump_models add column if not exists created_at timestamptz not null default now();
+
+-- ---------------------------------------------------------- transfers -----
+-- A sale to a distributor/dealer can carry several serial ranges, each with its
+-- own product type. Each range is one `transfers` row; rows from one
+-- submission share `batch_id`.
+--
+-- `is_replacement` marks a range sent to replace faulty units the receiver
+-- returned earlier; `replaces_model` is the product type of the faulty units
+-- it clears ('' for faulty units that never had a type recorded).
+alter table transfers add column if not exists model_code     text references pump_models (code);
+alter table transfers add column if not exists batch_id       text;
+alter table transfers add column if not exists is_replacement boolean not null default false;
+alter table transfers add column if not exists replaces_model text;
+
+create index if not exists transfers_batch_idx on transfers (batch_id);
+
+-- ------------------------------------------------------------ returns -----
+-- Faulty units now travel one level up the chain: dealer -> its distributor,
+-- distributor -> admin. `from_org_id`/`to_org_id` record that hop;
+-- `dealer_org_id` stays as the sender for older readers. Rows created before
+-- this change keep a null `to_org_id`, so they never count towards what a
+-- sender still owes in replacements.
+alter table returns add column if not exists from_org_id text references organizations (id);
+alter table returns add column if not exists to_org_id   text references organizations (id);
+alter table returns add column if not exists model_code  text;
+
+update returns set from_org_id = dealer_org_id where from_org_id is null;
+
+create index if not exists returns_to_idx on returns (to_org_id, created_at desc);
+
+-- -------------------------------------------------------------- sales -----
+alter table sales add column if not exists farmer_state text;
+alter table sales add column if not exists farmer_city  text;
+
+-- ------------------------------------------------------------ uploads -----
+-- Sale invoice photos and faulty-unit photos. Path is `{orgId}/{kind}/{file}`.
+insert into storage.buckets (id, name, public)
+values ('app-uploads', 'app-uploads', false)
+on conflict (id) do nothing;
+
+-- =============================================================================
+-- sell_pump — now also records the farmer's state and city
+-- =============================================================================
+drop function if exists sell_pump(text, text, text, int, text, text);
+
+create or replace function sell_pump(
+  p_serial          text,
+  p_farmer_name     text,
+  p_farmer_mobile   text,
+  p_warranty_months int,
+  p_invoice_path    text default null,
+  p_invoice_meta    text default null,
+  p_farmer_state    text default null,
+  p_farmer_city     text default null
+)
+returns sales
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_org   text := app_org_id();
+  v_pump  pumps%rowtype;
+  v_sale  sales%rowtype;
+begin
+  if v_org is null then
+    raise exception 'NOT_AUTHENTICATED' using errcode = '28000';
+  end if;
+
+  select * into v_pump
+    from pumps
+   where serial = p_serial
+     for update;
+
+  if not found or v_pump.owner_org_id <> v_org then
+    raise exception 'NOT_IN_STOCK' using errcode = 'P0002';
+  end if;
+
+  if v_pump.status = 'sold' or exists (select 1 from sales where serial = p_serial) then
+    raise exception 'ALREADY_SOLD' using errcode = '23505';
+  end if;
+
+  if v_pump.status <> 'in_stock' then
+    raise exception 'NOT_IN_STOCK' using errcode = 'P0002';
+  end if;
+
+  insert into sales (serial, dealer_org_id, farmer_name, farmer_mobile,
+                     sold_on, warranty_months, warranty_end,
+                     invoice_path, invoice_meta, created_by,
+                     farmer_state, farmer_city)
+  values (p_serial, v_org, trim(p_farmer_name), p_farmer_mobile,
+          current_date, p_warranty_months,
+          (current_date + make_interval(months => p_warranty_months))::date,
+          p_invoice_path, p_invoice_meta, auth.uid(),
+          nullif(trim(p_farmer_state), ''), nullif(trim(p_farmer_city), ''))
+  returning * into v_sale;
+
+  update pumps
+     set status = 'sold', updated_at = now()
+   where serial = p_serial;
+
+  return v_sale;
+end;
+$$;
+
+-- =============================================================================
+-- create_transfer_batch — one sale, several ranges, a product type per range
+-- =============================================================================
+-- p_ranges is a JSON array of
+--   {"start": "06260001", "end": "06260010", "model_code": "V4-15",
+--    "replacement": false, "replaces_model": null}
+--
+-- Same ownership rules as create_transfer(), applied per range, all in one
+-- transaction: if any range fails, nothing is sent. Replacement ranges may not
+-- add up to more than the faulty units the receiver has returned to the caller
+-- for that product type.
+--
+-- Raises: NOT_AUTHENTICATED, NOT_ALLOWED, RANGE_INVALID, TYPE_REQUIRED,
+--         RANGE_NOT_OWNED, RANGE_TYPE_MISMATCH, REPLACEMENT_TYPE_MISMATCH,
+--         REPLACEMENT_EXCEEDS_OWED
+create or replace function create_transfer_batch(
+  p_to_org       text,
+  p_ranges       jsonb,
+  p_invoice_path text default null,
+  p_invoice_meta text default null
+)
+returns setof transfers
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_org        text     := app_org_id();
+  v_role       org_type := app_org_role();
+  v_to         organizations%rowtype;
+  v_item       jsonb;
+  v_start      text;
+  v_end        text;
+  v_model      text;
+  v_repl       boolean;
+  v_replaces   text;
+  v_expected   int;
+  v_owned      int;
+  v_mismatch   int;
+  v_id         text;
+  v_batch      text := 'B-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12);
+  v_transfer   transfers%rowtype;
+  v_total      int := 0;
+  v_ranges     int := 0;
+  v_repl_total int := 0;
+begin
+  if v_org is null then
+    raise exception 'NOT_AUTHENTICATED' using errcode = '28000';
+  end if;
+  if v_role not in ('admin', 'distributor') then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+
+  select * into v_to from organizations where id = p_to_org;
+  if not found
+     or (v_role = 'admin' and v_to.type <> 'distributor')
+     or (v_role = 'distributor' and (v_to.type <> 'dealer' or v_to.parent_id <> v_org)) then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+
+  if p_ranges is null or jsonb_typeof(p_ranges) <> 'array' or jsonb_array_length(p_ranges) = 0 then
+    raise exception 'RANGE_INVALID' using errcode = '22023';
+  end if;
+
+  for v_item in select * from jsonb_array_elements(p_ranges) loop
+    v_start    := v_item->>'start';
+    v_end      := v_item->>'end';
+    v_model    := nullif(trim(coalesce(v_item->>'model_code', '')), '');
+    v_repl     := coalesce((v_item->>'replacement')::boolean, false);
+    v_replaces := case when v_repl then coalesce(v_item->>'replaces_model', '') else null end;
+
+    if v_start is null or v_end is null
+       or v_start !~ '^[0-9]{8}$' or v_end !~ '^[0-9]{8}$' or v_end < v_start then
+      raise exception 'RANGE_INVALID' using errcode = '22023';
+    end if;
+    if v_model is null or not exists (select 1 from pump_models where code = v_model) then
+      raise exception 'TYPE_REQUIRED' using errcode = '22023';
+    end if;
+    if v_repl and v_replaces <> '' and v_replaces <> v_model then
+      raise exception 'REPLACEMENT_TYPE_MISMATCH' using errcode = '22023';
+    end if;
+
+    v_expected := v_end::bigint - v_start::bigint + 1;
+
+    v_id := case when v_role = 'admin'
+              then 'TRF-'   || nextval('transfer_id_seq')
+              else 'TRF-D-' || lpad(nextval('dealer_transfer_id_seq')::text, 4, '0')
+            end;
+
+    insert into transfers (id, from_org_id, to_org_id, serial_start, serial_end,
+                           qty, status, created_at, shipped_at, delivered_at,
+                           invoice_path, invoice_meta,
+                           model_code, batch_id, is_replacement, replaces_model)
+    values (v_id, v_org, p_to_org, v_start, v_end,
+            v_expected, 'delivered', now(), now(), now(),
+            p_invoice_path, p_invoice_meta,
+            v_model, v_batch, v_repl, v_replaces)
+    returning * into v_transfer;
+
+    if v_role = 'admin' then
+      -- A serial in this range that is in someone's stock but not admin's
+      -- means two ranges of this same batch overlap, or the range was
+      -- already sent. Pulling it in silently would move stock twice.
+      if exists (
+        select 1 from pumps
+         where serial between v_start and v_end
+           and received_via is not null
+           and received_via in (select id from transfers where batch_id = v_batch and id <> v_id)
+      ) then
+        raise exception 'RANGE_INVALID' using errcode = '22023';
+      end if;
+
+      insert into pumps (serial, owner_org_id, status, manufactured_on,
+                         received_on, received_via, model_code)
+      select lpad(n::text, 8, '0'), p_to_org, 'in_stock', current_date,
+             current_date, v_id, v_model
+        from generate_series(v_start::bigint, v_end::bigint) as n
+      on conflict (serial) do update
+        set owner_org_id = p_to_org,
+            status        = 'in_stock',
+            received_on   = current_date,
+            received_via  = v_id,
+            model_code    = v_model,
+            updated_at    = now()
+        where pumps.status = 'in_stock';
+    else
+      select count(*) into v_owned
+        from pumps
+       where serial between v_start and v_end
+         and owner_org_id = v_org
+         and status = 'in_stock';
+
+      if v_owned <> v_expected then
+        raise exception 'RANGE_NOT_OWNED' using errcode = 'P0002';
+      end if;
+
+      select count(*) into v_mismatch
+        from pumps
+       where serial between v_start and v_end
+         and model_code is not null
+         and model_code <> v_model;
+
+      if v_mismatch > 0 then
+        raise exception 'RANGE_TYPE_MISMATCH' using errcode = '22023';
+      end if;
+
+      update pumps
+         set owner_org_id = p_to_org,
+             received_on  = current_date,
+             received_via = v_id,
+             model_code   = coalesce(model_code, v_model),
+             updated_at   = now()
+       where serial between v_start and v_end
+         and owner_org_id = v_org;
+    end if;
+
+    v_total  := v_total + v_expected;
+    v_ranges := v_ranges + 1;
+    if v_repl then
+      v_repl_total := v_repl_total + v_expected;
+    end if;
+
+    return next v_transfer;
+  end loop;
+
+  -- Replacements sent to this receiver, ever, may not exceed the faulty units
+  -- it returned, per product type. Checked after the inserts so this batch
+  -- counts too; raising rolls the whole batch back.
+  if v_repl_total > 0 and exists (
+    select 1
+      from (select coalesce(t.replaces_model, '') as mc, sum(t.qty) as n
+              from transfers t
+             where t.from_org_id = v_org
+               and t.to_org_id   = p_to_org
+               and t.is_replacement
+             group by 1) s
+      left join (select coalesce(r.model_code, '') as mc, count(*) as n
+                   from returns r
+                  where r.from_org_id = p_to_org
+                    and r.to_org_id   = v_org
+                    and r.status <> 'rejected'
+                  group by 1) rcv on rcv.mc = s.mc
+     where s.n > coalesce(rcv.n, 0)
+  ) then
+    raise exception 'REPLACEMENT_EXCEEDS_OWED' using errcode = '22023';
+  end if;
+
+  insert into notifications (org_id, title, body, kind, link)
+  values (
+    p_to_org,
+    'Stock received',
+    v_total || case when v_total = 1 then ' unit' else ' units' end
+      || case when v_ranges > 1 then ' in ' || v_ranges || ' ranges' else '' end
+      || ' from ' || (select name from organizations where id = v_org)
+      || case when v_repl_total > 0
+              then ' · ' || v_repl_total || ' as replacement for faulty units'
+              else '' end
+      || '.',
+    'green',
+    'incoming'
+  );
+
+  return;
+end;
+$$;
+
+-- =============================================================================
+-- return_faulty — send faulty units one level up the chain
+-- =============================================================================
+-- A dealer returns to its distributor; a distributor returns to admin. A unit
+-- is "faulty" once a dealer has swapped it out for a farmer (status
+-- 'replaced'). No approval step: ownership moves to the parent immediately,
+-- and the parent then owes the sender the same number of units of the same
+-- product type, sent back as replacement ranges on its next sale.
+--
+-- Raises: NOT_AUTHENTICATED, NOT_ALLOWED, NOTHING_TO_RETURN, NOT_YOUR_UNIT
+create or replace function return_faulty(
+  p_serials       text[],
+  p_evidence_path text default null,
+  p_note          text default null
+)
+returns setof returns
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_org    text     := app_org_id();
+  v_role   org_type := app_org_role();
+  v_parent text;
+  v_serial text;
+  v_pump   pumps%rowtype;
+  v_id     text;
+  v_return returns%rowtype;
+  v_count  int := 0;
+begin
+  if v_org is null then
+    raise exception 'NOT_AUTHENTICATED' using errcode = '28000';
+  end if;
+  if v_role = 'admin' then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+
+  select parent_id into v_parent from organizations where id = v_org;
+  if v_parent is null and v_role = 'distributor' then
+    v_parent := (select id from organizations where type = 'admin' limit 1);
+  end if;
+  if v_parent is null then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+
+  if p_serials is null or coalesce(array_length(p_serials, 1), 0) = 0 then
+    raise exception 'NOTHING_TO_RETURN' using errcode = '22023';
+  end if;
+
+  foreach v_serial in array p_serials loop
+    select * into v_pump from pumps where serial = v_serial for update;
+    if not found or v_pump.owner_org_id <> v_org or v_pump.status <> 'replaced' then
+      raise exception 'NOT_YOUR_UNIT' using errcode = 'P0002';
+    end if;
+
+    v_id := 'RTN-' || lpad(nextval('return_id_seq')::text, 4, '0');
+
+    insert into returns (id, serial, dealer_org_id, from_org_id, to_org_id,
+                         model_code, reason, status, evidence_path, resolved_at)
+    values (v_id, v_serial, v_org, v_org, v_parent,
+            v_pump.model_code,
+            coalesce(nullif(trim(p_note), ''), 'Faulty unit'),
+            'accepted', p_evidence_path, now())
+    returning * into v_return;
+
+    update pumps
+       set owner_org_id = v_parent,
+           received_on  = current_date,
+           updated_at   = now()
+     where serial = v_serial;
+
+    v_count := v_count + 1;
+    return next v_return;
+  end loop;
+
+  insert into notifications (org_id, title, body, kind, link)
+  values (
+    v_parent,
+    'Faulty units returned',
+    (select name from organizations where id = v_org) || ' returned ' || v_count
+      || case when v_count = 1 then ' faulty unit' else ' faulty units' end
+      || '. Send replacements with your next sale.',
+    'red',
+    'faulty'
+  );
+
+  return;
+end;
+$$;
+
+-- =============================================================================
+-- faulty_owed — replacements the caller still owes, per sender and type
+-- =============================================================================
+create or replace function faulty_owed()
+returns table (
+  org_id      text,
+  org_name    text,
+  model_code  text,
+  model_label text,
+  received    int,
+  replaced    int,
+  owed        int
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with recv as (
+    select r.from_org_id as org_id, coalesce(r.model_code, '') as mc, count(*)::int as n
+      from returns r
+     where r.to_org_id = app_org_id()
+       and r.status <> 'rejected'
+     group by 1, 2
+  ), sent as (
+    select t.to_org_id as org_id, coalesce(t.replaces_model, '') as mc, sum(t.qty)::int as n
+      from transfers t
+     where t.from_org_id = app_org_id()
+       and t.is_replacement
+     group by 1, 2
+  )
+  select recv.org_id,
+         o.name,
+         nullif(recv.mc, ''),
+         pm.label,
+         recv.n,
+         coalesce(sent.n, 0),
+         greatest(recv.n - coalesce(sent.n, 0), 0)
+    from recv
+    left join sent on sent.org_id = recv.org_id and sent.mc = recv.mc
+    join organizations o on o.id = recv.org_id
+    left join pump_models pm on pm.code = recv.mc
+   order by o.name, pm.label nulls last;
+$$;
+
+-- =============================================================================
+-- serial_lookup — warranty check for any role, across a replacement
+-- =============================================================================
+-- Returns the pump, the warranty (sale) it is covered by, and both ends of a
+-- warranty swap: `replaced_by` (this unit was swapped out for that one) and
+-- `replaced_from` (this unit took over from that one). The sale is found by
+-- following `replaced_by`, since replace_unit() repoints the sale at the new
+-- serial. Null when the serial is unknown or outside the caller's network.
+create or replace function serial_lookup(p_serial text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_pump  pumps%rowtype;
+  v_from  pumps%rowtype;
+  v_chain text;
+  v_next  text;
+  v_sale  sales%rowtype;
+  v_label text;
+begin
+  select * into v_pump from pumps where serial = p_serial;
+  if not found then
+    return null;
+  end if;
+
+  select * into v_from from pumps where replaced_by = p_serial limit 1;
+
+  v_chain := p_serial;
+  for i in 1..10 loop
+    exit when exists (select 1 from sales where serial = v_chain);
+    select replaced_by into v_next from pumps where serial = v_chain;
+    exit when v_next is null;
+    v_chain := v_next;
+  end loop;
+  select * into v_sale from sales where serial = v_chain;
+
+  if not (
+    app_can_see_org(v_pump.owner_org_id)
+    or (v_sale.dealer_org_id is not null and app_can_see_org(v_sale.dealer_org_id))
+  ) then
+    return null;
+  end if;
+
+  select label into v_label from pump_models where code = v_pump.model_code;
+
+  return jsonb_build_object(
+    'serial',           v_pump.serial,
+    'owner_org_id',     v_pump.owner_org_id,
+    'status',           v_pump.status,
+    'batch',            v_pump.batch,
+    'received_on',      v_pump.received_on,
+    'model_code',       v_pump.model_code,
+    'model_label',      v_label,
+    'replaced_by',      v_pump.replaced_by,
+    'replaced_on',      v_pump.replaced_on,
+    'replaced_from',    v_from.serial,
+    'replaced_from_on', v_from.replaced_on,
+    'sale', case when v_sale.id is null then null
+                 else to_jsonb(v_sale) || jsonb_build_object(
+                   'dealer_name',
+                   (select name from organizations where id = v_sale.dealer_org_id))
+            end
+  );
+end;
+$$;
+
+-- =============================================================================
+-- serial_history — adds the warranty swap and the faulty returns
+-- =============================================================================
+create or replace function serial_history(p_serial text)
+returns table (stage text, who text, occurred_on date)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select h.stage, h.who, h.occurred_on from (
+    select 'Manufactured' as stage,
+           'Batch ' || coalesce(p.batch, '—') as who,
+           p.manufactured_on as occurred_on,
+           0 as rank
+      from pumps p where p.serial = p_serial
+
+    union all
+    select case o_from.type
+             when 'admin' then 'Admin → Distributor'
+             else 'Distributor → Dealer'
+           end,
+           o_to.name || ' · ' || t.id,
+           t.delivered_at::date,
+           1
+      from transfers t
+      join organizations o_from on o_from.id = t.from_org_id
+      join organizations o_to   on o_to.id   = t.to_org_id
+     where p_serial between t.serial_start and t.serial_end
+
+    union all
+    select 'Sold to farmer',
+           s.farmer_name || ' · ' || s.farmer_mobile,
+           s.sold_on,
+           2
+      from sales s where s.serial = p_serial
+
+    union all
+    select 'Replaced under warranty',
+           'Swapped for ' || p.replaced_by,
+           p.replaced_on,
+           3
+      from pumps p
+     where p.serial = p_serial and p.replaced_by is not null
+
+    union all
+    select 'Replacement unit',
+           'Took over from ' || p.serial,
+           p.replaced_on,
+           3
+      from pumps p
+     where p.replaced_by = p_serial
+
+    union all
+    select 'Returned as faulty',
+           o_from.name || ' → ' || o_to.name,
+           r.created_at::date,
+           4
+      from returns r
+      join organizations o_from on o_from.id = r.from_org_id
+      join organizations o_to   on o_to.id   = r.to_org_id
+     where r.serial = p_serial
+  ) h
+  order by h.rank, h.occurred_on nulls last;
+$$;
+
+-- =============================================================================
+-- Realtime — lets every screen update without reopening the app
+-- =============================================================================
+-- postgres_changes events respect RLS, so each client only hears about rows it
+-- could already read.
+do $$
+declare
+  t text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['notifications', 'pumps', 'transfers', 'sales',
+                             'returns', 'organizations', 'pump_models'] loop
+      begin
+        execute format('alter publication supabase_realtime add table %I', t);
+      exception when duplicate_object then null;
+      end;
+    end loop;
+  end if;
+end $$;

@@ -38,6 +38,10 @@ class ReturnRecord {
     this.evidencePath,
     this.invoicePath,
     this.resolvedAt,
+    this.fromOrgId,
+    this.toOrgId,
+    this.toName,
+    this.modelCode,
   });
 
   final String id;
@@ -52,6 +56,13 @@ class ReturnRecord {
   final DateTime? resolvedAt;
   final String? replacementSerial;
   final String? evidencePath;
+
+  /// One hop up the chain: dealer -> distributor, distributor -> admin. Null
+  /// [toOrgId] on escalations recorded before the return chain existed.
+  final String? fromOrgId;
+  final String? toOrgId;
+  final String? toName;
+  final String? modelCode;
 
   // Joined from the original sale, for the detail screen header.
   final String? farmerName;
@@ -84,9 +95,8 @@ class ReturnRecord {
       ? '—'
       : '$distributorName · ${distributorOrgId ?? ''}'.trim();
 
-  String get farmerLine => farmerName == null
-      ? '—'
-      : '$farmerName · ${farmerMobile ?? ''}'.trim();
+  String get farmerLine =>
+      farmerName == null ? '—' : '$farmerName · ${farmerMobile ?? ''}'.trim();
 
   factory ReturnRecord.fromJson(Map<String, dynamic> json) {
     final dealer = json['dealer'] ?? json['organizations'];
@@ -123,7 +133,17 @@ class ReturnRecord {
           ? null
           : DateTime.parse(saleMap!['warranty_end'] as String),
       invoicePath: saleMap?['invoice_path'] as String?,
-      modelLabel: json['model_label'] as String?,
+      modelLabel:
+          json['model_label'] as String? ??
+          (json['pump_models'] is Map
+              ? (json['pump_models'] as Map)['label'] as String?
+              : null),
+      fromOrgId: json['from_org_id'] as String?,
+      toOrgId: json['to_org_id'] as String?,
+      toName: json['to_org'] is Map
+          ? (json['to_org'] as Map)['name'] as String?
+          : json['to_name'] as String?,
+      modelCode: json['model_code'] as String?,
     );
   }
 }

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/metrics.dart';
 import '../models/notification_record.dart';
 import '../models/organization.dart';
+import '../models/product_type.dart';
 import '../models/pump.dart';
 import '../models/return_record.dart';
 import '../models/sale_record.dart';
@@ -21,9 +24,51 @@ import 'pump_repository.dart';
 /// `sell_pump` RPC rather than table inserts, so the ownership check, the
 /// already-sold check and both writes happen inside one transaction.
 class SupabasePumpRepository implements PumpRepository {
-  const SupabasePumpRepository(this._client);
+  SupabasePumpRepository(this._client);
 
   final SupabaseClient _client;
+
+  // ------------------------------------------------------------- realtime ---
+
+  static const _liveTables = [
+    'notifications',
+    'pumps',
+    'transfers',
+    'sales',
+    'returns',
+    'organizations',
+    'pump_models',
+  ];
+
+  StreamController<void>? _changes;
+  // Held so the channel is not garbage-collected while subscribed.
+  // ignore: unused_field
+  RealtimeChannel? _channel;
+
+  /// One realtime channel for every table the screens read. Row level security
+  /// applies to these events, so each session only hears about rows it can
+  /// see, and supabase_flutter hands the channel each new session's token.
+  /// Subscribed lazily, on the first listener.
+  @override
+  Stream<void> get changes {
+    final existing = _changes;
+    if (existing != null) return existing.stream;
+    final controller = StreamController<void>.broadcast();
+    _changes = controller;
+    var channel = _client.channel('app-live-changes');
+    for (final table in _liveTables) {
+      channel = channel.onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: table,
+        callback: (_) {
+          if (!controller.isClosed) controller.add(null);
+        },
+      );
+    }
+    _channel = channel..subscribe();
+    return controller.stream;
+  }
 
   // ---------------------------------------------------------------- reads ---
 
@@ -172,6 +217,8 @@ class SupabasePumpRepository implements PumpRepository {
     required int warrantyMonths,
     String? invoicePath,
     String? invoiceMeta,
+    String? farmerState,
+    String? farmerCity,
   }) async {
     try {
       // orgId is deliberately not sent: sell_pump() resolves the seller from
@@ -186,6 +233,8 @@ class SupabasePumpRepository implements PumpRepository {
           'p_warranty_months': warrantyMonths,
           'p_invoice_path': invoicePath,
           'p_invoice_meta': invoiceMeta,
+          'p_farmer_state': farmerState,
+          'p_farmer_city': farmerCity,
         },
       );
 
@@ -401,6 +450,30 @@ class SupabasePumpRepository implements PumpRepository {
   }
 
   @override
+  Future<OrgEmailUpdate> updateOrganizationEmail({
+    required String orgId,
+    required String email,
+  }) async {
+    final address = email.trim().toLowerCase();
+    try {
+      final response = await _client.functions.invoke(
+        'invite-org',
+        body: {'mode': 'update_email', 'orgId': orgId, 'email': address},
+      );
+      final data = (response.data as Map?)?.cast<String, dynamic>() ?? {};
+      return OrgEmailUpdate(
+        email: data['email'] as String? ?? address,
+        linkSent: data['emailSent'] as bool? ?? false,
+        note: data['note'] as String?,
+      );
+    } on FunctionException catch (e) {
+      throw _translateFunction(e);
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
   Future<OrgUsage> organizationUsage(String orgId) async {
     try {
       final row = await _client.rpc(
@@ -438,7 +511,8 @@ class SupabasePumpRepository implements PumpRepository {
 
   static const _transferSelect =
       '*, to_org:organizations!transfers_to_org_id_fkey(name, place, mobile, gst), '
-      'from_org:organizations!transfers_from_org_id_fkey(name)';
+      'from_org:organizations!transfers_from_org_id_fkey(name), '
+      'pump_models(label)';
 
   @override
   Future<List<TransferRecord>> transfersFrom(
@@ -524,6 +598,163 @@ class SupabasePumpRepository implements PumpRepository {
     }
   }
 
+  @override
+  Future<List<TransferRecord>> createTransferBatch({
+    required String fromOrgId,
+    required String toOrgId,
+    required List<TransferRangeInput> ranges,
+    String? invoicePath,
+    String? invoiceMeta,
+  }) async {
+    try {
+      final rows = await _client.rpc(
+        'create_transfer_batch',
+        params: {
+          'p_to_org': toOrgId,
+          'p_ranges': ranges.map((r) => r.toJson()).toList(),
+          'p_invoice_path': invoicePath,
+          'p_invoice_meta': invoiceMeta,
+        },
+      );
+      final list = rows is List ? rows : [rows];
+      return list
+          .cast<Map>()
+          .map((m) => TransferRecord.fromJson(m.cast<String, dynamic>()))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  // ======================================================== product types ===
+
+  @override
+  Future<List<ProductType>> productTypes() async {
+    try {
+      final rows = await _client.from('pump_models').select().order('label');
+      return (rows as List)
+          .cast<Map<String, dynamic>>()
+          .map(ProductType.fromJson)
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<ProductType> createProductType({
+    required String label,
+    double? hp,
+    int? stages,
+  }) async {
+    // The code is the primary key every pump and transfer points at, so it is
+    // generated once and never edited; the label is what people see.
+    final code =
+        'PT-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
+    try {
+      final row = await _client
+          .from('pump_models')
+          .insert({
+            'code': code,
+            'label': label.trim(),
+            'hp': hp,
+            'stages': stages,
+          })
+          .select()
+          .single();
+      return ProductType.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<ProductType> updateProductType({
+    required String code,
+    required String label,
+    double? hp,
+    int? stages,
+  }) async {
+    try {
+      final row = await _client
+          .from('pump_models')
+          .update({'label': label.trim(), 'hp': hp, 'stages': stages})
+          .eq('code', code)
+          .select()
+          .maybeSingle();
+      if (row == null) {
+        throw const RepositoryException(
+          RepoFailureKind.notPermitted,
+          'Only Admin can edit product types.',
+        );
+      }
+      return ProductType.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<void> deleteProductType(String code) async {
+    try {
+      final rows = await _client
+          .from('pump_models')
+          .delete()
+          .eq('code', code)
+          .select('code');
+      if ((rows as List).isEmpty) {
+        throw const RepositoryException(
+          RepoFailureKind.notPermitted,
+          'Only Admin can delete product types.',
+        );
+      }
+    } on PostgrestException catch (e) {
+      if (e.code == '23503') {
+        throw const RepositoryException(
+          RepoFailureKind.notEmpty,
+          'This product type is used by pumps or sales, so it cannot be deleted.',
+        );
+      }
+      throw _translate(e);
+    }
+  }
+
+  // ================================================================ files ===
+
+  static const _uploadsBucket = 'app-uploads';
+
+  @override
+  Future<String> uploadFile({
+    required String orgId,
+    required String kind,
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final safe = filename.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final path = '$orgId/$kind/${DateTime.now().millisecondsSinceEpoch}_$safe';
+    try {
+      await _client.storage
+          .from(_uploadsBucket)
+          .uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(contentType: 'image/jpeg'),
+          );
+      return path;
+    } on StorageException catch (e) {
+      throw RepositoryException(RepoFailureKind.unavailable, e.message);
+    }
+  }
+
+  @override
+  Future<Uint8List> downloadFile(String path) async {
+    try {
+      return await _client.storage.from(_uploadsBucket).download(path);
+    } on StorageException catch (e) {
+      throw RepositoryException(RepoFailureKind.unavailable, e.message);
+    }
+  }
+
   static const _invoiceBucket = 'transfer-invoices';
 
   @override
@@ -565,7 +796,8 @@ class SupabasePumpRepository implements PumpRepository {
   // ============================================================== returns ===
 
   static const _returnSelect =
-      '*, dealer:organizations!returns_dealer_org_id_fkey(name, parent_id)';
+      '*, dealer:organizations!returns_dealer_org_id_fkey(name, parent_id), '
+      'to_org:organizations!returns_to_org_id_fkey(name)';
 
   /// The sale cannot be embedded: `returns.serial` points at `pumps`, not at
   /// `sales`, so the two are only related transitively through the serial and
@@ -657,6 +889,40 @@ class SupabasePumpRepository implements PumpRepository {
         },
       );
       return ReturnRecord.fromJson(_single(row));
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<List<ReturnRecord>> returnFaulty({
+    required String orgId,
+    required List<String> serials,
+    String? evidencePath,
+  }) async {
+    try {
+      final rows = await _client.rpc(
+        'return_faulty',
+        params: {'p_serials': serials, 'p_evidence_path': evidencePath},
+      );
+      final list = rows is List ? rows : [rows];
+      return list
+          .cast<Map>()
+          .map((m) => ReturnRecord.fromJson(m.cast<String, dynamic>()))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<List<FaultyOwed>> faultyOwed(String orgId) async {
+    try {
+      final rows = await _client.rpc('faulty_owed');
+      return (rows as List)
+          .cast<Map<String, dynamic>>()
+          .map(FaultyOwed.fromJson)
+          .toList();
     } on PostgrestException catch (e) {
       throw _translate(e);
     }
@@ -763,7 +1029,7 @@ class SupabasePumpRepository implements PumpRepository {
   @override
   Future<List<HeldUnit>> replacementOptions(
     String orgId, {
-    int limit = 4,
+    int limit = 500,
   }) async {
     try {
       final rows = await _client
@@ -800,14 +1066,15 @@ class SupabasePumpRepository implements PumpRepository {
   @override
   Future<SerialTrace> traceSerial(String serial) async {
     try {
-      final pumpRow = await _client
-          .from('pumps')
-          .select(
-            'serial, owner_org_id, status, batch, received_on, pump_models(label)',
-          )
-          .eq('serial', serial)
-          .maybeSingle();
-      if (pumpRow == null) return SerialTrace.notFound(serial);
+      // serial_lookup() follows a warranty swap in both directions and works
+      // for a faulty unit that has since moved up the chain, which a direct
+      // `pumps` select (scoped by RLS to current holders) cannot see.
+      final lookup = await _client.rpc(
+        'serial_lookup',
+        params: {'p_serial': serial},
+      );
+      if (lookup == null) return SerialTrace.notFound(serial);
+      final map = (lookup as Map).cast<String, dynamic>();
 
       final historyRows = await _client.rpc(
         'serial_history',
@@ -827,12 +1094,22 @@ class SupabasePumpRepository implements PumpRepository {
           )
           .toList();
 
+      DateTime? date(String key) =>
+          map[key] == null ? null : DateTime.parse(map[key] as String);
+      final sale = map['sale'] is Map
+          ? SaleRecord.fromJson((map['sale'] as Map).cast<String, dynamic>())
+          : null;
+
       return SerialTrace(
         serial: serial,
         exists: true,
-        pump: Pump.fromJson(pumpRow),
-        sale: await saleForSerial(serial),
+        pump: Pump.fromJson(map),
+        sale: sale,
         steps: steps,
+        replacedBy: map['replaced_by'] as String?,
+        replacedOn: date('replaced_on'),
+        replacedFrom: map['replaced_from'] as String?,
+        replacedFromOn: date('replaced_from_on'),
       );
     } on PostgrestException catch (e) {
       throw _translate(e);
@@ -935,6 +1212,38 @@ class SupabasePumpRepository implements PumpRepository {
   RepositoryException _translate(PostgrestException e) {
     final raw = '${e.message} ${e.details ?? ''}';
 
+    if (raw.contains('REPLACEMENT_EXCEEDS_OWED')) {
+      return const RepositoryException(
+        RepoFailureKind.rangeNotOwned,
+        'More replacement units than the faulty units this buyer returned. '
+        'Reduce the replacement ranges.',
+      );
+    }
+    if (raw.contains('REPLACEMENT_TYPE_MISMATCH')) {
+      return const RepositoryException(
+        RepoFailureKind.rangeNotOwned,
+        'A replacement range must be the same product type as the faulty units.',
+      );
+    }
+    if (raw.contains('RANGE_TYPE_MISMATCH')) {
+      return const RepositoryException(
+        RepoFailureKind.rangeNotOwned,
+        'Some serials in that range are a different product type. '
+        'Check the product type for each range.',
+      );
+    }
+    if (raw.contains('TYPE_REQUIRED')) {
+      return const RepositoryException(
+        RepoFailureKind.unavailable,
+        'Pick a product type for every serial range.',
+      );
+    }
+    if (raw.contains('NOTHING_TO_RETURN')) {
+      return const RepositoryException(
+        RepoFailureKind.unavailable,
+        'Pick at least one faulty unit to return.',
+      );
+    }
     if (raw.contains('ALREADY_ESCALATED')) {
       return const RepositoryException(
         RepoFailureKind.alreadyEscalated,
@@ -1001,6 +1310,13 @@ class SupabasePumpRepository implements PumpRepository {
       return RepositoryException(
         RepoFailureKind.unavailable,
         message ?? 'That organization cannot be sent an invite.',
+      );
+    }
+    if (code == 'EMAIL_LOCKED') {
+      return RepositoryException(
+        RepoFailureKind.emailLocked,
+        message ??
+            'This user has already set a password, so the email can no longer be changed.',
       );
     }
     if (code == 'ORG_NOT_EMPTY') {

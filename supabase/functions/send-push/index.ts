@@ -53,6 +53,7 @@ interface NotificationRecord {
   title: string;
   body: string | null;
   kind: string | null;
+  link?: string | null;
 }
 
 /**
@@ -142,7 +143,8 @@ function buildMessage(record: NotificationRecord, token: string) {
       data: {
         notification_id: record.id,
         kind: record.kind ?? "",
-        route: "notifications",
+        // Tapping the push opens the screen the notification is about.
+        route: record.link ?? "notifications",
       },
       android: {
         // Without this the message is collapsible and deferrable, which in

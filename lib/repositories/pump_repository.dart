@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../models/metrics.dart';
 import '../models/notification_record.dart';
 import '../models/organization.dart';
+import '../models/product_type.dart';
 import '../models/pump.dart';
 import '../models/return_record.dart';
 import '../models/sale_record.dart';
@@ -37,6 +38,9 @@ enum RepoFailureKind {
   /// No session, or the session's profile has no organization.
   notAuthenticated,
 
+  /// A user who has already set a password keeps their email: it is their login.
+  emailLocked,
+
   /// Connectivity or server-side failure.
   unavailable,
 }
@@ -58,6 +62,10 @@ class RepositoryException implements Exception {
 /// configured, and `SupabasePumpRepository` for a real project. Screens depend
 /// only on this interface.
 abstract class PumpRepository {
+  /// Fires whenever data this session can see changes on the server, so
+  /// screens can refresh without the user reopening the app.
+  Stream<void> get changes;
+
   /// Sellable serials held by [orgId]. [serialSample] caps how many individual
   /// serials come back for the picker chips; [StockSnapshot.total] is always
   /// the full count.
@@ -78,6 +86,8 @@ abstract class PumpRepository {
     required int warrantyMonths,
     String? invoicePath,
     String? invoiceMeta,
+    String? farmerState,
+    String? farmerCity,
   });
 
   /// Sales made by [orgId], newest first.
@@ -164,6 +174,16 @@ abstract class PumpRepository {
     String? gst,
   });
 
+  /// Changes the email of an organization whose owner has never signed in,
+  /// and mails a fresh set-password link to the new address.
+  ///
+  /// Throws [RepoFailureKind.emailLocked] once a password has been set, and
+  /// [RepoFailureKind.emailTaken] when the address belongs to another account.
+  Future<OrgEmailUpdate> updateOrganizationEmail({
+    required String orgId,
+    required String email,
+  });
+
   /// What still references [orgId]. All-zero means it can be deleted.
   Future<OrgUsage> organizationUsage(String orgId);
 
@@ -201,6 +221,49 @@ abstract class PumpRepository {
     String? invoiceMeta,
   });
 
+  /// Sends several ranges to [toOrgId] in one step, each with its own product
+  /// type. Either every range goes, or none does.
+  Future<List<TransferRecord>> createTransferBatch({
+    required String fromOrgId,
+    required String toOrgId,
+    required List<TransferRangeInput> ranges,
+    String? invoicePath,
+    String? invoiceMeta,
+  });
+
+  // -------------------------------------------------------- product types ---
+
+  Future<List<ProductType>> productTypes();
+
+  Future<ProductType> createProductType({
+    required String label,
+    double? hp,
+    int? stages,
+  });
+
+  Future<ProductType> updateProductType({
+    required String code,
+    required String label,
+    double? hp,
+    int? stages,
+  });
+
+  /// Throws [RepoFailureKind.notEmpty] while any pump or sale uses the type.
+  Future<void> deleteProductType(String code);
+
+  // ---------------------------------------------------------------- files ---
+
+  /// Uploads a sale invoice or faulty-unit photo under [orgId]'s folder and
+  /// returns its stored path.
+  Future<String> uploadFile({
+    required String orgId,
+    required String kind,
+    required Uint8List bytes,
+    required String filename,
+  });
+
+  Future<Uint8List> downloadFile(String path);
+
   /// Uploads a (already-compressed) invoice photo ahead of [createTransfer],
   /// returning the stored path to pass in as `invoicePath`. Object storage
   /// is keyed by both orgs so its own access policy can be checked from the
@@ -234,6 +297,17 @@ abstract class PumpRepository {
     String? evidencePath,
   });
 
+  /// Returns faulty units one level up the chain: dealer to its distributor,
+  /// distributor to admin. No approval step.
+  Future<List<ReturnRecord>> returnFaulty({
+    required String orgId,
+    required List<String> serials,
+    String? evidencePath,
+  });
+
+  /// Replacements the caller still owes, per sender and product type.
+  Future<List<FaultyOwed>> faultyOwed(String orgId);
+
   /// Admin accepts or rejects an escalation.
   Future<ReturnRecord> resolveReturn(String id, {required bool accept});
 
@@ -249,7 +323,7 @@ abstract class PumpRepository {
   Future<List<HeldUnit>> damagedHeldBy(String orgId);
 
   /// In-stock serials offered as replacements, annotated with their model.
-  Future<List<HeldUnit>> replacementOptions(String orgId, {int limit = 4});
+  Future<List<HeldUnit>> replacementOptions(String orgId, {int limit = 500});
 
   // ---------------------------------------------------- lookup & activity ---
 

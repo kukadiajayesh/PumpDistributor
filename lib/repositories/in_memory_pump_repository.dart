@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../models/metrics.dart';
 import '../models/notification_record.dart';
 import '../models/organization.dart';
+import '../models/product_type.dart';
 import '../models/pump.dart';
 import '../models/return_record.dart';
 import '../models/sale_record.dart';
@@ -33,6 +34,7 @@ class _Row {
   DateTime? receivedOn;
   String? replacedBy;
   DateTime? replacedOn;
+  String modelCode = 'V4-1.5-12';
   String modelLabel = 'V4 · 1.5 HP · 12 stage';
 }
 
@@ -57,6 +59,11 @@ class InMemoryPumpRepository implements PumpRepository {
     _seed();
   }
 
+  /// One process, one client: every write is already visible to the only
+  /// reader, so there is nothing to push.
+  @override
+  Stream<void> get changes => const Stream.empty();
+
   final DateTime _now;
 
   final Map<String, _Row> _rows = {};
@@ -65,6 +72,21 @@ class InMemoryPumpRepository implements PumpRepository {
   final Map<String, TransferRecord> _transfers = {};
   final Map<String, ReturnRecord> _returns = {};
   final List<_Notification> _notifications = [];
+  final Map<String, ProductType> _types = {
+    'V4-1.5-12': const ProductType(
+      code: 'V4-1.5-12',
+      label: 'V4 · 1.5 HP · 12 stage',
+      hp: 1.5,
+      stages: 12,
+    ),
+    'V4-2.0-14': const ProductType(
+      code: 'V4-2.0-14',
+      label: 'V4 · 2 HP · 14 stage',
+      hp: 2,
+      stages: 14,
+    ),
+  };
+  final Map<String, Uint8List> _files = {};
 
   int _saleSeq = 0;
   int _transferSeq = 2267;
@@ -94,7 +116,11 @@ class InMemoryPumpRepository implements PumpRepository {
     }
     // Every ninth unit is the larger model, matching the seed.
     for (var n = _firstSerial; n <= _lastSerial; n++) {
-      if (n % 9 == 0) _rows[_fmt(n)]!.modelLabel = 'V4 · 2 HP · 14 stage';
+      if (n % 9 == 0) {
+        _rows[_fmt(n)]!
+          ..modelCode = 'V4-2.0-14'
+          ..modelLabel = 'V4 · 2 HP · 14 stage';
+      }
     }
 
     _seedTransfers();
@@ -795,7 +821,9 @@ class InMemoryPumpRepository implements PumpRepository {
           entry.value.map((r) => r.serial).toList(),
           transferId: transferId,
           receivedOn: entry.value.first.receivedOn,
-          fromName: transferId == null ? null : _transfers[transferId]?.fromName,
+          fromName: transferId == null
+              ? null
+              : _transfers[transferId]?.fromName,
         ),
       );
     }
@@ -897,6 +925,8 @@ class InMemoryPumpRepository implements PumpRepository {
     required int warrantyMonths,
     String? invoicePath,
     String? invoiceMeta,
+    String? farmerState,
+    String? farmerCity,
   }) async {
     final row = _rows[serial];
 
@@ -932,6 +962,8 @@ class InMemoryPumpRepository implements PumpRepository {
       warrantyEnd: addMonths(soldOn, warrantyMonths),
       invoicePath: invoicePath,
       invoiceMeta: invoiceMeta,
+      farmerState: farmerState,
+      farmerCity: farmerCity,
     );
 
     _salesBySerial[serial] = sale;
@@ -1160,6 +1192,52 @@ class InMemoryPumpRepository implements PumpRepository {
   }
 
   @override
+  Future<OrgEmailUpdate> updateOrganizationEmail({
+    required String orgId,
+    required String email,
+  }) async {
+    final org = _orgs[orgId];
+    if (org == null) {
+      throw const RepositoryException(
+        RepoFailureKind.notPermitted,
+        'You do not have permission to edit that organization.',
+      );
+    }
+    if (org.hasPassword) {
+      throw const RepositoryException(
+        RepoFailureKind.emailLocked,
+        'This user has already set a password, so the email can no longer be changed.',
+      );
+    }
+    final address = email.trim().toLowerCase();
+    if (_orgs.values.any(
+      (o) => o.id != orgId && (o.email ?? '').toLowerCase() == address,
+    )) {
+      throw const RepositoryException(
+        RepoFailureKind.emailTaken,
+        'That email already has an account. Use a different address.',
+      );
+    }
+    _orgs[orgId] = Organization(
+      id: org.id,
+      role: org.role,
+      name: org.name,
+      place: org.place,
+      mobile: org.mobile,
+      email: address,
+      gst: org.gst,
+      initials: org.initials,
+      parentId: org.parentId,
+      hasPassword: org.hasPassword,
+    );
+    return OrgEmailUpdate(
+      email: address,
+      linkSent: false,
+      note: 'Demo mode — no email was sent.',
+    );
+  }
+
+  @override
   Future<OrgUsage> organizationUsage(String orgId) async => OrgUsage(
     // Anything physically held: in stock, or swapped out and not yet cleared.
     // Sold units are counted by `sales` instead, so nothing is counted twice.
@@ -1257,6 +1335,7 @@ class InMemoryPumpRepository implements PumpRepository {
     required String serialEnd,
     String? invoicePath,
     String? invoiceMeta,
+    bool silent = false,
   }) async {
     final start = int.tryParse(serialStart);
     final end = int.tryParse(serialEnd);
@@ -1287,13 +1366,14 @@ class InMemoryPumpRepository implements PumpRepository {
         final serial = _fmt(n);
         final row = _rows[serial];
         if (row == null) {
-          _rows[serial] = _Row(
-            serial: serial,
-            ownerOrgId: toOrgId,
-            status: PumpStatus.inStock,
-          )
-            ..transferId = id
-            ..receivedOn = now;
+          _rows[serial] =
+              _Row(
+                  serial: serial,
+                  ownerOrgId: toOrgId,
+                  status: PumpStatus.inStock,
+                )
+                ..transferId = id
+                ..receivedOn = now;
         } else if (row.status == PumpStatus.inStock) {
           row
             ..ownerOrgId = toOrgId
@@ -1339,21 +1419,271 @@ class InMemoryPumpRepository implements PumpRepository {
       invoiceMeta: invoiceMeta,
     );
 
+    if (!silent) {
+      _notifications.add(
+        _Notification(
+          NotificationRecord(
+            id: 'NTF-${++_notificationSeq}',
+            title: 'Stock received',
+            link: 'incoming',
+            body:
+                '${record.qty} units · ${record.serialStart} – ${record.serialEnd} from ${_orgs[fromOrgId]?.name}.',
+            kind: 'green',
+            createdAt: now,
+          ),
+          orgId: toOrgId,
+        ),
+      );
+    }
+
+    _transfers[id] = record;
+    return record;
+  }
+
+  @override
+  Future<List<TransferRecord>> createTransferBatch({
+    required String fromOrgId,
+    required String toOrgId,
+    required List<TransferRangeInput> ranges,
+    String? invoicePath,
+    String? invoiceMeta,
+  }) async {
+    if (ranges.isEmpty) {
+      throw const RepositoryException(
+        RepoFailureKind.rangeNotOwned,
+        'Add at least one serial range.',
+      );
+    }
+    final isAdmin = _orgs[fromOrgId]?.role == OrgRole.admin;
+    // Validate every range before moving anything, so a bad range sends none.
+    for (final range in ranges) {
+      final type = _types[range.modelCode];
+      if (type == null) {
+        throw const RepositoryException(
+          RepoFailureKind.unavailable,
+          'Pick a product type for every serial range.',
+        );
+      }
+      final start = int.tryParse(range.start), end = int.tryParse(range.end);
+      if (start == null || end == null || end < start) {
+        throw const RepositoryException(
+          RepoFailureKind.rangeNotOwned,
+          'That serial range is not valid.',
+        );
+      }
+      if (!isAdmin) {
+        for (var n = start; n <= end; n++) {
+          final row = _rows[_fmt(n)];
+          if (row == null ||
+              row.ownerOrgId != fromOrgId ||
+              row.status != PumpStatus.inStock) {
+            throw const RepositoryException(
+              RepoFailureKind.rangeNotOwned,
+              'That range includes serials you do not hold. '
+              'Check your stock and try a narrower range.',
+            );
+          }
+          if (row.modelCode != range.modelCode) {
+            throw const RepositoryException(
+              RepoFailureKind.rangeNotOwned,
+              'Some serials in that range are a different product type. '
+              'Check the product type for each range.',
+            );
+          }
+        }
+      }
+    }
+    final owed = await _owedTo(fromOrgId, toOrgId);
+    final sending = <String, int>{};
+    for (final range in ranges.where((r) => r.replacement)) {
+      final key = range.replacesModel ?? '';
+      sending[key] = (sending[key] ?? 0) + range.count;
+    }
+    for (final entry in sending.entries) {
+      if (entry.value > (owed[entry.key] ?? 0)) {
+        throw const RepositoryException(
+          RepoFailureKind.rangeNotOwned,
+          'More replacement units than the faulty units this buyer returned. '
+          'Reduce the replacement ranges.',
+        );
+      }
+    }
+
+    final batch = 'B-${DateTime.now().microsecondsSinceEpoch}';
+    final created = <TransferRecord>[];
+    for (final range in ranges) {
+      final record = await createTransfer(
+        fromOrgId: fromOrgId,
+        toOrgId: toOrgId,
+        serialStart: range.start,
+        serialEnd: range.end,
+        invoicePath: invoicePath,
+        invoiceMeta: invoiceMeta,
+        silent: true,
+      );
+      final type = _types[range.modelCode]!;
+      for (var n = int.parse(range.start); n <= int.parse(range.end); n++) {
+        final row = _rows[_fmt(n)];
+        if (row != null && row.transferId == record.id) {
+          row
+            ..modelCode = type.code
+            ..modelLabel = type.label;
+        }
+      }
+      final full = TransferRecord(
+        id: record.id,
+        fromOrgId: record.fromOrgId,
+        toOrgId: record.toOrgId,
+        fromName: record.fromName,
+        toName: record.toName,
+        toPlace: record.toPlace,
+        serialStart: record.serialStart,
+        serialEnd: record.serialEnd,
+        qty: record.qty,
+        createdAt: record.createdAt,
+        invoicePath: record.invoicePath,
+        invoiceMeta: record.invoiceMeta,
+        modelCode: type.code,
+        modelLabel: type.label,
+        batchId: batch,
+        isReplacement: range.replacement,
+      );
+      _transfers[record.id] = full;
+      if (range.replacement) {
+        final key = '$fromOrgId>$toOrgId>${range.replacesModel ?? ''}';
+        _replacementsSent[key] = (_replacementsSent[key] ?? 0) + record.qty;
+      }
+      created.add(full);
+    }
+
+    final total = created.fold<int>(0, (sum, t) => sum + t.qty);
+    final repl = created
+        .where((t) => t.isReplacement)
+        .fold<int>(0, (sum, t) => sum + t.qty);
     _notifications.add(
       _Notification(
         NotificationRecord(
           id: 'NTF-${++_notificationSeq}',
           title: 'Stock received',
-          body: '${record.qty} units · ${record.serialStart} – ${record.serialEnd} from ${_orgs[fromOrgId]?.name}.',
+          body:
+              '$total ${total == 1 ? 'unit' : 'units'}'
+              '${created.length > 1 ? ' in ${created.length} ranges' : ''}'
+              ' from ${_orgs[fromOrgId]?.name}'
+              '${repl > 0 ? ' · $repl as replacement for faulty units' : ''}.',
           kind: 'green',
-          createdAt: now,
+          createdAt: DateTime.now(),
+          link: 'incoming',
         ),
         orgId: toOrgId,
       ),
     );
+    return created;
+  }
 
-    _transfers[id] = record;
-    return record;
+  /// Replacement units sent, keyed `from>to>modelCode`.
+  final Map<String, int> _replacementsSent = {};
+
+  /// What [sender] still owes [receiver], per product-type key.
+  Future<Map<String, int>> _owedTo(String sender, String receiver) async {
+    final owed = <String, int>{};
+    for (final r in _returns.values.where(
+      (r) => r.fromOrgId == receiver && r.toOrgId == sender,
+    )) {
+      final key = r.modelCode ?? '';
+      owed[key] = (owed[key] ?? 0) + 1;
+    }
+    for (final key in owed.keys.toList()) {
+      owed[key] =
+          owed[key]! - (_replacementsSent['$sender>$receiver>$key'] ?? 0);
+    }
+    return owed;
+  }
+
+  // ======================================================== product types ===
+
+  @override
+  Future<List<ProductType>> productTypes() async =>
+      _types.values.toList()..sort((a, b) => a.label.compareTo(b.label));
+
+  @override
+  Future<ProductType> createProductType({
+    required String label,
+    double? hp,
+    int? stages,
+  }) async {
+    final code = 'PT-${DateTime.now().microsecondsSinceEpoch}';
+    final type = ProductType(
+      code: code,
+      label: label.trim(),
+      hp: hp,
+      stages: stages,
+    );
+    _types[code] = type;
+    return type;
+  }
+
+  @override
+  Future<ProductType> updateProductType({
+    required String code,
+    required String label,
+    double? hp,
+    int? stages,
+  }) async {
+    if (!_types.containsKey(code)) {
+      throw const RepositoryException(
+        RepoFailureKind.unavailable,
+        'That product type no longer exists.',
+      );
+    }
+    final type = ProductType(
+      code: code,
+      label: label.trim(),
+      hp: hp,
+      stages: stages,
+    );
+    _types[code] = type;
+    for (final row in _rows.values.where((r) => r.modelCode == code)) {
+      row.modelLabel = type.label;
+    }
+    return type;
+  }
+
+  @override
+  Future<void> deleteProductType(String code) async {
+    if (_rows.values.any((r) => r.modelCode == code)) {
+      throw const RepositoryException(
+        RepoFailureKind.notEmpty,
+        'This product type is used by pumps or sales, so it cannot be deleted.',
+      );
+    }
+    _types.remove(code);
+  }
+
+  // ================================================================ files ===
+
+  @override
+  Future<String> uploadFile({
+    required String orgId,
+    required String kind,
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final path =
+        '$orgId/$kind/${DateTime.now().microsecondsSinceEpoch}_$filename';
+    _files[path] = bytes;
+    return path;
+  }
+
+  @override
+  Future<Uint8List> downloadFile(String path) async {
+    final bytes = _files[path];
+    if (bytes == null) {
+      throw const RepositoryException(
+        RepoFailureKind.unavailable,
+        'That file is no longer available.',
+      );
+    }
+    return bytes;
   }
 
   // ============================================================== returns ===
@@ -1368,7 +1698,11 @@ class InMemoryPumpRepository implements PumpRepository {
     final list =
         _returns.values
             .where(
-              (r) => role == OrgRole.admin || scope.contains(r.dealerOrgId),
+              (r) =>
+                  role == OrgRole.admin ||
+                  scope.contains(r.dealerOrgId) ||
+                  r.dealerOrgId == orgId ||
+                  r.toOrgId == orgId,
             )
             .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -1425,6 +1759,136 @@ class InMemoryPumpRepository implements PumpRepository {
 
     _returns[id] = record;
     return record;
+  }
+
+  @override
+  Future<List<ReturnRecord>> returnFaulty({
+    required String orgId,
+    required List<String> serials,
+    String? evidencePath,
+  }) async {
+    final org = _orgs[orgId];
+    if (org == null || org.role == OrgRole.admin) {
+      throw const RepositoryException(
+        RepoFailureKind.notPermitted,
+        'Your account is not allowed to do that.',
+      );
+    }
+    final parent =
+        org.parentId ??
+        _orgs.values.firstWhere((o) => o.role == OrgRole.admin).id;
+    if (serials.isEmpty) {
+      throw const RepositoryException(
+        RepoFailureKind.unavailable,
+        'Pick at least one faulty unit to return.',
+      );
+    }
+    for (final serial in serials) {
+      final row = _rows[serial];
+      if (row == null ||
+          row.ownerOrgId != orgId ||
+          row.status != PumpStatus.replaced) {
+        throw const RepositoryException(
+          RepoFailureKind.notInStock,
+          'That unit is not held by you.',
+        );
+      }
+    }
+    final now = DateTime.now();
+    final created = <ReturnRecord>[];
+    for (final serial in serials) {
+      final row = _rows[serial]!;
+      final id = 'RTN-${(_returnSeq++).toString().padLeft(4, '0')}';
+      final base = _buildReturn(
+        id: id,
+        serial: serial,
+        dealerOrgId: orgId,
+        reason: 'Faulty unit',
+        status: ReturnStatus.accepted,
+        createdAt: now,
+        resolvedAt: now,
+        evidencePath: evidencePath,
+      );
+      final record = ReturnRecord(
+        id: base.id,
+        serial: base.serial,
+        dealerOrgId: base.dealerOrgId,
+        dealerName: base.dealerName,
+        distributorOrgId: base.distributorOrgId,
+        distributorName: base.distributorName,
+        reason: base.reason,
+        status: base.status,
+        createdAt: base.createdAt,
+        resolvedAt: base.resolvedAt,
+        replacementSerial: base.replacementSerial,
+        evidencePath: base.evidencePath,
+        farmerName: base.farmerName,
+        farmerMobile: base.farmerMobile,
+        soldOn: base.soldOn,
+        warrantyEnd: base.warrantyEnd,
+        invoicePath: base.invoicePath,
+        modelLabel: base.modelLabel,
+        fromOrgId: orgId,
+        toOrgId: parent,
+        toName: _orgs[parent]?.name,
+        modelCode: row.modelCode,
+      );
+      _returns[id] = record;
+      row
+        ..ownerOrgId = parent
+        ..receivedOn = now;
+      created.add(record);
+    }
+    _notifications.add(
+      _Notification(
+        NotificationRecord(
+          id: 'NTF-${++_notificationSeq}',
+          title: 'Faulty units returned',
+          body:
+              '${org.name} returned ${created.length} faulty '
+              '${created.length == 1 ? 'unit' : 'units'}. '
+              'Send replacements with your next sale.',
+          kind: 'red',
+          createdAt: now,
+          link: 'faulty',
+        ),
+        orgId: parent,
+      ),
+    );
+    return created;
+  }
+
+  @override
+  Future<List<FaultyOwed>> faultyOwed(String orgId) async {
+    final senders = _returns.values
+        .where((r) => r.toOrgId == orgId && r.fromOrgId != null)
+        .map((r) => r.fromOrgId!)
+        .toSet();
+    final out = <FaultyOwed>[];
+    for (final sender in senders) {
+      final received = <String, int>{};
+      for (final r in _returns.values.where(
+        (r) => r.toOrgId == orgId && r.fromOrgId == sender,
+      )) {
+        final key = r.modelCode ?? '';
+        received[key] = (received[key] ?? 0) + 1;
+      }
+      for (final entry in received.entries) {
+        final sent = _replacementsSent['$orgId>$sender>${entry.key}'] ?? 0;
+        out.add(
+          FaultyOwed(
+            orgId: sender,
+            orgName: _orgs[sender]?.name ?? sender,
+            modelCode: entry.key.isEmpty ? null : entry.key,
+            modelLabel: _types[entry.key]?.label,
+            received: entry.value,
+            replaced: sent,
+            owed: (entry.value - sent).clamp(0, entry.value),
+          ),
+        );
+      }
+    }
+    return out;
   }
 
   @override
@@ -1537,7 +2001,7 @@ class InMemoryPumpRepository implements PumpRepository {
   @override
   Future<List<HeldUnit>> replacementOptions(
     String orgId, {
-    int limit = 4,
+    int limit = 500,
   }) async {
     final held = _inStockOf(orgId)
       ..sort((a, b) => a.serial.compareTo(b.serial));
@@ -1607,12 +2071,39 @@ class InMemoryPumpRepository implements PumpRepository {
       );
     }
 
+    final from = _rows.values.where((r) => r.replacedBy == serial).firstOrNull;
+    // The sale follows the swap, so an old unit's cover lives on its
+    // replacement.
+    var chainSale = sale;
+    var cursor = row;
+    for (var i = 0; chainSale == null && i < 10; i++) {
+      final next = cursor.replacedBy;
+      if (next == null) break;
+      chainSale = _salesBySerial[next];
+      final nextRow = _rows[next];
+      if (nextRow == null) break;
+      cursor = nextRow;
+    }
+    if (from != null) {
+      steps.add(
+        TraceStep(
+          stage: 'Replacement unit',
+          who: 'Took over from ${from.serial}',
+          occurredOn: from.replacedOn,
+        ),
+      );
+    }
+
     return SerialTrace(
       serial: serial,
       exists: true,
       pump: _toPump(row),
-      sale: sale,
+      sale: chainSale,
       steps: steps,
+      replacedBy: row.replacedBy,
+      replacedOn: row.replacedOn,
+      replacedFrom: from?.serial,
+      replacedFromOn: from?.replacedOn,
     );
   }
 

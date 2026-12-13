@@ -10,6 +10,7 @@ class NotificationRecord {
     required this.createdAt,
     this.kind,
     this.readAt,
+    this.link,
   });
 
   final String id;
@@ -18,6 +19,10 @@ class NotificationRecord {
   final DateTime createdAt;
   final String? kind;
   final DateTime? readAt;
+
+  /// Role-neutral key of the screen this notification is about ('incoming',
+  /// 'faulty', 'returns', 'sales'); null opens nothing.
+  final String? link;
 
   String get whenLabel => relativeLabel(createdAt);
   bool get isUnread => readAt == null;
@@ -29,6 +34,7 @@ class NotificationRecord {
     createdAt: createdAt,
     kind: kind,
     readAt: readAt ?? when,
+    link: link,
   );
 
   factory NotificationRecord.fromJson(Map<String, dynamic> json) =>
@@ -41,5 +47,6 @@ class NotificationRecord {
         readAt: json['read_at'] == null
             ? null
             : DateTime.parse(json['read_at'] as String),
+        link: json['link'] as String?,
       );
 }

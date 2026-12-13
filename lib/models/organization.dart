@@ -172,6 +172,21 @@ class OrgCreation {
   final bool simulated;
 }
 
+/// Outcome of changing an organization's email.
+class OrgEmailUpdate {
+  const OrgEmailUpdate({
+    required this.email,
+    required this.linkSent,
+    this.note,
+  });
+
+  final String email;
+
+  /// A fresh set-password link was handed to the mail provider.
+  final bool linkSent;
+  final String? note;
+}
+
 /// An organization plus the counts the directory and detail screens show.
 /// Computed server-side by the `org_directory` function so the client never
 /// has to page through serials to count them.

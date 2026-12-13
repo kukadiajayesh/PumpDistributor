@@ -19,6 +19,10 @@ class TransferRecord {
     this.toGst,
     this.invoicePath,
     this.invoiceMeta,
+    this.modelCode,
+    this.modelLabel,
+    this.batchId,
+    this.isReplacement = false,
   });
 
   final String id;
@@ -35,6 +39,16 @@ class TransferRecord {
   final DateTime createdAt;
   final String? invoicePath;
   final String? invoiceMeta;
+
+  /// Product type of every serial in this range.
+  final String? modelCode;
+  final String? modelLabel;
+
+  /// Shared by every range sent in one submission.
+  final String? batchId;
+
+  /// Sent to replace faulty units the receiver returned.
+  final bool isReplacement;
 
   String get rangeLabel => '$serialStart – $serialEnd';
 
@@ -55,10 +69,14 @@ class TransferRecord {
       id: json['id'] as String,
       fromOrgId: json['from_org_id'] as String,
       toOrgId: json['to_org_id'] as String,
-      fromName: from is Map ? from['name'] as String? : json['from_name'] as String?,
+      fromName: from is Map
+          ? from['name'] as String?
+          : json['from_name'] as String?,
       toName: to is Map ? to['name'] as String? : json['to_name'] as String?,
       toPlace: to is Map ? to['place'] as String? : json['to_place'] as String?,
-      toMobile: to is Map ? to['mobile'] as String? : json['to_mobile'] as String?,
+      toMobile: to is Map
+          ? to['mobile'] as String?
+          : json['to_mobile'] as String?,
       toGst: to is Map ? to['gst'] as String? : json['to_gst'] as String?,
       serialStart: json['serial_start'] as String,
       serialEnd: json['serial_end'] as String,
@@ -66,6 +84,12 @@ class TransferRecord {
       createdAt: DateTime.parse(json['created_at'] as String),
       invoicePath: json['invoice_path'] as String?,
       invoiceMeta: json['invoice_meta'] as String?,
+      modelCode: json['model_code'] as String?,
+      modelLabel: json['pump_models'] is Map
+          ? (json['pump_models'] as Map)['label'] as String?
+          : json['model_label'] as String?,
+      batchId: json['batch_id'] as String?,
+      isReplacement: json['is_replacement'] as bool? ?? false,
     );
   }
 }

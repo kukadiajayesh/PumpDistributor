@@ -16,6 +16,11 @@
  *   resend — re-issues the link for an org that already exists, for when the
  *            first one expired or was never received.
  *
+ *   update_email — corrects the address of an org whose login has never
+ *            been used (no password chosen yet), then mails a fresh link to
+ *            the new address. Locked once the owner has signed in, because
+ *            from then on the address is their login.
+ *
  *   reset  — "forgot password", and the only mode that is not authenticated.
  *            See the uniform-response note on `handleReset`.
  *
@@ -146,6 +151,8 @@ Deno.serve(async (req) => {
       return await handleResend(admin, caller, String(callerRole), payload);
     case "delete":
       return await handleDelete(admin, caller, payload);
+    case "update_email":
+      return await handleUpdateEmail(admin, caller, String(callerRole), payload);
     default:
       return fail("INVALID_INPUT", "Unknown mode.", 400);
   }
@@ -380,6 +387,127 @@ async function handleResend(
     isNew: false,
   });
 
+  return json({ email, emailSent: delivery.sent, note: delivery.note });
+}
+
+// ----------------------------------------------------------- update email ---
+
+async function handleUpdateEmail(
+  admin: SupabaseClient,
+  caller: SupabaseClient,
+  callerRole: string,
+  payload: Payload,
+): Promise<Response> {
+  const orgId = (payload.orgId ?? "").trim();
+  const email = String(payload.email ?? "").trim().toLowerCase();
+  if (!orgId) {
+    return fail("INVALID_INPUT", "Which organization?", 400);
+  }
+  if (!EMAIL_RE.test(email)) {
+    return fail("INVALID_INPUT", "Enter a valid email address.", 400);
+  }
+
+  // Same authority rule as resend: admin edits anyone, a distributor only its
+  // own dealers. Read through the caller so RLS decides visibility first.
+  const { data: org, error: orgError } = await caller
+    .from("organizations")
+    .select("id, name, email, type, parent_id")
+    .eq("id", orgId)
+    .maybeSingle();
+  if (orgError) {
+    console.error("org lookup failed", orgError.message);
+    return fail("UNAVAILABLE", "Could not read that organization.", 500);
+  }
+  if (!org) {
+    return fail("NOT_ALLOWED", "Your account is not allowed to do that.", 403);
+  }
+  let permitted = false;
+  if (callerRole === "admin") {
+    permitted = org.type !== "admin";
+  } else if (callerRole === "distributor" && org.type === "dealer") {
+    const { data: mine } = await caller.rpc("app_org_id");
+    permitted = !!mine && org.parent_id === mine;
+  }
+  if (!permitted) {
+    return fail("NOT_ALLOWED", "Your account is not allowed to do that.", 403);
+  }
+
+  if (String(org.email ?? "").toLowerCase() === email) {
+    return json({ email, emailSent: false, note: "That is already the address on file." });
+  }
+
+  // Taken by another org, or by any login at all?
+  const { data: clash } = await admin
+    .from("organizations")
+    .select("id")
+    .ilike("email", email)
+    .neq("id", orgId)
+    .maybeSingle();
+  if (clash) {
+    return fail("EMAIL_TAKEN", "That email already has an account. Use a different address.", 409);
+  }
+
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("org_id", orgId)
+    .limit(1)
+    .maybeSingle();
+
+  if (profile?.id) {
+    const { data: userData, error: userError } = await admin.auth.admin
+      .getUserById(profile.id);
+    if (userError || !userData?.user) {
+      console.error("getUserById failed", userError?.message);
+      return fail("UNAVAILABLE", "Could not read that login.", 500);
+    }
+    // Same signal org_directory uses for "has chosen a password".
+    if (userData.user.last_sign_in_at) {
+      return fail(
+        "EMAIL_LOCKED",
+        "This user has already set a password, so the email can no longer be changed.",
+        409,
+      );
+    }
+    const { error: updateError } = await admin.auth.admin.updateUserById(
+      profile.id,
+      { email, email_confirm: true },
+    );
+    if (updateError) {
+      const text = updateError.message ?? "";
+      if (/already|registered|exists/i.test(text)) {
+        return fail("EMAIL_TAKEN", "That email already has an account. Use a different address.", 409);
+      }
+      console.error("updateUserById failed", text);
+      return fail("UNAVAILABLE", "Could not change that login's email.", 500);
+    }
+  }
+
+  const { error: rowError } = await admin
+    .from("organizations")
+    .update({ email })
+    .eq("id", orgId);
+  if (rowError) {
+    console.error("organizations email update failed", rowError.message);
+    return fail("UNAVAILABLE", "Could not save the new email.", 500);
+  }
+
+  if (!profile?.id) {
+    return json({ email, emailSent: false, note: "Saved. This organization has no login yet." });
+  }
+
+  // The old link went to the old address; send a fresh one to the new one.
+  const link = await mintLink(admin, email, "invite");
+  if (!link.url) {
+    return json({ email, emailSent: false, note: link.note ?? "Saved, but no link could be issued." });
+  }
+  const delivery = await sendInviteLink({
+    email,
+    name: String(org.name ?? ""),
+    orgId: String(org.id),
+    url: link.url,
+    isNew: false,
+  });
   return json({ email, emailSent: delivery.sent, note: delivery.note });
 }
 

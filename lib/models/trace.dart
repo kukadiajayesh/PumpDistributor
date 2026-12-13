@@ -23,19 +23,43 @@ class SerialTrace {
     this.pump,
     this.sale,
     this.steps = const [],
+    this.replacedBy,
+    this.replacedOn,
+    this.replacedFrom,
+    this.replacedFromOn,
   });
 
   const SerialTrace.notFound(this.serial)
     : exists = false,
       pump = null,
       sale = null,
-      steps = const [];
+      steps = const [],
+      replacedBy = null,
+      replacedOn = null,
+      replacedFrom = null,
+      replacedFromOn = null;
 
   final String serial;
   final bool exists;
   final Pump? pump;
   final SaleRecord? sale;
   final List<TraceStep> steps;
+
+  /// This unit was swapped out under warranty for [replacedBy].
+  final String? replacedBy;
+  final DateTime? replacedOn;
+
+  /// This unit is the replacement that took over from [replacedFrom].
+  final String? replacedFrom;
+  final DateTime? replacedFromOn;
+
+  /// Already swapped out — it cannot be replaced again; the warranty now lives
+  /// on [replacedBy].
+  bool get isReplaced =>
+      replacedBy != null || pump?.status == PumpStatus.replaced;
+
+  /// Is itself a replacement unit.
+  bool get isReplacement => replacedFrom != null;
 
   bool get isSold => sale != null;
 
