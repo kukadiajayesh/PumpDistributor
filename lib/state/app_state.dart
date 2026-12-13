@@ -2726,6 +2726,9 @@ class AppState extends ChangeNotifier {
       );
       if (_disposed) return;
       saving = false;
+      // The done screen reads the stored sale; the form itself starts clean
+      // for the next one, wherever the dealer goes from here.
+      _clearSaleForm();
       // The serial has left stock — refresh so the stock screen and the
       // pick-from-stock chips no longer offer it.
       unawaited(refreshStock());
@@ -2749,8 +2752,7 @@ class AppState extends ChangeNotifier {
   int get saleMonthsShown => lastSale?.warrantyMonths ?? sWarranty;
   String get saleWarrantyEndShown => lastSale?.warrantyEndLabel ?? sEnd;
 
-  /// Resets the sell flow so the next sale starts clean.
-  void startNewSale() {
+  void _clearSaleForm() {
     sSerial = '';
     sName = '';
     sMobile = '';
@@ -2760,6 +2762,11 @@ class AppState extends ChangeNotifier {
     sInvErr = '';
     sWarranty = 12;
     serialCheck = null;
+  }
+
+  /// Resets the sell flow so the next sale starts clean.
+  void startNewSale() {
+    _clearSaleForm();
     lastSale = null;
     go('lSell1');
   }
@@ -2862,11 +2869,16 @@ class AppState extends ChangeNotifier {
 
   bool get rMissing => rTrace != null && !rFound;
 
-  String get rSerialShown => rSerial.isNotEmpty ? rSerial : '—';
-  String get rNewShown => rNew.isNotEmpty ? rNew : '—';
+  String get rSerialShown =>
+      rSerial.isNotEmpty ? rSerial : lastReplace?.old ?? '—';
+  String get rNewShown => rNew.isNotEmpty ? rNew : lastReplace?.fresh ?? '—';
 
   /// The date the swapped-in unit inherits — no new warranty period starts.
-  String get rWarrantyEndShown => rTrace?.sale?.warrantyEndLabel ?? '—';
+  String get rWarrantyEndShown =>
+      rTrace?.sale?.warrantyEndLabel ?? lastReplace?.end ?? '—';
+
+  /// The swap just confirmed, for the done screen once the forms are clear.
+  ({String old, String fresh, String end})? lastReplace;
 
   /// Enters the replace flow with the serial already filled in, from a sale
   /// row or a warranty check.
@@ -2909,6 +2921,18 @@ class AppState extends ChangeNotifier {
       damagedHeld = await repository.damagedHeldBy(orgId);
       replacementOptions = await repository.replacementOptions(orgId);
       mySales = await repository.salesFor(orgId);
+      lastReplace = (
+        old: rSerial,
+        fresh: rNew,
+        end: rTrace?.sale?.warrantyEndLabel ?? '—',
+      );
+      // Clear the replace form and the warranty check it started from.
+      rSerial = '';
+      rNew = '';
+      rTrace = null;
+      rNewTrace = null;
+      lookup = '';
+      trace = null;
       go('lRepDone');
     } on RepositoryException catch (e) {
       if (_disposed) return;
