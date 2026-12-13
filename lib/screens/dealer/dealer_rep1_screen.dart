@@ -124,7 +124,7 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
                     background: Color(0x148F6415),
                     textColor: AppColors.forestOnTint,
                     body:
-                        'No photo needed for a swap — evidence is only required when you escalate a unit to Admin.',
+                        'No photo needed for a swap. The faulty unit goes back to your distributor later, from Home.',
                   ),
                 ],
               ),

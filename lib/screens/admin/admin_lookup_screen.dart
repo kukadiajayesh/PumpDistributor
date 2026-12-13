@@ -139,6 +139,10 @@ class _WarrantyBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A swapped unit's story is told by the replacement note below it.
+    if (!trace.isSold && (trace.isReplaced || trace.isReplacement)) {
+      return const SizedBox.shrink();
+    }
     if (!trace.isSold) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

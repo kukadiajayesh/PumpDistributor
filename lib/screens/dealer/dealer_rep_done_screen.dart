@@ -47,7 +47,7 @@ class DealerRepDoneScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Stock updated instantly. The damaged unit is now flagged for escalation to Admin.',
+                'Stock updated instantly. Return the faulty unit to your distributor when you are ready.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -125,7 +125,7 @@ class DealerRepDoneScreen extends StatelessWidget {
               ),
               const SizedBox(height: 22),
               PrimaryPillButton(
-                label: 'Escalate damaged unit',
+                label: 'Return faulty unit',
                 background: AppColors.goldFill,
                 foreground: AppColors.forest,
                 onPressed: () => s.go('lReturnNew'),

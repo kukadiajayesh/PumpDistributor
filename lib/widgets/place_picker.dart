@@ -169,6 +169,13 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: 20),
                   children: [
+                    for (final o in matches)
+                      ListTile(
+                        title: Text(o),
+                        onTap: () => Navigator.of(context).pop(o),
+                      ),
+                    // After the list's own matches: typing "pun" should
+                    // offer Pune first, not the half-typed word.
                     if (widget.allowCustom && q.isNotEmpty && !exact)
                       ListTile(
                         leading: const Icon(Icons.add, color: AppColors.forest),
@@ -180,11 +187,6 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                           ),
                         ),
                         onTap: () => Navigator.of(context).pop(_query.trim()),
-                      ),
-                    for (final o in matches)
-                      ListTile(
-                        title: Text(o),
-                        onTap: () => Navigator.of(context).pop(o),
                       ),
                     if (matches.isEmpty && !widget.allowCustom)
                       const Padding(

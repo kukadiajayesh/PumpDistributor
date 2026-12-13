@@ -34,9 +34,9 @@ class ReplacementLinkNote extends StatelessWidget {
           body: trace.replacedBy == null
               ? 'This unit was swapped out under warranty$when, so it cannot '
                     'be replaced again.'
-              : 'This unit was swapped for ${trace.replacedBy}$when. The '
-                    'warranty below now covers the new unit, so this one '
-                    'cannot be replaced again.',
+              : 'This unit was swapped for ${trace.replacedBy}$when. Its '
+                    'warranty now covers the new unit, so this one cannot be '
+                    'replaced again.',
           linkSerial: trace.replacedBy,
           linkLabel: 'View new unit',
           onCheckSerial: onCheckSerial,

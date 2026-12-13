@@ -107,7 +107,7 @@ void main() {
       expect(find.text('Notifications'), findsOneWidget);
       expect(find.text('Nothing new'), findsOneWidget);
       expect(
-        find.text('Deliveries, escalations and warranty alerts show up here.'),
+        find.text('Deliveries, faulty returns and warranty alerts show up here.'),
         findsOneWidget,
       );
     });

@@ -63,7 +63,7 @@ class NotificationsScreen extends StatelessWidget with PinnedHeaderScreen {
                     icon: AppIcons.bell,
                     title: 'Nothing new',
                     body:
-                        'Deliveries, escalations and warranty alerts show up here.',
+                        'Deliveries, faulty returns and warranty alerts show up here.',
                   )
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
