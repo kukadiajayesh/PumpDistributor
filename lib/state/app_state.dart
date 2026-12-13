@@ -1737,7 +1737,11 @@ class AppState extends ChangeNotifier {
   /// Opens the sale form addressed to the first org still owed replacements,
   /// so its owed panel is showing — from the "send replacements" shortcuts.
   void sendOwedReplacements() {
-    final owed = faultyOwed.where((o) => o.owed > 0).firstOrNull;
+    final owed =
+        faultyOwed
+            .where((o) => o.owed > 0 && replacementsAvailable(o.modelCode) > 0)
+            .firstOrNull ??
+        faultyOwed.where((o) => o.owed > 0).firstOrNull;
     if (orgRole == OrgRole.admin) {
       if (owed != null) setTTo(owed.orgId);
       go('aTransferNew');
@@ -1751,6 +1755,31 @@ class AppState extends ChangeNotifier {
 
   /// Faulty units returned to this org, and what is still owed back.
   List<FaultyOwed> faultyOwed = const [];
+
+  /// Replacement units Admin has sent this distributor, per product type.
+  /// Empty for Admin, who makes replacements rather than passing them on.
+  List<ReplacementsReady> replacementsReady = const [];
+
+  /// True when this org has to wait for Admin's replacements before sending
+  /// its own: a distributor passes on what Admin sent it.
+  bool get waitsForAdminReplacements => orgRole == OrgRole.distributor;
+
+  /// Replacement units of [modelCode] this org can still send: unlimited for
+  /// Admin, what Admin has sent and not yet passed on for a distributor.
+  int replacementsAvailable(String? modelCode) {
+    if (!waitsForAdminReplacements) return 1 << 30;
+    return replacementsReady
+            .where((r) => (r.modelCode ?? '') == (modelCode ?? ''))
+            .firstOrNull
+            ?.available ??
+        0;
+  }
+
+  /// Owed rows this org can act on now: for a distributor, only the types
+  /// Admin has already sent replacements for.
+  bool get canSendReplacementsNow => faultyOwed.any(
+    (o) => o.owed > 0 && replacementsAvailable(o.modelCode) > 0,
+  );
 
   /// Replacements this org still owes [orgId], one row per product type.
   List<FaultyOwed> owedTo(String orgId) =>
@@ -1812,6 +1841,9 @@ class AppState extends ChangeNotifier {
   /// Adds a range that replaces [owed]'s faulty units, with its product type
   /// fixed to theirs.
   void addReplacementRange(SaleForm form, FaultyOwed owed) {
+    if (replacementsAvailable(owed.modelCode) <= replacementOnForm(form, owed)) {
+      return;
+    }
     final ranges = rangesFor(form);
     final fresh = RangeDraft(
       modelCode: owed.modelCode,
@@ -1904,6 +1936,17 @@ class AppState extends ChangeNotifier {
               '${owed.owed} faulty ${owed.owed == 1 ? 'unit is' : 'units are'} owed.',
         );
       }
+      final ready = replacementsAvailable(owed.modelCode);
+      if (onForm > ready) {
+        return (
+          ranges: const [],
+          error: ready == 0
+              ? '${owed.typeLabel}: Admin has not sent you replacement units '
+                    'of this type yet.'
+              : '${owed.typeLabel}: $onForm replacement units added, but only '
+                    '$ready ${ready == 1 ? 'has' : 'have'} arrived from Admin.',
+        );
+      }
     }
     return (ranges: out, error: null);
   }
@@ -1911,8 +1954,12 @@ class AppState extends ChangeNotifier {
   Future<void> _reloadFaultyOwed() async {
     try {
       final owed = await repository.faultyOwed(orgId);
+      final ready = waitsForAdminReplacements
+          ? await repository.replacementsReady(orgId)
+          : const <ReplacementsReady>[];
       if (_disposed) return;
       faultyOwed = owed;
+      replacementsReady = ready;
       _notify();
     } on RepositoryException {
       // Keeps the last copy; the server re-checks replacement counts anyway.
@@ -3499,6 +3546,9 @@ class AppState extends ChangeNotifier {
         repository.transfersTo(scopedOrg),
         repository.productTypes(),
         repository.faultyOwed(scopedOrg),
+        scopedRole == OrgRole.distributor
+            ? repository.replacementsReady(scopedOrg)
+            : Future.value(const <ReplacementsReady>[]),
       ]);
 
       if (_disposed || seq != _loadSeq) return;
@@ -3519,6 +3569,7 @@ class AppState extends ChangeNotifier {
       incomingTransfers = results[13] as List<TransferRecord>;
       productTypes = results[14] as List<ProductType>;
       faultyOwed = results[15] as List<FaultyOwed>;
+      replacementsReady = results[16] as List<ReplacementsReady>;
 
       // A live reload keeps the user's forms as they are: no recipient
       // filled back in on a form that was just cleared.
@@ -3622,6 +3673,9 @@ class AppState extends ChangeNotifier {
             damagedHeld = await repository.damagedHeldBy(scopedOrg);
           }
           faultyOwed = await repository.faultyOwed(scopedOrg);
+          if (scopedRole == OrgRole.distributor) {
+            replacementsReady = await repository.replacementsReady(scopedOrg);
+          }
         });
       case 'aTransfers':
         await run(() async {

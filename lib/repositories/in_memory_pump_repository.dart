@@ -1509,6 +1509,22 @@ class InMemoryPumpRepository implements PumpRepository {
         );
       }
     }
+    // A distributor only passes on replacements Admin has already sent it.
+    if (sending.isNotEmpty && _orgs[fromOrgId]?.role == OrgRole.distributor) {
+      final ready = {
+        for (final r in await replacementsReady(fromOrgId))
+          r.modelCode ?? '': r.available,
+      };
+      for (final entry in sending.entries) {
+        if (entry.value > (ready[entry.key] ?? 0)) {
+          throw const RepositoryException(
+            RepoFailureKind.rangeNotOwned,
+            'Admin has not sent you enough replacement units of that type '
+            'yet. Send replacements once they arrive from Admin.',
+          );
+        }
+      }
+    }
 
     final batch = 'B-${DateTime.now().microsecondsSinceEpoch}';
     final created = <TransferRecord>[];
@@ -1857,6 +1873,29 @@ class InMemoryPumpRepository implements PumpRepository {
       ),
     );
     return created;
+  }
+
+  @override
+  Future<List<ReplacementsReady>> replacementsReady(String orgId) async {
+    final received = <String, int>{};
+    final sent = <String, int>{};
+    _replacementsSent.forEach((key, n) {
+      final parts = key.split('>');
+      final model = parts.sublist(2).join('>');
+      if (parts[1] == orgId) received[model] = (received[model] ?? 0) + n;
+      if (parts[0] == orgId) sent[model] = (sent[model] ?? 0) + n;
+    });
+    final keys = {...received.keys, ...sent.keys}.toList()..sort();
+    return [
+      for (final k in keys)
+        ReplacementsReady(
+          modelCode: k.isEmpty ? null : k,
+          modelLabel: _types[k]?.label,
+          received: received[k] ?? 0,
+          sent: sent[k] ?? 0,
+          available: ((received[k] ?? 0) - (sent[k] ?? 0)).clamp(0, 1 << 30),
+        ),
+    ];
   }
 
   @override

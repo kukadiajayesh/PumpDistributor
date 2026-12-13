@@ -102,3 +102,32 @@ class FaultyOwed {
     owed: (json['owed'] as num?)?.toInt() ?? 0,
   );
 }
+
+/// Replacement units Admin has sent a distributor, per product type, and how
+/// many of them the distributor can still pass on to its dealers.
+class ReplacementsReady {
+  const ReplacementsReady({
+    required this.received,
+    required this.sent,
+    required this.available,
+    this.modelCode,
+    this.modelLabel,
+  });
+
+  final String? modelCode;
+  final String? modelLabel;
+  final int received;
+  final int sent;
+  final int available;
+
+  String get typeLabel => modelLabel ?? 'Unspecified type';
+
+  factory ReplacementsReady.fromJson(Map<String, dynamic> json) =>
+      ReplacementsReady(
+        modelCode: json['model_code'] as String?,
+        modelLabel: json['model_label'] as String?,
+        received: (json['received'] as num?)?.toInt() ?? 0,
+        sent: (json['sent'] as num?)?.toInt() ?? 0,
+        available: (json['available'] as num?)?.toInt() ?? 0,
+      );
+}

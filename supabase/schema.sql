@@ -1536,6 +1536,28 @@ begin
     raise exception 'REPLACEMENT_EXCEEDS_OWED' using errcode = '22023';
   end if;
 
+  -- A distributor passes on replacements; it does not make them. What it
+  -- sends its dealers, ever, may not exceed the replacement units Admin sent
+  -- it, per product type: Admin replaces first, then the distributor.
+  if v_repl_total > 0
+     and (select type from organizations where id = v_org) = 'distributor'
+     and exists (
+       select 1
+         from (select coalesce(t.replaces_model, '') as mc, sum(t.qty) as n
+                 from transfers t
+                where t.from_org_id = v_org
+                  and t.is_replacement
+                group by 1) out_
+         left join (select coalesce(t.replaces_model, '') as mc, sum(t.qty) as n
+                      from transfers t
+                     where t.to_org_id = v_org
+                       and t.is_replacement
+                     group by 1) in_ on in_.mc = out_.mc
+        where out_.n > coalesce(in_.n, 0)
+     ) then
+    raise exception 'REPLACEMENT_NOT_RECEIVED' using errcode = '22023';
+  end if;
+
   insert into notifications (org_id, title, body, kind, link)
   values (
     p_to_org,
@@ -1694,6 +1716,51 @@ as $$
     join organizations o on o.id = recv.org_id
     left join pump_models pm on pm.code = recv.mc
    order by o.name, pm.label nulls last;
+$$;
+
+-- =============================================================================
+-- replacements_ready — what a distributor can pass on to its dealers
+-- =============================================================================
+-- Replacement units Admin has sent the caller, the ones the caller has
+-- already sent on to its dealers, and what is left, per product type.
+create or replace function replacements_ready()
+returns table (
+  model_code  text,
+  model_label text,
+  received    int,
+  sent        int,
+  available   int
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with in_ as (
+    select coalesce(t.replaces_model, '') as mc, sum(t.qty)::int as n
+      from transfers t
+     where t.to_org_id = app_org_id()
+       and t.is_replacement
+     group by 1
+  ), out_ as (
+    select coalesce(t.replaces_model, '') as mc, sum(t.qty)::int as n
+      from transfers t
+     where t.from_org_id = app_org_id()
+       and t.is_replacement
+     group by 1
+  ), keys as (
+    select mc from in_ union select mc from out_
+  )
+  select nullif(k.mc, ''),
+         pm.label,
+         coalesce(in_.n, 0),
+         coalesce(out_.n, 0),
+         greatest(coalesce(in_.n, 0) - coalesce(out_.n, 0), 0)
+    from keys k
+    left join in_  on in_.mc  = k.mc
+    left join out_ on out_.mc = k.mc
+    left join pump_models pm on pm.code = k.mc
+   order by pm.label nulls last;
 $$;
 
 -- =============================================================================

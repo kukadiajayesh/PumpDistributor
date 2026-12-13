@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vedarya/models/organization.dart';
+import 'package:vedarya/models/product_type.dart';
 import 'package:vedarya/models/pump.dart';
 import 'package:vedarya/models/return_record.dart';
 import 'package:vedarya/repositories/in_memory_pump_repository.dart';
@@ -305,6 +306,73 @@ void main() {
       expect(resolved.status, ReturnStatus.rejected);
       expect(resolved.isAccepted, isFalse);
       expect(resolved.isPending, isFalse);
+    });
+  });
+
+  group('replacements down the chain', () {
+    const type = 'V4-1.5-12';
+
+    TransferRangeInput replacementOf(String serial) => TransferRangeInput(
+      start: serial,
+      end: serial,
+      modelCode: type,
+      replacement: true,
+      replacesModel: type,
+    );
+
+    test('a distributor waits for Admin before replacing a dealer unit', () async {
+      // Sai Pump Center swaps a unit, so Krishna Agri owes it a replacement,
+      // but Admin has sent Krishna Agri none yet.
+      await repo.replaceUnit(
+        orgId: DemoOrgs.dealer,
+        damagedSerial: '06260014',
+        replacementSerial: '06260120',
+      );
+      final owed = await repo.faultyOwed(DemoOrgs.distributor);
+      expect(
+        owed.where((o) => o.orgId == DemoOrgs.dealer && o.owed > 0),
+        isNotEmpty,
+      );
+      expect(
+        (await repo.replacementsReady(DemoOrgs.distributor))
+            .where((r) => r.available > 0),
+        isEmpty,
+      );
+      await expectLater(
+        repo.createTransferBatch(
+          fromOrgId: DemoOrgs.distributor,
+          toOrgId: DemoOrgs.dealer,
+          ranges: [replacementOf('06260188')],
+        ),
+        failsWith(RepoFailureKind.rangeNotOwned),
+      );
+
+      // The distributor returns a faulty unit, and Admin replaces it.
+      await repo.returnFaulty(
+        orgId: DemoOrgs.distributor,
+        serials: ['06260014'],
+      );
+      final adminSerial = (await repo.stockFor(DemoOrgs.admin)).serials
+          .firstWhere((s) => int.parse(s) % 9 != 0);
+      await repo.createTransferBatch(
+        fromOrgId: DemoOrgs.admin,
+        toOrgId: DemoOrgs.distributor,
+        ranges: [replacementOf(adminSerial)],
+      );
+      final ready = await repo.replacementsReady(DemoOrgs.distributor);
+      expect(ready.single.modelCode, type);
+      expect(ready.single.available, 1);
+
+      // Now the distributor can pass one on to its dealer, and only one.
+      await repo.createTransferBatch(
+        fromOrgId: DemoOrgs.distributor,
+        toOrgId: DemoOrgs.dealer,
+        ranges: [replacementOf('06260188')],
+      );
+      expect(
+        (await repo.replacementsReady(DemoOrgs.distributor)).single.available,
+        0,
+      );
     });
   });
 

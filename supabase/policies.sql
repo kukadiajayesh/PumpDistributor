@@ -205,6 +205,7 @@ grant execute on function create_transfer_batch(text, jsonb, text, text)
 grant execute on function return_faulty(text[], text, text)
                                                      to authenticated;
 grant execute on function faulty_owed()              to authenticated;
+grant execute on function replacements_ready()        to authenticated;
 grant execute on function serial_lookup(text)        to authenticated;
 grant execute on function serial_history(text)       to authenticated;
 grant execute on function stock_ranges(text)         to authenticated;

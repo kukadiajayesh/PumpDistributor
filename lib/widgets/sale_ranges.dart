@@ -45,9 +45,13 @@ class OwedReplacementsPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'This buyer returned faulty units. Send the same number back, '
-            'of the same product type, with this sale.',
+          Text(
+            state.waitsForAdminReplacements
+                ? 'This dealer returned faulty units. Pass on the replacement '
+                      'units Admin sent you, of the same product type, with '
+                      'this sale.'
+                : 'This buyer returned faulty units. Send the same number '
+                      'back, of the same product type, with this sale.',
             style: TextStyle(
               fontSize: 11,
               color: AppColors.textSecondary,
@@ -56,48 +60,81 @@ class OwedReplacementsPanel extends StatelessWidget {
           ),
           for (final o in owed) ...[
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        o.typeLabel,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${o.owed} owed · '
-                        '${state.replacementOnForm(form, o)} added to this sale',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => state.addReplacementRange(form, o),
-                  child: const Text(
-                    '+ Replacement range',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.forest,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            _OwedRow(state: state, form: form, owed: o),
           ],
         ],
       ),
+    );
+  }
+}
+
+/// One product type on the owed panel: what is owed, what has arrived from
+/// Admin (for a distributor), what is on this sale, and the add button.
+class _OwedRow extends StatelessWidget {
+  const _OwedRow({required this.state, required this.form, required this.owed});
+  final AppState state;
+  final SaleForm form;
+  final FaultyOwed owed;
+
+  @override
+  Widget build(BuildContext context) {
+    final o = owed;
+    final onForm = state.replacementOnForm(form, o);
+    final waits = state.waitsForAdminReplacements;
+    final ready = state.replacementsAvailable(o.modelCode);
+    final canAdd = onForm < o.owed && onForm < ready;
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                o.typeLabel,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                [
+                  '${o.owed} owed',
+                  if (waits) '$ready ready from Admin',
+                  '$onForm added to this sale',
+                ].join(' · '),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              if (waits && ready == 0) ...[
+                const SizedBox(height: 2),
+                const Text(
+                  'Waiting for Admin to send replacements',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.orangeDark,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        TextButton(
+          onPressed: canAdd ? () => state.addReplacementRange(form, o) : null,
+          child: Text(
+            '+ Replacement range',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: canAdd ? AppColors.forest : AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -360,7 +397,9 @@ class _TypeDropdown extends StatelessWidget {
         color: locked ? AppColors.pageBackground : AppColors.fieldFill,
         borderRadius: BorderRadius.circular(AppRadii.sm),
         border: Border.all(
-          color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.border,
+          color: error
+              ? AppColors.red.withValues(alpha: 0.7)
+              : AppColors.border,
         ),
       ),
       child: DropdownButtonHideUnderline(

@@ -308,6 +308,10 @@ abstract class PumpRepository {
   /// Replacements the caller still owes, per sender and product type.
   Future<List<FaultyOwed>> faultyOwed(String orgId);
 
+  /// Replacement units Admin sent the caller (a distributor) that it can
+  /// still pass on to its dealers, per product type.
+  Future<List<ReplacementsReady>> replacementsReady(String orgId);
+
   /// Admin accepts or rejects an escalation.
   Future<ReturnRecord> resolveReturn(String id, {required bool accept});
 

@@ -949,6 +949,19 @@ class SupabasePumpRepository implements PumpRepository {
   }
 
   @override
+  Future<List<ReplacementsReady>> replacementsReady(String orgId) async {
+    try {
+      final rows = await _client.rpc('replacements_ready');
+      return (rows as List)
+          .cast<Map<String, dynamic>>()
+          .map(ReplacementsReady.fromJson)
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
   Future<List<FaultyOwed>> faultyOwed(String orgId) async {
     try {
       final rows = await _client.rpc('faulty_owed');
@@ -1245,6 +1258,13 @@ class SupabasePumpRepository implements PumpRepository {
   RepositoryException _translate(PostgrestException e) {
     final raw = '${e.message} ${e.details ?? ''}';
 
+    if (raw.contains('REPLACEMENT_NOT_RECEIVED')) {
+      return const RepositoryException(
+        RepoFailureKind.rangeNotOwned,
+        'Admin has not sent you enough replacement units of that type yet. '
+        'Send replacements once they arrive from Admin.',
+      );
+    }
     if (raw.contains('REPLACEMENT_EXCEEDS_OWED')) {
       return const RepositoryException(
         RepoFailureKind.rangeNotOwned,

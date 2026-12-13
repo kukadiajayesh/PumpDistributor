@@ -235,7 +235,6 @@ class DistributorDashboardScreen extends StatelessWidget
   }
 }
 
-
 /// Faulty units on the distributor's hands (to return to Admin) and
 /// replacements it still owes its dealers.
 class FaultyUnitsCard extends StatelessWidget {
@@ -274,6 +273,21 @@ class FaultyUnitsCard extends StatelessWidget {
               ),
             ),
           ],
+          if (owed > 0) ...[
+            const SizedBox(height: 6),
+            Text(
+              state.canSendReplacementsNow
+                  ? 'Replacements from Admin: ${state.replacementsReady.fold<int>(0, (s, r) => s + r.available)} ready to send'
+                  : 'Waiting for Admin to send replacements',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: state.canSendReplacementsNow
+                    ? AppColors.forest
+                    : AppColors.orangeDark,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [
@@ -286,8 +300,9 @@ class FaultyUnitsCard extends StatelessWidget {
                     onPressed: () => state.go('dReturnNew'),
                   ),
                 ),
-              if (held > 0 && owed > 0) const SizedBox(width: 10),
-              if (owed > 0)
+              if (held > 0 && state.canSendReplacementsNow)
+                const SizedBox(width: 10),
+              if (state.canSendReplacementsNow)
                 Expanded(
                   child: OutlinePillButton(
                     label: 'Send replacements',
