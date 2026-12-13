@@ -77,6 +77,9 @@ class NotificationsScreen extends StatelessWidget with PinnedHeaderScreen {
                             body: n.body,
                             when: n.whenLabel,
                             dot: _dotFor(n.kind),
+                            onTap: state.screenForLink(n.link) == null
+                                ? null
+                                : () => state.openNotificationLink(n.link),
                           ),
                         ),
                         const SizedBox(height: 10),

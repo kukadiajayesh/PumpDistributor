@@ -3210,6 +3210,35 @@ class AppState extends ChangeNotifier {
   /// Loads everything the current session can see, in parallel. Called once on
   /// construction and again after sign-in; [go] then refreshes the narrower
   /// slice each screen needs.
+  // ---- notification links ------------------------------------------------
+
+  /// The screen a notification's role-neutral [link] opens for this user, or
+  /// null when it has none.
+  String? screenForLink(String? link) => switch ((link, orgRole)) {
+    ('incoming', OrgRole.distributor) => 'dIncoming',
+    ('incoming', OrgRole.dealer) => 'lIncoming',
+    ('incoming', OrgRole.admin) => 'aTransfers',
+    ('faulty' || 'returns', OrgRole.admin) => 'aReturns',
+    ('faulty' || 'returns', OrgRole.distributor) => 'dReturnNew',
+    ('faulty' || 'returns', OrgRole.dealer) => 'lReturnNew',
+    ('sales', OrgRole.admin) => 'aSales',
+    ('sales', OrgRole.distributor) => 'dSales',
+    ('sales', OrgRole.dealer) => 'lSales',
+    _ => null,
+  };
+
+  /// Opens what a tapped notification is about: from the list, or from a
+  /// push notification ([fromPush]), where a link-less one opens the list.
+  void openNotificationLink(String? link, {bool fromPush = false}) {
+    if (user == null) return;
+    final target = screenForLink(link);
+    if (target != null) {
+      go(target, asRoot: fromPush);
+    } else if (fromPush) {
+      go('${role.substring(0, 1)}Notif', asRoot: true);
+    }
+  }
+
   // ---- live updates --------------------------------------------------------
   //
   // Any change another user makes (stock sent, a sale, a return, a

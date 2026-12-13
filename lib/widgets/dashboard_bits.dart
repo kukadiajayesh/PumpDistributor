@@ -248,15 +248,19 @@ class NotifRow extends StatelessWidget {
     required this.body,
     required this.when,
     required this.dot,
+    this.onTap,
   });
   final String title;
   final String body;
   final String when;
   final Color dot;
 
+  /// Opens what the notification is about; null when it links nowhere.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
-    return AppCard(
+    final card = AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -303,6 +307,12 @@ class NotifRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+    if (onTap == null) return card;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: MouseRegion(cursor: SystemMouseCursors.click, child: card),
     );
   }
 }

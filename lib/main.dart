@@ -164,9 +164,9 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
           final st = _state!;
           if (st.user == null) return; // Ignore if not logged in
 
-          // Go to notifications tab
-          final prefix = st.role.substring(0, 1); // 'a', 'd', 'l'
-          st.go('${prefix}Notif', asRoot: true);
+          // Open the screen the notification is about (its `route` is the
+          // role-neutral link), else the notifications list.
+          st.openNotificationLink(payload, fromPush: true);
         },
       ),
     );
