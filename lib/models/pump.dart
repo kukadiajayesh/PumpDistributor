@@ -54,7 +54,11 @@ class Pump {
 /// either "V4 · 1.5 HP · 12 stage · same model" for replacement candidates or
 /// "Swapped Jul 31 · warranty to Mar 14, 2027" for damaged units on hand.
 class HeldUnit {
-  const HeldUnit({required this.serial, required this.note, this.escalated = false});
+  const HeldUnit({
+    required this.serial,
+    required this.note,
+    this.escalated = false,
+  });
 
   final String serial;
   final String note;

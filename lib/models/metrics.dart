@@ -92,7 +92,9 @@ class DashboardMetrics {
       );
     }
     if (oldestReturnDays != null) {
-      parts.add('oldest $oldestReturnDays day${oldestReturnDays == 1 ? '' : 's'}');
+      parts.add(
+        'oldest $oldestReturnDays day${oldestReturnDays == 1 ? '' : 's'}',
+      );
     }
     return parts.isEmpty ? 'nothing waiting on you' : parts.join(' · ');
   }

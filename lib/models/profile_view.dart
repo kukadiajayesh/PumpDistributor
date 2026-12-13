@@ -86,7 +86,11 @@ class ProfileView {
           orgName,
           action: ProfileAction.companyDetails,
         ),
-        const ProfileRow('Change password', '', action: ProfileAction.changePassword),
+        const ProfileRow(
+          'Change password',
+          '',
+          action: ProfileAction.changePassword,
+        ),
       ],
       // A distributor's and a dealer's own figures stay put — they have no
       // dashboard card of their own to move to.
@@ -95,14 +99,22 @@ class ProfileView {
         ProfileRow('Business details', user.orgId),
         ProfileRow('My dealers', '${metrics.dealerCount}'),
         ProfileRow('My stock', '${metrics.stockOnHand}'),
-        const ProfileRow('Change password', '', action: ProfileAction.changePassword),
+        const ProfileRow(
+          'Change password',
+          '',
+          action: ProfileAction.changePassword,
+        ),
       ],
       OrgRole.dealer => [
         nameRow,
         ProfileRow('Business details', user.orgId),
         ProfileRow('Stock on hand', '${metrics.stockOnHand}'),
         ProfileRow('Sales this month', '${metrics.salesThisMonth}'),
-        const ProfileRow('Change password', '', action: ProfileAction.changePassword),
+        const ProfileRow(
+          'Change password',
+          '',
+          action: ProfileAction.changePassword,
+        ),
       ],
     };
 

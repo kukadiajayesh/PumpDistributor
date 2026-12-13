@@ -43,7 +43,10 @@ class StockSnapshot {
     required this.serials,
   });
 
-  const StockSnapshot.empty() : total = 0, ranges = const [], serials = const [];
+  const StockSnapshot.empty()
+    : total = 0,
+      ranges = const [],
+      serials = const [];
 
   /// Number of sellable serials on hand.
   final int total;
