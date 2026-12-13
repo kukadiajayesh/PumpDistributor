@@ -187,6 +187,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(s.canDeleteManagedOrg, isTrue);
+      // The editable email field pushes the button below the fold.
+      await tester.ensureVisible(find.text('Delete dealer'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Delete dealer'));
       await tester.pump();
       // ...and it has to finish sliding back down before it is really gone.
