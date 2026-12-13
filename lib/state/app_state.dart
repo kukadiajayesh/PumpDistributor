@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/app_user.dart';
@@ -1503,10 +1503,32 @@ class AppState extends ChangeNotifier {
   static const _forest = Color(0xFF163726);
 
   Future<({Uint8List bytes, String filename})?> _pickAndCompress(
-    ImageSource source,
-  ) async {
-    final picked = await _imagePicker.pickImage(source: source, imageQuality: 92);
+    ImageSource source, {
+    String title = 'Crop invoice',
+  }) async {
+    final picked = await _imagePicker.pickImage(
+      source: source,
+      imageQuality: 92,
+      requestFullMetadata: false,
+    );
     if (picked == null) return null;
+
+    // A previous pick can still be held by the image cache under a reused
+    // path; drop it so the preview always shows the photo just picked.
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+
+    // The crop screen is native-only. On the web the picked photo is used as
+    // it is.
+    if (kIsWeb) {
+      final original = await picked.readAsBytes();
+      final compressed = await compressToTargetSize(original);
+      return (
+        bytes: compressed,
+        filename: _uniqueName(picked.name),
+      );
+    }
 
     // Cancelling the crop abandons the whole attach, same as cancelling the
     // picker — there's no picked-but-uncropped state to fall back to.
@@ -1516,23 +1538,27 @@ class AppState extends ChangeNotifier {
       compressQuality: 95,
       uiSettings: [
         AndroidUiSettings(
-          toolbarTitle: 'Crop invoice',
+          toolbarTitle: title,
           toolbarColor: _forest,
           toolbarWidgetColor: const Color(0xFFFFFFFF),
           activeControlsWidgetColor: _forest,
           lockAspectRatio: false,
         ),
-        IOSUiSettings(title: 'Crop invoice'),
+        IOSUiSettings(title: title),
       ],
     );
     if (cropped == null) return null;
 
     final original = await cropped.readAsBytes();
     final compressed = await compressToTargetSize(original);
-    return (
-      bytes: compressed,
-      filename: picked.name.isEmpty ? 'invoice.jpg' : picked.name,
-    );
+    return (bytes: compressed, filename: _uniqueName(picked.name));
+  }
+
+  /// Every attach gets its own name, so nothing downstream (upload path, a
+  /// cached preview) can confuse it with an earlier photo.
+  static String _uniqueName(String picked) {
+    final base = picked.isEmpty ? 'photo.jpg' : picked;
+    return '${DateTime.now().microsecondsSinceEpoch}_$base';
   }
 
   /// Session-only cache so the invoice card on a transfer's detail screen
@@ -1545,7 +1571,11 @@ class AppState extends ChangeNotifier {
     final cached = _invoiceImageCache[path];
     if (cached != null) return cached;
     try {
-      final bytes = await repository.downloadTransferInvoice(path);
+      // Photos from the newer flows (returns, sale invoices) live in the
+      // shared uploads bucket under the uploader's org folder.
+      final bytes = path.startsWith('upload:')
+          ? await repository.downloadFile(path.substring(7))
+          : await repository.downloadTransferInvoice(path);
       _invoiceImageCache[path] = bytes;
       return bytes;
     } on RepositoryException {
@@ -2887,74 +2917,125 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // ---- dealer: escalate ---------------------------------------------------------
-  String eSerial = '', eReason = '', eErr = '', eEvidencePath = '';
-  bool eEvidence = false;
-  bool escalating = false;
+  // ---- dealer/distributor: return faulty units up the chain -----------------
+  //
+  // A dealer returns swapped-out units to its distributor; a distributor
+  // returns them to admin. No approval step, and no fault description — the
+  // unit itself is the evidence, with an optional photo.
 
-  void setEReason(String v) {
-    eReason = v;
+  /// Faulty units picked for the next return.
+  Set<String> retSelected = {};
+  Uint8List? retPhotoBytes;
+  String retPhotoFilename = '';
+  bool retAttaching = false;
+  String retErr = '';
+  bool returning = false;
+
+  /// Who the units go to: the distributor for a dealer, Admin for a
+  /// distributor.
+  String get returnTargetLabel =>
+      orgRole == OrgRole.distributor ? 'Admin' : 'your distributor';
+
+  void toggleReturnSerial(String serial) {
+    if (!retSelected.remove(serial)) retSelected.add(serial);
+    retSelected = {...retSelected};
+    retErr = '';
     notifyListeners();
   }
 
-  void pickDamagedHeld(String s) {
-    eSerial = s;
-    eErr = '';
+  void selectAllReturns() {
+    final all = damagedHeld.map((u) => u.serial).toSet();
+    retSelected = retSelected.length == all.length ? {} : all;
+    retErr = '';
     notifyListeners();
   }
 
-  void attachEvidence() {
-    eEvidence = true;
-    eEvidencePath = 'damage-${eSerial.isEmpty ? "unit" : eSerial}.jpg';
-    eErr = '';
+  Future<void> _attachReturnPhoto(ImageSource source) async {
+    retErr = '';
+    retAttaching = true;
+    _notify();
+    try {
+      final result = await _pickAndCompress(source, title: 'Crop photo');
+      retAttaching = false;
+      if (result != null) {
+        retPhotoBytes = result.bytes;
+        retPhotoFilename = result.filename;
+      }
+      _notify();
+    } catch (_) {
+      retAttaching = false;
+      retErr = 'Could not attach that photo. Please try again.';
+      _notify();
+    }
+  }
+
+  Future<void> attachReturnPhoto() => _attachReturnPhoto(ImageSource.camera);
+  Future<void> attachReturnFromGallery() =>
+      _attachReturnPhoto(ImageSource.gallery);
+
+  void clearReturnPhoto() {
+    retPhotoBytes = null;
+    retPhotoFilename = '';
     notifyListeners();
   }
 
-  Future<void> submitEscalation() async {
-    if (eSerial.isEmpty) {
-      eErr = 'Pick the damaged unit you are escalating.';
-      _notify();
-      return;
-    }
-    if (eReason.trim().isEmpty) {
-      eErr = 'Describe the fault so Admin can assess the claim.';
-      _notify();
-      return;
-    }
-    if (!eEvidence) {
-      eErr = 'A photo of the damaged unit is required for escalation.';
-      _notify();
-      return;
-    }
-    if (escalating) return;
+  String get retPhotoMeta =>
+      retPhotoBytes == null ? '' : _invoiceMetaLabel(retPhotoBytes!);
 
-    eErr = '';
-    escalating = true;
+  /// Clears the return form, as after a successful return.
+  void _resetReturnForm() {
+    retSelected = {};
+    retPhotoBytes = null;
+    retPhotoFilename = '';
+    retErr = '';
+  }
+
+  Future<void> submitFaultyReturn() async {
+    final serials = retSelected
+        .where((s) => damagedHeld.any((u) => u.serial == s))
+        .toList()
+      ..sort();
+    if (serials.isEmpty) {
+      retErr = 'Pick the faulty units you are returning.';
+      _notify();
+      return;
+    }
+    if (returning) return;
+
+    retErr = '';
+    returning = true;
     _notify();
 
     try {
-      final created = await repository.raiseReturn(
+      final photo = retPhotoBytes;
+      final photoPath = photo == null
+          ? null
+          : await repository.uploadFile(
+              orgId: orgId,
+              kind: 'returns',
+              bytes: photo,
+              filename: retPhotoFilename.isEmpty ? 'faulty.jpg' : retPhotoFilename,
+            );
+      final created = await repository.returnFaulty(
         orgId: orgId,
-        serial: eSerial,
-        reason: eReason,
-        evidencePath: eEvidencePath,
+        serials: serials,
+        evidencePath: photoPath,
       );
-      // There is no separate admin review step: the claim is resolved in
-      // the same flow it's raised in, via the same accept path admin would
-      // otherwise use by hand.
-      await repository.resolveReturn(created.id, accept: true);
       if (_disposed) return;
-      escalating = false;
-      eReason = '';
-      eEvidence = false;
-      eEvidencePath = '';
+      returning = false;
+      _resetReturnForm();
       damagedHeld = await repository.damagedHeldBy(orgId);
       returns = await repository.returnsFor(orgId: orgId, role: orgRole);
-      flash('Escalated to Admin · ${created.id} credit note issued');
+      final to = created.firstOrNull?.toName ?? returnTargetLabel;
+      flash(
+        'Returned ${created.length} faulty '
+        '${created.length == 1 ? 'unit' : 'units'} to $to',
+      );
+      _notify();
     } on RepositoryException catch (e) {
       if (_disposed) return;
-      escalating = false;
-      eErr = e.message;
+      returning = false;
+      retErr = e.message;
       _notify();
     }
   }
@@ -3212,9 +3293,6 @@ class AppState extends ChangeNotifier {
   }
 
   void _applyDefaultPickers() {
-    if (eSerial.isEmpty && damagedHeld.isNotEmpty) {
-      eSerial = damagedHeld.first.serial;
-    }
     if (tTo.isEmpty && distributors.isNotEmpty) tTo = distributors.first.id;
     if (dtTo.isEmpty && dealers.isNotEmpty) dtTo = dealers.first.id;
   }
@@ -3243,6 +3321,11 @@ class AppState extends ChangeNotifier {
             orgId: scopedOrg,
             role: scopedRole,
           );
+          // The faulty-units card on the distributor and dealer homes.
+          if (scopedRole != OrgRole.admin) {
+            damagedHeld = await repository.damagedHeldBy(scopedOrg);
+          }
+          faultyOwed = await repository.faultyOwed(scopedOrg);
         });
       case 'aTransfers':
         await run(() async {
@@ -3258,6 +3341,7 @@ class AppState extends ChangeNotifier {
             orgId: scopedOrg,
             role: scopedRole,
           );
+          faultyOwed = await repository.faultyOwed(scopedOrg);
         });
       case 'aDist':
         await run(() async {
@@ -3308,7 +3392,7 @@ class AppState extends ChangeNotifier {
         await run(() async {
           replacementOptions = await repository.replacementOptions(scopedOrg);
         });
-      case 'lReturnNew':
+      case 'lReturnNew' || 'dReturnNew':
         await run(() async {
           damagedHeld = await repository.damagedHeldBy(scopedOrg);
         });
@@ -3384,12 +3468,7 @@ class AppState extends ChangeNotifier {
       'to': dtTo,
       'ranges': [for (final r in dtRanges) r.toMap()],
     },
-    'escalate': {
-      'serial': eSerial,
-      'reason': eReason,
-      'evidence': eEvidence,
-      'evidencePath': eEvidencePath,
-    },
+    'faultyReturn': {'serials': retSelected.toList()},
     'replace': {'serial': rSerial, 'reason': rReason, 'new': rNew},
     'lookup': lookup,
   };
@@ -3446,11 +3525,9 @@ class AppState extends ChangeNotifier {
     dtTo = str(dt, 'to');
     dtRanges = ranges(dt);
 
-    final esc = sub('escalate');
-    eSerial = str(esc, 'serial');
-    eReason = str(esc, 'reason');
-    eEvidence = esc['evidence'] as bool? ?? false;
-    eEvidencePath = str(esc, 'evidencePath');
+    retSelected = ((sub('faultyReturn')['serials'] as List?) ?? const [])
+        .whereType<String>()
+        .toSet();
 
     final rep = sub('replace');
     rSerial = str(rep, 'serial');

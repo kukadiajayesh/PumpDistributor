@@ -50,7 +50,7 @@ class DealerDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'DAMAGED UNITS TO HANDLE',
+                'FAULTY UNITS TO RETURN',
                 style: TextStyle(
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
@@ -76,10 +76,9 @@ class DealerDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: 7),
                       child: Text(
-                        '${state.damagedHeld.where((u) => !u.escalated).length} '
-                        'to escalate · '
-                        '${state.damagedHeld.where((u) => u.escalated).length} '
-                        'escalated',
+                        state.damagedHeld.isEmpty
+                            ? 'nothing to return'
+                            : 'swapped out · return to your distributor',
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.white.withValues(alpha: 0.75),
@@ -117,7 +116,7 @@ class DealerDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
                           ),
                         ),
                         child: Text(
-                          'Escalate',
+                          'Return',
                           style: actionLabelStyle(size: 10),
                         ),
                       ),

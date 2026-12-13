@@ -127,29 +127,22 @@ void main() {
     });
   });
 
-  group('dealer escalation', () {
-    testWidgets('is accepted immediately, with no review step', (
+  group('dealer faulty return', () {
+    testWidgets('goes straight to the distributor, with no review step', (
       tester,
     ) async {
       final state = await pumpScreen(tester, 'lReturnNew');
 
-      // 06259903 is swapped out but not yet escalated in the seed.
-      state.pickDamagedHeld('06259903');
-      state.setEReason('Shaft seized');
-      state.attachEvidence();
-      await state.submitEscalation();
+      // 06259903 is swapped out and still with the dealer in the seed.
+      state.toggleReturnSerial('06259903');
+      await state.submitFaultyReturn();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(
-        state.returns
-            .firstWhere((r) => r.serial == '06259903')
-            .isAccepted,
-        isTrue,
-      );
-      expect(
-        state.damagedHeld.firstWhere((u) => u.serial == '06259903').escalated,
-        isTrue,
-      );
+      final ret = state.returns.firstWhere((r) => r.serial == '06259903');
+      expect(ret.isAccepted, isTrue);
+      expect(ret.toOrgId, isNotNull);
+      expect(state.damagedHeld.any((u) => u.serial == '06259903'), isFalse);
+      expect(state.retSelected, isEmpty);
 
       // Let the confirmation toast expire so teardown sees no pending timer.
       await tester.pump(const Duration(seconds: 3));
@@ -229,7 +222,7 @@ void main() {
       expect(find.text('06259901'), findsOneWidget);
       expect(find.text('Motor winding burnt'), findsOneWidget);
       expect(
-        find.textContaining('Sai Pump Center · 6 days ago'),
+        find.textContaining(RegExp(r'^Sai Pump Center.*· 6 days ago$')),
         findsOneWidget,
       );
     });

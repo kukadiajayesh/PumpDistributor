@@ -113,10 +113,10 @@ List<NavTabItem> _dealerTabs(AppState state) => [
     icon: AppIcons.house,
     label: 'HOME',
     screen: 'lDash',
-    // Faulty units still to escalate. The dealer has no tab of its own for
+    // Faulty units still to return. The dealer has no tab of its own for
     // these — the card on the dashboard is the way in — so the count goes on
     // HOME to call them back to it.
-    alertCount: state.damagedHeld.where((u) => !u.escalated).length,
+    alertCount: state.damagedHeld.length,
   ),
   const NavTabItem(
     icon: AppIcons.indianRupee,
@@ -425,6 +425,8 @@ class AppRouter extends StatelessWidget {
         return IncomingTransfersScreen(state: state);
       case 'dIncomingDetail':
         return IncomingTransferDetailScreen(state: state);
+      case 'dReturnNew':
+        return DealerReturnNewScreen(state: state);
       case 'dLookup':
         return DealerLookupScreen(state: state);
       case 'dNotif':

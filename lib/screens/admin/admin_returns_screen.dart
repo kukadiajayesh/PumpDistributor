@@ -14,19 +14,25 @@ class AdminReturnsScreen extends StatelessWidget with PinnedHeaderScreen {
   @override
   Widget build(BuildContext context) {
     return ScreenFrame(
-      header: const BrandHeader(eyebrow: 'Admin', title: 'Damaged returns'),
+      header: const BrandHeader(eyebrow: 'Admin', title: 'Faulty returns'),
       body: Column(
         children: [
           Expanded(
             child: state.returns.isEmpty
                 ? const EmptyState(
                     icon: AppIcons.rotateCcw,
-                    title: 'Nothing escalated',
-                    body: 'Damaged units sent up by dealers will appear here.',
+                    title: 'No faulty returns',
+                    body:
+                        'Faulty units returned by distributors (and by dealers '
+                        'to their distributors) will appear here.',
                   )
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                     children: [
+                      if (state.faultyOwed.any((o) => o.owed > 0)) ...[
+                        _OwedSummary(state: state),
+                        const SizedBox(height: 16),
+                      ],
                       for (final (i, r) in state.returns.indexed) ...[
                         EntranceIn(
                           key: ValueKey(r.id),
@@ -110,7 +116,14 @@ class _ReturnCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${item.dealerName ?? item.dealerOrgId} · ${item.ageLabel}',
+                    [
+                      item.toOrgId == null
+                          ? (item.dealerName ?? item.dealerOrgId)
+                          : '${item.dealerName ?? item.dealerOrgId} → '
+                                '${item.toName ?? item.toOrgId}',
+                      if (item.modelLabel != null) item.modelLabel!,
+                      item.ageLabel,
+                    ].join(' · '),
                     style: const TextStyle(
                       fontSize: 11,
                       color: AppColors.textSecondary,
@@ -121,6 +134,58 @@ class _ReturnCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// Replacements Admin still owes distributors for the faulty units they
+/// returned, per product type.
+class _OwedSummary extends StatelessWidget {
+  const _OwedSummary({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final owed = state.faultyOwed.where((o) => o.owed > 0).toList();
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.orange.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.orange.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Replacements to send',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppColors.orangeDark,
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (final o in owed)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '${o.orgName}: ${o.owed} × ${o.typeLabel}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+          const SizedBox(height: 10),
+          OutlinePillButton(
+            label: 'Send with a new sale',
+            height: 42,
+            onPressed: () => state.go('aTransferNew'),
+          ),
+        ],
       ),
     );
   }

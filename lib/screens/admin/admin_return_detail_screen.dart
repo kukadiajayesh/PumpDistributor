@@ -3,6 +3,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/upload_toggle.dart';
 import '../../theme/app_motion.dart';
 
 class AdminReturnDetailScreen extends StatelessWidget with PinnedHeaderScreen {
@@ -98,7 +99,7 @@ class AdminReturnDetailScreen extends StatelessWidget with PinnedHeaderScreen {
                             padding: EdgeInsets.symmetric(vertical: 14),
                             child: Divider(height: 1),
                           ),
-                          _kv('Escalated by', item.dealerLine),
+                          _kv('Returned by', item.dealerLine),
                           const SizedBox(height: 9),
                           _kv('Under distributor', item.distributorLine),
                           const SizedBox(height: 9),
@@ -114,6 +115,14 @@ class AdminReturnDetailScreen extends StatelessWidget with PinnedHeaderScreen {
                         ],
                       ),
                     ),
+                    if (item.evidencePath != null) ...[
+                      const SizedBox(height: 12),
+                      InvoiceImageCard(
+                        title: 'Photo of faulty units',
+                        invoicePath: 'upload:${item.evidencePath}',
+                        loadImage: state.loadInvoiceImage,
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     AppCard(
                       child: Column(

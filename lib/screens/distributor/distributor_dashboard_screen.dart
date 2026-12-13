@@ -69,6 +69,14 @@ class DistributorDashboardScreen extends StatelessWidget
                         ],
                       ),
                     ),
+                    if (state.damagedHeld.isNotEmpty ||
+                        state.faultyOwed.any((o) => o.owed > 0)) ...[
+                      const SizedBox(height: 16),
+                      EntranceIn(
+                        index: 1,
+                        child: FaultyUnitsCard(state: state),
+                      ),
+                    ],
                     const SizedBox(height: 22),
                     const EntranceIn(
                       index: 1,
@@ -220,6 +228,75 @@ class DistributorDashboardScreen extends StatelessWidget
                 ),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Faulty units on the distributor's hands (to return to Admin) and
+/// replacements it still owes its dealers.
+class FaultyUnitsCard extends StatelessWidget {
+  const FaultyUnitsCard({super.key, required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final held = state.damagedHeld.length;
+    final owed = state.faultyOwed.fold<int>(0, (sum, o) => sum + o.owed);
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const EyebrowLabel('Faulty units'),
+          const SizedBox(height: 8),
+          Text(
+            [
+              '$held with you to return to Admin',
+              if (owed > 0)
+                '$owed ${owed == 1 ? 'replacement' : 'replacements'} owed to dealers',
+            ].join(' · '),
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textPrimary,
+              height: 1.5,
+            ),
+          ),
+          for (final o in state.faultyOwed.where((o) => o.owed > 0)) ...[
+            const SizedBox(height: 4),
+            Text(
+              '${o.orgName}: ${o.owed} × ${o.typeLabel}',
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (held > 0)
+                Expanded(
+                  child: PrimaryPillButton(
+                    label: 'Return to Admin',
+                    height: 42,
+                    fontSize: 10,
+                    onPressed: () => state.go('dReturnNew'),
+                  ),
+                ),
+              if (held > 0 && owed > 0) const SizedBox(width: 10),
+              if (owed > 0)
+                Expanded(
+                  child: OutlinePillButton(
+                    label: 'Send replacements',
+                    height: 42,
+                    fontSize: 10,
+                    onPressed: () => state.go('dTransferNew'),
+                  ),
+                ),
+            ],
           ),
         ],
       ),

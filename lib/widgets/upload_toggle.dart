@@ -129,7 +129,14 @@ class AttachedFileTile extends StatelessWidget {
                     height: 56,
                     child: previewBytes == null
                         ? null
-                        : Image.memory(previewBytes!, fit: BoxFit.cover),
+                        : Image.memory(
+                            previewBytes!,
+                            // Keyed on the bytes: a new photo is never shown
+                            // as the one picked before it.
+                            key: ObjectKey(previewBytes),
+                            fit: BoxFit.cover,
+                            gaplessPlayback: false,
+                          ),
                   ),
                 ),
               ),
@@ -200,7 +207,11 @@ class InvoiceAttachSection extends StatelessWidget {
     required this.onTakePhoto,
     required this.onChoosePhoto,
     required this.onClear,
+    this.photoName = 'Invoice photo',
   });
+
+  /// What the photo is, for the attached tile and the source sheet title.
+  final String photoName;
 
   /// The cropped, compressed photo, held locally — nothing is uploaded to
   /// the `transfer-invoices` bucket until the transfer itself is submitted,
@@ -222,7 +233,7 @@ class InvoiceAttachSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AttachedFileTile(
-            name: 'Invoice photo',
+            name: photoName,
             meta: invoiceMeta,
             onClear: onClear,
             previewBytes: bytes,
@@ -290,8 +301,8 @@ class InvoiceAttachSection extends StatelessWidget {
               children: [
                 const SheetDragHandle(),
                 const SizedBox(height: 14),
-                const Text(
-                  'Add invoice photo',
+                Text(
+                  'Add ${photoName.toLowerCase()}',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
@@ -386,8 +397,10 @@ class InvoiceImageCard extends StatelessWidget {
     super.key,
     required this.invoicePath,
     required this.loadImage,
+    this.title = 'Attached invoice',
   });
 
+  final String title;
   final String? invoicePath;
   final Future<Uint8List?> Function(String path) loadImage;
 
@@ -400,7 +413,7 @@ class InvoiceImageCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const EyebrowLabel('Attached invoice'),
+          EyebrowLabel(title),
           const SizedBox(height: 10),
           FutureBuilder<Uint8List?>(
             future: loadImage(path),
@@ -434,7 +447,11 @@ class InvoiceImageCard extends StatelessWidget {
                                 color: AppColors.textSecondary,
                               ),
                             )
-                          : Image.memory(bytes, fit: BoxFit.contain),
+                          : Image.memory(
+                            bytes,
+                            key: ObjectKey(bytes),
+                            fit: BoxFit.contain,
+                          ),
                     ),
                   ),
                 ),
