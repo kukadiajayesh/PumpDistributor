@@ -58,7 +58,10 @@ class AdminTransferDetailScreen extends StatelessWidget
             ),
             const SizedBox(height: 14),
             Text(
-              '${transfer.qty} units',
+              [
+                '${transfer.qty} units',
+                if (transfer.isReplacement) 'replacement',
+              ].join(' · '),
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
@@ -74,6 +77,17 @@ class AdminTransferDetailScreen extends StatelessWidget
                 color: Colors.white.withValues(alpha: 0.85),
               ),
             ),
+            if (transfer.modelLabel != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                transfer.modelLabel!,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.85),
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               [

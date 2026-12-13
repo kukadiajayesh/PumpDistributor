@@ -129,7 +129,11 @@ class _IncomingCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '${transfer.qty} units',
+                        [
+                          '${transfer.qty} units',
+                          if (transfer.modelLabel != null) transfer.modelLabel!,
+                          if (transfer.isReplacement) 'Replacement',
+                        ].join(' · '),
                         style: const TextStyle(
                           fontSize: 11,
                           color: AppColors.textSecondary,

@@ -37,6 +37,61 @@ enum OrgPickerTarget { distributor, dealer }
 /// which one to write back to.
 enum OrgPickerPurpose { transferTarget, salesFilter }
 
+/// Which sale-to-org form a range edit applies to.
+enum SaleForm { admin, distributor }
+
+/// One serial range being typed on a sale form. Mutable and identified by
+/// [id] so each row keeps its own text fields across rebuilds.
+class RangeDraft {
+  RangeDraft({
+    this.start = '',
+    this.end = '',
+    this.modelCode,
+    this.replacement = false,
+    this.replacesModel,
+  }) : id = _nextId++;
+
+  static int _nextId = 0;
+
+  final int id;
+  String start;
+  String end;
+  String? modelCode;
+
+  /// Sent to replace faulty units the receiver returned.
+  bool replacement;
+
+  /// Product type of the faulty units this range clears ('' when they never
+  /// had one). Fixed when the range is added from the owed panel.
+  String? replacesModel;
+
+  bool get isBlank => start.isEmpty && end.isEmpty;
+
+  /// Units in the range, or 0 while it is incomplete or reversed.
+  int get count {
+    if (start.length != 8 || end.length != 8) return 0;
+    final s = int.tryParse(start), e = int.tryParse(end);
+    if (s == null || e == null || e < s) return 0;
+    return e - s + 1;
+  }
+
+  Map<String, dynamic> toMap() => {
+    'start': start,
+    'end': end,
+    'model': modelCode,
+    'replacement': replacement,
+    'replaces': replacesModel,
+  };
+
+  static RangeDraft fromMap(Map<String, dynamic> m) => RangeDraft(
+    start: m['start'] as String? ?? '',
+    end: m['end'] as String? ?? '',
+    modelCode: m['model'] as String?,
+    replacement: m['replacement'] as bool? ?? false,
+    replacesModel: m['replaces'] as String?,
+  );
+}
+
 /// `'Photo · N KB'` — shared display label for a locally-held transfer
 /// invoice, before and after upload.
 String _invoiceMetaLabel(Uint8List bytes) =>
@@ -1234,8 +1289,10 @@ class AppState extends ChangeNotifier {
       case OrgPickerPurpose.transferTarget:
         switch (orgPicker) {
           case OrgPickerTarget.distributor:
+            if (id != tTo) _dropReplacementRanges(SaleForm.admin);
             tTo = id;
           case OrgPickerTarget.dealer:
+            if (id != dtTo) _dropReplacementRanges(SaleForm.distributor);
             dtTo = id;
           case null:
             break;
@@ -1500,7 +1557,13 @@ class AppState extends ChangeNotifier {
   // Starts empty so `_applyDefaultPickers` seeds it from the real directory
   // once loaded — a hardcoded id here would be a fixture from the in-memory
   // repository, not a real org, and would fail the FK check on submit.
-  String tTo = '', tStart = '', tEnd = '', tErr = '';
+  String tTo = '', tErr = '';
+
+  /// Serial ranges on the admin sale form; always at least one.
+  List<RangeDraft> tRanges = [RangeDraft()];
+
+  String get tStart => tRanges.first.start;
+  String get tEnd => tRanges.first.end;
   String tInvoiceErr = '';
   bool tAttachingInvoice = false;
 
@@ -1547,19 +1610,186 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setTStart(String v) {
-    tStart = v;
-    notifyListeners();
-  }
-
-  void setTEnd(String v) {
-    tEnd = v;
-    notifyListeners();
-  }
+  /// Shortcuts for the first range, kept for single-range callers.
+  void setTStart(String v) => setRangeStart(SaleForm.admin, tRanges.first.id, v);
+  void setTEnd(String v) => setRangeEnd(SaleForm.admin, tRanges.first.id, v);
 
   void setTTo(String id) {
+    if (id != tTo) _dropReplacementRanges(SaleForm.admin);
     tTo = id;
     notifyListeners();
+  }
+
+  // ---- shared: serial ranges on a sale to a distributor/dealer --------------
+
+  /// Faulty units returned to this org, and what is still owed back.
+  List<FaultyOwed> faultyOwed = const [];
+
+  /// Replacements this org still owes [orgId], one row per product type.
+  List<FaultyOwed> owedTo(String orgId) =>
+      faultyOwed.where((o) => o.orgId == orgId && o.owed > 0).toList();
+
+  List<RangeDraft> rangesFor(SaleForm form) =>
+      form == SaleForm.admin ? tRanges : dtRanges;
+
+  void _setRanges(SaleForm form, List<RangeDraft> ranges) {
+    if (form == SaleForm.admin) {
+      tRanges = ranges;
+    } else {
+      dtRanges = ranges;
+    }
+  }
+
+  String _recipientOf(SaleForm form) => form == SaleForm.admin ? tTo : dtTo;
+
+  void _clearRangeError(SaleForm form) {
+    if (form == SaleForm.admin) {
+      tErr = '';
+    } else {
+      dtErr = '';
+    }
+  }
+
+  RangeDraft? _range(SaleForm form, int id) =>
+      rangesFor(form).where((r) => r.id == id).firstOrNull;
+
+  void setRangeStart(SaleForm form, int id, String v) {
+    _range(form, id)?.start = v.trim();
+    notifyListeners();
+  }
+
+  void setRangeEnd(SaleForm form, int id, String v) {
+    _range(form, id)?.end = v.trim();
+    notifyListeners();
+  }
+
+  void setRangeModel(SaleForm form, int id, String? code) {
+    final range = _range(form, id);
+    // A replacement for a typed faulty unit keeps that type.
+    if (range == null || (range.replacement && (range.replacesModel ?? '') != '')) {
+      return;
+    }
+    range.modelCode = code;
+    _clearRangeError(form);
+    notifyListeners();
+  }
+
+  void addRange(SaleForm form) {
+    final ranges = rangesFor(form);
+    // Start the new row on the type used last — most sales are one type.
+    final lastType = ranges.where((r) => !r.replacement).lastOrNull?.modelCode;
+    _setRanges(form, [...ranges, RangeDraft(modelCode: lastType)]);
+    notifyListeners();
+  }
+
+  /// Adds a range that replaces [owed]'s faulty units, with its product type
+  /// fixed to theirs.
+  void addReplacementRange(SaleForm form, FaultyOwed owed) {
+    final ranges = rangesFor(form);
+    final fresh = RangeDraft(
+      modelCode: owed.modelCode,
+      replacement: true,
+      replacesModel: owed.modelCode ?? '',
+    );
+    // Fill an untouched first row rather than leaving an empty one above.
+    final keep = ranges.length == 1 && ranges.first.isBlank && !ranges.first.replacement
+        ? <RangeDraft>[]
+        : ranges;
+    _setRanges(form, [...keep, fresh]);
+    notifyListeners();
+  }
+
+  void removeRange(SaleForm form, int id) {
+    final remaining = rangesFor(form).where((r) => r.id != id).toList();
+    _setRanges(form, remaining.isEmpty ? [RangeDraft()] : remaining);
+    _clearRangeError(form);
+    notifyListeners();
+  }
+
+  /// Replacement rows belong to one recipient's faulty units; picking someone
+  /// else makes them meaningless.
+  void _dropReplacementRanges(SaleForm form) {
+    final kept = rangesFor(form).where((r) => !r.replacement).toList();
+    _setRanges(form, kept.isEmpty ? [RangeDraft()] : kept);
+  }
+
+  /// Replacement units already on the form for [owed]'s product type.
+  int replacementOnForm(SaleForm form, FaultyOwed owed) => rangesFor(form)
+      .where((r) => r.replacement && (r.replacesModel ?? '') == (owed.modelCode ?? ''))
+      .fold(0, (sum, r) => sum + r.count);
+
+  /// Total units across every complete range on the form.
+  int rangesTotal(SaleForm form) =>
+      rangesFor(form).fold(0, (sum, r) => sum + r.count);
+
+  /// Checks the form's ranges and returns the ones to send, or an error.
+  ({List<TransferRangeInput> ranges, String? error}) _validatedRanges(
+    SaleForm form,
+  ) {
+    final drafts = rangesFor(form).where((r) => !r.isBlank).toList();
+    if (drafts.isEmpty) {
+      return (ranges: const [], error: 'Add at least one serial range.');
+    }
+    final out = <TransferRangeInput>[];
+    for (final (i, d) in drafts.indexed) {
+      final label = drafts.length == 1 ? 'The range' : 'Range ${i + 1}';
+      if (!isValidSerial(d.start) || !isValidSerial(d.end)) {
+        return (ranges: const [], error: 'Serials are 8 digits, e.g. 06260001.');
+      }
+      if (int.parse(d.end) < int.parse(d.start)) {
+        return (
+          ranges: const [],
+          error: '$label ends lower than it starts. Swap them around.',
+        );
+      }
+      if (d.modelCode == null || productTypeByCode(d.modelCode) == null) {
+        return (ranges: const [], error: 'Pick a product type for ${label.toLowerCase()}.');
+      }
+      out.add(
+        TransferRangeInput(
+          start: d.start,
+          end: d.end,
+          modelCode: d.modelCode!,
+          replacement: d.replacement,
+          replacesModel: d.replacesModel,
+        ),
+      );
+    }
+    // Two ranges covering the same serial would send it twice.
+    final sorted = [...out]..sort((a, b) => a.start.compareTo(b.start));
+    for (var i = 1; i < sorted.length; i++) {
+      if (sorted[i].start.compareTo(sorted[i - 1].end) <= 0) {
+        return (
+          ranges: const [],
+          error:
+              'Ranges ${sorted[i - 1].start}–${sorted[i - 1].end} and '
+              '${sorted[i].start}–${sorted[i].end} overlap.',
+        );
+      }
+    }
+    for (final owed in owedTo(_recipientOf(form))) {
+      final onForm = replacementOnForm(form, owed);
+      if (onForm > owed.owed) {
+        return (
+          ranges: const [],
+          error:
+              '${owed.typeLabel}: $onForm replacement units added, but only '
+              '${owed.owed} faulty ${owed.owed == 1 ? 'unit is' : 'units are'} owed.',
+        );
+      }
+    }
+    return (ranges: out, error: null);
+  }
+
+  Future<void> _reloadFaultyOwed() async {
+    try {
+      final owed = await repository.faultyOwed(orgId);
+      if (_disposed) return;
+      faultyOwed = owed;
+      _notify();
+    } on RepositoryException {
+      // Keeps the last copy; the server re-checks replacement counts anyway.
+    }
   }
 
   OrgSummary? get tToOrg => distributors.where((o) => o.id == tTo).firstOrNull;
@@ -1601,19 +1831,18 @@ class AppState extends ChangeNotifier {
 
   bool creatingTransfer = false;
 
+  /// The ranges sent by the last admin sale, for the confirmation screen.
+  List<TransferRecord> lastBatch = const [];
+
   Future<void> createTransfer() async {
     if (tTo.isEmpty || tToOrg == null) {
       tErr = 'Pick a distributor to send to.';
       _notify();
       return;
     }
-    if (!isValidSerial(tStart) || !isValidSerial(tEnd)) {
-      tErr = 'Serials are 8 digits, e.g. 06260001.';
-      _notify();
-      return;
-    }
-    if (int.parse(tEnd) < int.parse(tStart)) {
-      tErr = 'End serial is lower than the start serial. Swap them around.';
+    final checked = _validatedRanges(SaleForm.admin);
+    if (checked.error != null) {
+      tErr = checked.error!;
       _notify();
       return;
     }
@@ -1639,43 +1868,43 @@ class AppState extends ChangeNotifier {
           ? null
           : _invoiceMetaLabel(invoiceBytes);
 
-      // Whether the whole range is actually free to send is the database's
-      // call, not the client's — it checks every serial in one statement.
-      // Admin ships and the receiver's confirmation happen in the same step
-      // (see create_transfer() in supabase/schema.sql), so this always comes
-      // back already delivered.
-      final created = await repository.createTransfer(
+      // Every range goes in one call, so either all of them land or none.
+      final created = await repository.createTransferBatch(
         fromOrgId: orgId,
         toOrgId: tTo,
-        serialStart: tStart,
-        serialEnd: tEnd,
+        ranges: checked.ranges,
         invoicePath: invoicePath,
         invoiceMeta: invoiceMeta,
       );
       if (_disposed) return;
       creatingTransfer = false;
-      selectedTransfer = created;
-      tStart = tEnd = '';
+      // Every field on the form starts over for the next sale.
+      tTo = '';
+      tRanges = [RangeDraft()];
       tInvoiceBytes = null;
       tInvoiceFilename = '';
+      tInvoiceErr = '';
       // Ownership already moved, so admin's own stock and the distributor's
       // count in the directory are both stale until this lands.
       final refreshed = await Future.wait([
         repository.stockFor(orgId),
         repository.directory(OrgRole.distributor),
         repository.transfersFrom(orgId),
+        repository.faultyOwed(orgId),
       ]);
       if (_disposed) return;
       stock = refreshed[0] as StockSnapshot;
       distributors = refreshed[1] as List<OrgSummary>;
       transfers = refreshed[2] as List<TransferRecord>;
-      // The RPC result is a bare `transfers` row with no joined org names —
-      // swap in the refreshed list's copy, which carries to_org/from_org
-      // through `_transferSelect`, so the done screen has something to show.
-      selectedTransfer = transfers.firstWhere(
-        (t) => t.id == created.id,
-        orElse: () => created,
-      );
+      faultyOwed = refreshed[3] as List<FaultyOwed>;
+      // The RPC rows carry no joined org names — swap in the refreshed list's
+      // copies, which do, so the done screen has something to show.
+      final ids = created.map((t) => t.id).toSet();
+      final withNames = transfers.where((t) => ids.contains(t.id)).toList();
+      lastBatch = withNames.length == created.length ? withNames : created;
+      lastBatch = [...lastBatch]
+        ..sort((a, b) => a.serialStart.compareTo(b.serialStart));
+      selectedTransfer = lastBatch.first;
       go('aTransferDone');
     } on RepositoryException catch (e) {
       if (_disposed) return;
@@ -2153,7 +2382,13 @@ class AppState extends ChangeNotifier {
   // Starts empty so `_applyDefaultPickers` seeds it from the real directory
   // once loaded — a hardcoded id here would be a fixture from the in-memory
   // repository, not a real org, and would fail the FK check on submit.
-  String dtTo = '', dtStart = '', dtEnd = '', dtErr = '';
+  String dtTo = '', dtErr = '';
+
+  /// Serial ranges on the distributor sale form; always at least one.
+  List<RangeDraft> dtRanges = [RangeDraft()];
+
+  String get dtStart => dtRanges.first.start;
+  String get dtEnd => dtRanges.first.end;
   String dtInvoiceErr = '';
   bool dtAttachingInvoice = false;
 
@@ -2196,17 +2431,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setDtStart(String v) {
-    dtStart = v;
-    notifyListeners();
-  }
-
-  void setDtEnd(String v) {
-    dtEnd = v;
-    notifyListeners();
-  }
+  void setDtStart(String v) =>
+      setRangeStart(SaleForm.distributor, dtRanges.first.id, v);
+  void setDtEnd(String v) =>
+      setRangeEnd(SaleForm.distributor, dtRanges.first.id, v);
 
   void setDtTo(String id) {
+    if (id != dtTo) _dropReplacementRanges(SaleForm.distributor);
     dtTo = id;
     notifyListeners();
   }
@@ -2230,13 +2461,9 @@ class AppState extends ChangeNotifier {
       _notify();
       return;
     }
-    if (!isValidSerial(dtStart) || !isValidSerial(dtEnd)) {
-      dtErr = 'Serials are 8 digits, e.g. 06260001.';
-      _notify();
-      return;
-    }
-    if (int.parse(dtEnd) < int.parse(dtStart)) {
-      dtErr = 'End serial is lower than the start serial.';
+    final checked = _validatedRanges(SaleForm.distributor);
+    if (checked.error != null) {
+      dtErr = checked.error!;
       _notify();
       return;
     }
@@ -2260,11 +2487,10 @@ class AppState extends ChangeNotifier {
           ? null
           : _invoiceMetaLabel(invoiceBytes);
 
-      await repository.createTransfer(
+      final created = await repository.createTransferBatch(
         fromOrgId: orgId,
         toOrgId: dtTo,
-        serialStart: dtStart,
-        serialEnd: dtEnd,
+        ranges: checked.ranges,
         invoicePath: invoicePath,
         invoiceMeta: invoiceMeta,
       );
@@ -2274,12 +2500,19 @@ class AppState extends ChangeNotifier {
           .where((d) => d.id == dtTo)
           .map((d) => d.name)
           .firstOrNull;
-      dtStart = dtEnd = '';
+      final units = created.fold<int>(0, (sum, t) => sum + t.qty);
+      dtTo = '';
+      dtRanges = [RangeDraft()];
       dtInvoiceBytes = null;
       dtInvoiceFilename = '';
+      dtInvoiceErr = '';
       await refreshStock();
       transfers = await repository.transfersFrom(orgId);
-      flash('Sent to ${dealerName ?? dtTo} · now in their stock');
+      unawaited(_reloadFaultyOwed());
+      flash(
+        'Sent $units ${units == 1 ? 'unit' : 'units'} to '
+        '${dealerName ?? 'dealer'} · now in their stock',
+      );
       go('dStock');
     } on RepositoryException catch (e) {
       if (_disposed) return;
@@ -2915,6 +3148,7 @@ class AppState extends ChangeNotifier {
         repository.salesByMonth(orgId: scopedOrg, role: scopedRole),
         repository.transfersTo(scopedOrg),
         repository.productTypes(),
+        repository.faultyOwed(scopedOrg),
       ]);
 
       if (_disposed || seq != _loadSeq) return;
@@ -2934,6 +3168,7 @@ class AppState extends ChangeNotifier {
       salesChart = results[12] as List<MonthlySales>;
       incomingTransfers = results[13] as List<TransferRecord>;
       productTypes = results[14] as List<ProductType>;
+      faultyOwed = results[15] as List<FaultyOwed>;
 
       _applyDefaultSelections();
     } on RepositoryException catch (e) {
@@ -3026,6 +3261,13 @@ class AppState extends ChangeNotifier {
         await run(() async {
           dealers = await repository.directory(OrgRole.dealer);
         });
+        if (screen == 'dTransferNew') {
+          await Future.wait([
+            _reloadProductTypes(),
+            _reloadFaultyOwed(),
+            refreshStock(),
+          ]);
+        }
       case 'aSales':
         await run(() async {
           networkSales = await repository.networkSales(
@@ -3054,6 +3296,8 @@ class AppState extends ChangeNotifier {
         await refreshStock();
       case 'aTypes':
         await _reloadProductTypes();
+      case 'aTransferNew':
+        await Future.wait([_reloadProductTypes(), _reloadFaultyOwed()]);
       case 'lRep2':
         await run(() async {
           replacementOptions = await repository.replacementOptions(scopedOrg);
@@ -3126,8 +3370,14 @@ class AppState extends ChangeNotifier {
       'place': ddPlace,
       'gst': ddGst,
     },
-    'transferNew': {'to': tTo, 'start': tStart, 'end': tEnd},
-    'dealerTransfer': {'to': dtTo, 'start': dtStart, 'end': dtEnd},
+    'transferNew': {
+      'to': tTo,
+      'ranges': [for (final r in tRanges) r.toMap()],
+    },
+    'dealerTransfer': {
+      'to': dtTo,
+      'ranges': [for (final r in dtRanges) r.toMap()],
+    },
     'escalate': {
       'serial': eSerial,
       'reason': eReason,
@@ -3172,15 +3422,23 @@ class AppState extends ChangeNotifier {
     ddPlace = str(dd, 'place');
     ddGst = str(dd, 'gst');
 
+    List<RangeDraft> ranges(Map<String, dynamic> m) {
+      final list = (m['ranges'] as List?)
+          ?.whereType<Map>()
+          .map((r) => RangeDraft.fromMap(r.cast<String, dynamic>()))
+          .toList();
+      if (list != null && list.isNotEmpty) return list;
+      // Payloads saved before multi-range sales held one start/end pair.
+      return [RangeDraft(start: str(m, 'start'), end: str(m, 'end'))];
+    }
+
     final tn = sub('transferNew');
     tTo = str(tn, 'to');
-    tStart = str(tn, 'start');
-    tEnd = str(tn, 'end');
+    tRanges = ranges(tn);
 
     final dt = sub('dealerTransfer');
     dtTo = str(dt, 'to');
-    dtStart = str(dt, 'start');
-    dtEnd = str(dt, 'end');
+    dtRanges = ranges(dt);
 
     final esc = sub('escalate');
     eSerial = str(esc, 'serial');

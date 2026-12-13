@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../widgets/sale_ranges.dart';
 import '../../widgets/upload_toggle.dart';
 import '../../theme/app_motion.dart';
 
@@ -19,22 +20,6 @@ class DistributorTransferNewScreen extends StatefulWidget
 
 class _DistributorTransferNewScreenState
     extends State<DistributorTransferNewScreen> {
-  late final TextEditingController _start, _end;
-
-  @override
-  void initState() {
-    super.initState();
-    _start = TextEditingController(text: widget.state.dtStart);
-    _end = TextEditingController(text: widget.state.dtEnd);
-  }
-
-  @override
-  void dispose() {
-    _start.dispose();
-    _end.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
@@ -59,19 +44,25 @@ class _DistributorTransferNewScreenState
                         : '${s.dtToOrg!.place} · ${s.dtToOrg!.stockCount} in stock',
                     onTap: s.openDealerPicker,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 16),
+                  if (s.dtTo.isNotEmpty)
+                    OwedReplacementsPanel(
+                      state: s,
+                      form: SaleForm.distributor,
+                      recipientId: s.dtTo,
+                    ),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      const EyebrowLabel('Serial range'),
+                      const EyebrowLabel('Serial ranges'),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          // Shows the block the dealer can actually draw from,
-                          // so the range hint matches real holdings.
+                          // The blocks this distributor can actually draw
+                          // from, so the ranges typed match real holdings.
                           s.stockRanges.isEmpty
                               ? 'No stock available'
-                              : 'Available ${s.stockRanges.first.rangeLabel}',
+                              : '${s.stockCount} in stock',
                           textAlign: TextAlign.right,
                           style: const TextStyle(
                             fontSize: 11,
@@ -82,85 +73,23 @@ class _DistributorTransferNewScreenState
                       ),
                     ],
                   ),
-                  const SizedBox(height: 9),
-                  PlainField(
-                    controller: _start,
-                    placeholder: 'From 06260001',
-                    mono: true,
-                    height: 52,
-                    fontSize: 17,
-                    error: s.dtErr.isNotEmpty,
-                    keyboardType: TextInputType.number,
-                    onChanged: s.setDtStart,
-                  ),
-                  const SizedBox(height: 8),
-                  PlainField(
-                    controller: _end,
-                    placeholder: 'To 06260050',
-                    mono: true,
-                    height: 52,
-                    fontSize: 17,
-                    error: s.dtErr.isNotEmpty,
-                    keyboardType: TextInputType.number,
-                    onChanged: s.setDtEnd,
-                  ),
-                  if (s.dtCount != '—') ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.pageBackground,
-                        borderRadius: BorderRadius.circular(AppRadii.sm),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Units to send',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          Text(
-                            s.dtCount,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.forest,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (s.dtSerials.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                  if (s.stockRanges.isNotEmpty) ...[
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        for (final serial in s.dtSerials)
-                          SerialChip(text: serial),
+                        for (final r in s.stockRanges.take(6))
+                          SerialChip(text: r.rangeLabel),
                       ],
                     ),
-                    if (s.dtSerialsRemaining > 0) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        '+ ${s.dtSerialsRemaining} more serial'
-                        '${s.dtSerialsRemaining == 1 ? '' : 's'} not shown',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.gold,
-                        ),
-                      ),
-                    ],
                   ],
+                  const SizedBox(height: 10),
+                  SaleRangesEditor(
+                    state: s,
+                    form: SaleForm.distributor,
+                    error: s.dtErr.isNotEmpty,
+                  ),
                   const SizedBox(height: 18),
                   const EyebrowLabel('Invoice (optional)'),
                   const SizedBox(height: 9),

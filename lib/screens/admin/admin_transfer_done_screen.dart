@@ -26,6 +26,12 @@ class AdminTransferDoneScreen extends StatelessWidget {
       );
     }
 
+    // Every range sent in the same submission, oldest serial first.
+    final batch = state.lastBatch.any((t) => t.id == transfer.id)
+        ? state.lastBatch
+        : [transfer];
+    final units = batch.fold<int>(0, (sum, t) => sum + t.qty);
+
     return Container(
       color: AppColors.forest,
       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -62,7 +68,7 @@ class AdminTransferDoneScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                '${transfer.qty} units are now with '
+                '$units ${units == 1 ? 'unit is' : 'units are'} now with '
                 '${transfer.toName ?? transfer.toOrgId}.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -94,10 +100,12 @@ class AdminTransferDoneScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const EyebrowLabel('Transfer ID'),
+                    EyebrowLabel(batch.length > 1 ? 'Transfer IDs' : 'Transfer ID'),
                     const SizedBox(height: 8),
                     Text(
-                      transfer.id,
+                      batch.length > 1
+                          ? '${batch.first.id} – ${batch.last.id}'
+                          : transfer.id,
                       style: monoStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
@@ -108,7 +116,31 @@ class AdminTransferDoneScreen extends StatelessWidget {
                       padding: EdgeInsets.symmetric(vertical: 14),
                       child: Divider(height: 1),
                     ),
-                    KeyValueRow(label: 'Range', value: transfer.rangeLabel, mono: true),
+                    for (final (i, t) in batch.indexed) ...[
+                      if (i > 0) const SizedBox(height: 10),
+                      KeyValueRow(
+                        label: t.isReplacement
+                            ? 'Replacement · ${t.qty}'
+                            : batch.length > 1
+                            ? 'Range ${i + 1} · ${t.qty}'
+                            : 'Range · ${t.qty}',
+                        value: t.rangeLabel,
+                        mono: true,
+                      ),
+                      if (t.modelLabel != null) ...[
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            t.modelLabel!,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 14),
                       child: Divider(height: 1),

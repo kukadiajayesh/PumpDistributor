@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../widgets/sale_ranges.dart';
 import '../../widgets/upload_toggle.dart';
 import '../../theme/app_motion.dart';
 
@@ -16,22 +17,6 @@ class AdminTransferNewScreen extends StatefulWidget with PinnedHeaderScreen {
 }
 
 class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
-  late final TextEditingController _start, _end;
-
-  @override
-  void initState() {
-    super.initState();
-    _start = TextEditingController(text: widget.state.tStart);
-    _end = TextEditingController(text: widget.state.tEnd);
-  }
-
-  @override
-  void dispose() {
-    _start.dispose();
-    _end.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
@@ -56,87 +41,20 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                         : '${s.tToOrg!.place} · ${s.tToOrg!.stockCount} in stock',
                     onTap: s.openDistributorPicker,
                   ),
-                  const SizedBox(height: 10),
-                  const EyebrowLabel('Serial number range'),
+                  const SizedBox(height: 16),
+                  if (s.tTo.isNotEmpty)
+                    OwedReplacementsPanel(
+                      state: s,
+                      form: SaleForm.admin,
+                      recipientId: s.tTo,
+                    ),
+                  const EyebrowLabel('Serial ranges'),
                   const SizedBox(height: 9),
-                  PlainField(
-                    controller: _start,
-                    placeholder: 'From 06260001',
-                    mono: true,
-                    height: 52,
-                    fontSize: 17,
+                  SaleRangesEditor(
+                    state: s,
+                    form: SaleForm.admin,
                     error: s.tErr.isNotEmpty,
-                    keyboardType: TextInputType.number,
-                    onChanged: s.setTStart,
                   ),
-                  const SizedBox(height: 8),
-                  PlainField(
-                    controller: _end,
-                    placeholder: 'To 06260100',
-                    mono: true,
-                    height: 52,
-                    fontSize: 17,
-                    error: s.tErr.isNotEmpty,
-                    keyboardType: TextInputType.number,
-                    onChanged: s.setTEnd,
-                  ),
-                  if (s.tCount != '—') ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.pageBackground,
-                        borderRadius: BorderRadius.circular(AppRadii.sm),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Units in this range',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          Text(
-                            s.tCount,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.forest,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (s.tSerials.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final serial in s.tSerials)
-                          SerialChip(text: serial),
-                      ],
-                    ),
-                    if (s.tSerialsRemaining > 0) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        '+ ${s.tSerialsRemaining} more serial'
-                        '${s.tSerialsRemaining == 1 ? '' : 's'} not shown',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.gold,
-                        ),
-                      ),
-                    ],
-                  ],
                   const SizedBox(height: 18),
                   const EyebrowLabel('Invoice (optional)'),
                   const SizedBox(height: 9),
@@ -153,7 +71,7 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                   const InfoCard(
                     title: 'How ranges work',
                     body:
-                        'As the manufacturer, Admin can send any serial range with no ownership check or size limit — units already sold, returned or replaced are the only ones left untouched.',
+                        'Add one range per block of serials, each with its product type. As the manufacturer, Admin can send any range with no ownership check — units already sold, returned or replaced are left untouched.',
                   ),
                 ],
               ),
@@ -176,7 +94,7 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                   const SizedBox(height: 12),
                 ],
                 PrimaryPillButton(
-                  label: s.creatingTransfer ? 'Creating…' : 'Create transfer',
+                  label: s.creatingTransfer ? 'Sending…' : 'Send stock',
                   loading: s.creatingTransfer,
                   onPressed: s.creatingTransfer ? null : s.createTransfer,
                 ),

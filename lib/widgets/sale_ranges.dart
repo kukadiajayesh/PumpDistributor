@@ -1,0 +1,391 @@
+import 'package:flutter/material.dart';
+import '../models/product_type.dart';
+import '../state/app_state.dart';
+import '../theme/app_icons.dart';
+import '../theme/app_theme.dart';
+import 'common.dart';
+import 'inputs.dart';
+
+/// Faulty units the selected buyer returned and is still owed, each with a
+/// button that adds a like-for-like replacement range to the sale.
+class OwedReplacementsPanel extends StatelessWidget {
+  const OwedReplacementsPanel({
+    super.key,
+    required this.state,
+    required this.form,
+    required this.recipientId,
+  });
+
+  final AppState state;
+  final SaleForm form;
+  final String recipientId;
+
+  @override
+  Widget build(BuildContext context) {
+    final owed = state.owedTo(recipientId);
+    if (owed.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.orange.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        border: Border.all(color: AppColors.orange.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Faulty units to replace',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.orangeDark,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'This buyer returned faulty units. Send the same number back, '
+            'of the same product type, with this sale.',
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
+          ),
+          for (final o in owed) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        o.typeLabel,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${o.owed} owed · '
+                        '${state.replacementOnForm(form, o)} added to this sale',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => state.addReplacementRange(form, o),
+                  child: const Text(
+                    '+ Replacement range',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.forest,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Every serial range on a sale form, each with its own product type, plus
+/// the "add another range" control and the running total.
+class SaleRangesEditor extends StatelessWidget {
+  const SaleRangesEditor({
+    super.key,
+    required this.state,
+    required this.form,
+    this.error = false,
+  });
+
+  final AppState state;
+  final SaleForm form;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final ranges = state.rangesFor(form);
+    final total = state.rangesTotal(form);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, range) in ranges.indexed) ...[
+          _RangeCard(
+            key: ValueKey(range.id),
+            state: state,
+            form: form,
+            range: range,
+            index: i,
+            removable: ranges.length > 1 || range.replacement,
+            error: error,
+          ),
+          const SizedBox(height: 10),
+        ],
+        OutlinePillButton(
+          label: '+ Add another range',
+          height: 44,
+          onPressed: () => state.addRange(form),
+        ),
+        if (total > 0) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: AppColors.pageBackground,
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  ranges.length > 1
+                      ? 'Total units in ${ranges.length} ranges'
+                      : 'Units in this range',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Text(
+                  '$total',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.forest,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _RangeCard extends StatefulWidget {
+  const _RangeCard({
+    super.key,
+    required this.state,
+    required this.form,
+    required this.range,
+    required this.index,
+    required this.removable,
+    required this.error,
+  });
+
+  final AppState state;
+  final SaleForm form;
+  final RangeDraft range;
+  final int index;
+  final bool removable;
+  final bool error;
+
+  @override
+  State<_RangeCard> createState() => _RangeCardState();
+}
+
+class _RangeCardState extends State<_RangeCard> {
+  late final TextEditingController _start, _end;
+
+  @override
+  void initState() {
+    super.initState();
+    _start = TextEditingController(text: widget.range.start);
+    _end = TextEditingController(text: widget.range.end);
+  }
+
+  @override
+  void dispose() {
+    _start.dispose();
+    _end.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.state;
+    final range = widget.range;
+    final lockedType = range.replacement && (range.replacesModel ?? '') != '';
+    final title = range.replacement
+        ? 'Replacement for faulty units'
+        : 'Range ${widget.index + 1}';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 14),
+      decoration: BoxDecoration(
+        color: range.replacement
+            ? AppColors.orange.withValues(alpha: 0.05)
+            : Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        border: Border.all(
+          color: range.replacement
+              ? AppColors.orange.withValues(alpha: 0.35)
+              : AppColors.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: range.replacement
+                        ? AppColors.orangeDark
+                        : AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              if (range.count > 0)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    '${range.count} ${range.count == 1 ? 'unit' : 'units'}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.forest,
+                    ),
+                  ),
+                ),
+              if (widget.removable)
+                IconButton(
+                  tooltip: 'Remove range',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => s.removeRange(widget.form, range.id),
+                  icon: const AppIcon(
+                    AppIcons.close,
+                    size: 16,
+                    color: AppColors.textSecondary,
+                  ),
+                )
+              else
+                const SizedBox(height: 40),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Column(
+              children: [
+                _TypeDropdown(
+                  types: s.productTypes,
+                  value: range.modelCode,
+                  locked: lockedType,
+                  error: widget.error && range.modelCode == null,
+                  onChanged: (code) =>
+                      s.setRangeModel(widget.form, range.id, code),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: PlainField(
+                        controller: _start,
+                        placeholder: 'From 06260001',
+                        mono: true,
+                        height: 50,
+                        fontSize: 15,
+                        error: widget.error,
+                        keyboardType: TextInputType.number,
+                        onChanged: (v) =>
+                            s.setRangeStart(widget.form, range.id, v),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: PlainField(
+                        controller: _end,
+                        placeholder: 'To 06260100',
+                        mono: true,
+                        height: 50,
+                        fontSize: 15,
+                        error: widget.error,
+                        keyboardType: TextInputType.number,
+                        onChanged: (v) =>
+                            s.setRangeEnd(widget.form, range.id, v),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TypeDropdown extends StatelessWidget {
+  const _TypeDropdown({
+    required this.types,
+    required this.value,
+    required this.locked,
+    required this.error,
+    required this.onChanged,
+  });
+
+  final List<ProductType> types;
+  final String? value;
+  final bool locked;
+  final bool error;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final known = types.any((t) => t.code == value);
+    return Container(
+      height: 50,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: locked ? AppColors.pageBackground : AppColors.fieldFill,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        border: Border.all(
+          color: error ? AppColors.red.withValues(alpha: 0.7) : AppColors.border,
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          isExpanded: true,
+          value: known ? value : null,
+          hint: Text(
+            types.isEmpty
+                ? 'No product types yet — Admin adds them'
+                : 'Product type',
+            style: const TextStyle(fontSize: 15, color: Color(0xFFB0B0B0)),
+          ),
+          dropdownColor: Colors.white,
+          borderRadius: BorderRadius.circular(AppRadii.sm),
+          style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
+          onChanged: locked ? null : onChanged,
+          items: [
+            for (final t in types)
+              DropdownMenuItem(
+                value: t.code,
+                child: Text(t.label, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
