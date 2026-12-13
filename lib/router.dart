@@ -24,6 +24,7 @@ import 'screens/admin/admin_returns_screen.dart';
 import 'screens/admin/admin_return_detail_screen.dart';
 import 'screens/admin/admin_sales_screen.dart';
 import 'screens/admin/admin_lookup_screen.dart';
+import 'screens/admin/admin_product_types_screen.dart';
 
 import 'screens/distributor/distributor_dashboard_screen.dart';
 import 'screens/distributor/distributor_dealers_screen.dart';
@@ -403,6 +404,8 @@ class AppRouter extends StatelessWidget {
         return NotificationsScreen(state: state);
       case 'aLookup':
         return AdminLookupScreen(state: state);
+      case 'aTypes':
+        return AdminProductTypesScreen(state: state);
 
       case 'dDash':
         return DistributorDashboardScreen(state: state);

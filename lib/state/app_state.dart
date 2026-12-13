@@ -7,6 +7,7 @@ import '../models/app_user.dart';
 import '../models/metrics.dart';
 import '../models/notification_record.dart';
 import '../models/organization.dart';
+import '../models/product_type.dart';
 import '../models/profile_view.dart';
 import '../models/pump.dart';
 import '../models/return_record.dart';
@@ -2719,6 +2720,65 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // ---- admin: product types ---------------------------------------------------
+  List<ProductType> productTypes = const [];
+
+  ProductType? productTypeByCode(String? code) =>
+      productTypes.where((t) => t.code == code).firstOrNull;
+
+  Future<void> _reloadProductTypes() async {
+    try {
+      final list = await repository.productTypes();
+      if (_disposed) return;
+      productTypes = list;
+      _notify();
+    } on RepositoryException {
+      // The list keeps its last copy; the next navigation retries.
+    }
+  }
+
+  /// Creates a product type, or updates the one with [code]. Returns an error
+  /// message for the form, or null on success.
+  Future<String?> saveProductType({
+    String? code,
+    required String label,
+    double? hp,
+    int? stages,
+  }) async {
+    try {
+      if (code == null) {
+        await repository.createProductType(
+          label: label,
+          hp: hp,
+          stages: stages,
+        );
+      } else {
+        await repository.updateProductType(
+          code: code,
+          label: label,
+          hp: hp,
+          stages: stages,
+        );
+      }
+      await _reloadProductTypes();
+      flash(code == null ? '$label added' : '$label updated');
+      return null;
+    } on RepositoryException catch (e) {
+      return e.message;
+    }
+  }
+
+  Future<void> deleteProductType(String code) async {
+    final label = productTypeByCode(code)?.label ?? 'Product type';
+    try {
+      await repository.deleteProductType(code);
+      await _reloadProductTypes();
+      flash('$label deleted');
+    } on RepositoryException catch (e) {
+      flash(e.message, duration: const Duration(seconds: 4));
+    }
+  }
+
   // ---- stock ------------------------------------------------------------------------
   /// On-hand stock for [orgId]. Null until the first load completes.
   StockSnapshot? stock;
@@ -2854,6 +2914,7 @@ class AppState extends ChangeNotifier {
         repository.organization(scopedOrg),
         repository.salesByMonth(orgId: scopedOrg, role: scopedRole),
         repository.transfersTo(scopedOrg),
+        repository.productTypes(),
       ]);
 
       if (_disposed || seq != _loadSeq) return;
@@ -2872,6 +2933,7 @@ class AppState extends ChangeNotifier {
       myOrg = results[11] as Organization?;
       salesChart = results[12] as List<MonthlySales>;
       incomingTransfers = results[13] as List<TransferRecord>;
+      productTypes = results[14] as List<ProductType>;
 
       _applyDefaultSelections();
     } on RepositoryException catch (e) {
@@ -2990,6 +3052,8 @@ class AppState extends ChangeNotifier {
         });
       case 'lStock' || 'dStock' || 'lSell1':
         await refreshStock();
+      case 'aTypes':
+        await _reloadProductTypes();
       case 'lRep2':
         await run(() async {
           replacementOptions = await repository.replacementOptions(scopedOrg);
