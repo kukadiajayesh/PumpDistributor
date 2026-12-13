@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
-import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -135,96 +134,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   onPressed: s.busy ? null : s.doLogin,
                 ),
               ),
-              if (s.bioOn) ...[
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        height: 1,
-                        color: Colors.white.withValues(alpha: 0.18),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        'OR',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.3,
-                          color: Colors.white.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Container(
-                        height: 1,
-                        color: Colors.white.withValues(alpha: 0.18),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Material(
-                  color: Colors.white.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    onTap: s.bioLogin,
-                    child: Container(
-                      height: 52,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(AppRadii.pill),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.4),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (s.bioBusy) ...[
-                            const SizedBox(
-                              width: 15,
-                              height: 15,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation(
-                                  Colors.white,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                          ] else ...[
-                            const AppIcon(
-                              AppIcons.fingerprint,
-                              color: Colors.white,
-                              size: 22,
-                            ),
-                            const SizedBox(width: 10),
-                          ],
-                          Text(
-                            s.bioBusy
-                                ? 'Verifying fingerprint…'
-                                : 'Sign in with fingerprint',
-                            style: actionLabelStyle(size: 12),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Center(
-                  child: Text(
-                    s.bioEmail,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ),
-              ],
               const SizedBox(height: 16),
               Center(
                 child: TextButton(

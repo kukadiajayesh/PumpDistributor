@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show AppLifecycleState;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -18,6 +19,7 @@ import '../models/transfer.dart';
 import '../models/upgrade_config.dart';
 import '../repositories/in_memory_pump_repository.dart';
 import '../repositories/pump_repository.dart';
+import '../services/biometric_service.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/upgrade_service.dart';
@@ -107,9 +109,13 @@ String _invoiceMetaLabel(Uint8List bytes) =>
 /// in-memory implementations, so `AppState()` still constructs a fully working
 /// object with no backend — which is what the widget tests rely on.
 class AppState extends ChangeNotifier {
-  AppState({PumpRepository? repository, AuthService? auth})
-    : repository = repository ?? InMemoryPumpRepository(),
-      auth = auth ?? InMemoryAuthService() {
+  AppState({
+    PumpRepository? repository,
+    AuthService? auth,
+    BiometricService? biometrics,
+  }) : repository = repository ?? InMemoryPumpRepository(),
+       auth = auth ?? InMemoryAuthService(),
+       biometrics = biometrics ?? BiometricService() {
     // A mailed set-password link can land at any moment, including while the
     // app is sitting on the sign-in screen or already inside a session.
     // Subscribing here rather than in main.dart keeps the one piece of state
@@ -125,6 +131,7 @@ class AppState extends ChangeNotifier {
 
   final PumpRepository repository;
   final AuthService auth;
+  final BiometricService biometrics;
 
   StreamSubscription<PasswordSetupRequest>? _setupSub;
 
@@ -312,9 +319,112 @@ class AppState extends ChangeNotifier {
   String pw = '';
   String authErr = '';
   bool busy = false;
+
+  // ---- fingerprint unlock --------------------------------------------------
+  //
+  // Once signed in, the user can have the app ask for a fingerprint (or face)
+  // whenever it is reopened, instead of staying open to whoever picks the
+  // phone up. The session itself is untouched; "Use password" signs out.
+
+  /// The device can check a fingerprint or face (never on the web).
+  bool bioAvailable = false;
+
+  /// Fingerprint unlock is turned on for this user on this device.
   bool bioOn = false;
-  String bioEmail = '';
+
+  /// The app is covered by the lock screen until the check passes.
+  bool locked = false;
   bool bioBusy = false;
+  String bioErr = '';
+  DateTime? _backgroundedAt;
+
+  /// How long the app may sit in the background before it locks again.
+  static const _relockAfter = Duration(seconds: 30);
+
+  /// Reads the device's support and the user's setting. With [lockNow] (a
+  /// restored session on launch) the lock screen goes up straight away.
+  Future<void> loadBiometricSetting({bool lockNow = false}) async {
+    final u = user;
+    if (u == null) return;
+    bioAvailable = await biometrics.isAvailable();
+    bioOn = bioAvailable && await biometrics.isEnabledFor(u.id);
+    if (_disposed || user?.id != u.id) return;
+    if (lockNow && bioOn) {
+      locked = true;
+      _notify();
+      await unlock();
+    } else {
+      _notify();
+    }
+  }
+
+  Future<void> toggleBio() async {
+    final u = user;
+    if (u == null || !bioAvailable || bioBusy) return;
+    if (bioOn) {
+      bioOn = false;
+      await biometrics.setEnabledFor(u.id, false);
+      _notify();
+      return;
+    }
+    // Turning it on proves the finger works first, so nobody locks
+    // themselves behind a check they cannot pass.
+    bioBusy = true;
+    _notify();
+    final ok = await biometrics.authenticate(
+      'Confirm your fingerprint to unlock the app with it',
+    );
+    if (_disposed) return;
+    bioBusy = false;
+    if (ok) {
+      bioOn = true;
+      await biometrics.setEnabledFor(u.id, true);
+      flash('Fingerprint unlock is on');
+    }
+    _notify();
+  }
+
+  /// Shows the system fingerprint prompt and lifts the lock when it passes.
+  Future<void> unlock() async {
+    if (!locked || bioBusy) return;
+    bioBusy = true;
+    bioErr = '';
+    _notify();
+    final ok = await biometrics.authenticate('Unlock Vedarya');
+    if (_disposed) return;
+    bioBusy = false;
+    if (ok) {
+      locked = false;
+    } else {
+      bioErr = 'Fingerprint not recognised. Try again or use your password.';
+    }
+    _notify();
+  }
+
+  /// The way out when the fingerprint will not do: sign in again.
+  Future<void> unlockWithPassword() async {
+    locked = false;
+    bioErr = '';
+    await signOut();
+  }
+
+  /// Called by the app root on lifecycle changes: locks again after the app
+  /// has been in the background for a while.
+  void onLifecycle(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _backgroundedAt ??= DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      final since = _backgroundedAt;
+      _backgroundedAt = null;
+      if (since == null || !bioOn || user == null || locked) return;
+      if (DateTime.now().difference(since) >= _relockAfter) {
+        locked = true;
+        _notify();
+        unawaited(unlock());
+      }
+    }
+  }
 
   void setEmail(String v) {
     email = v;
@@ -340,7 +450,6 @@ class AppState extends ChangeNotifier {
       final signedIn = await auth.signIn(email: email, password: pw);
       if (_disposed) return;
       _adoptSession(signedIn);
-      if (bioOn) bioEmail = email;
       busy = false;
       go(signedIn.homeScreen);
     } on AuthFailure catch (e) {
@@ -362,36 +471,7 @@ class AppState extends ChangeNotifier {
 
     unawaited(bootstrap());
     unawaited(syncPushToken());
-  }
-
-  void toggleBio() {
-    bioOn = !bioOn;
-    bioEmail = bioOn ? (email.isNotEmpty ? email : 'dealer@saipump.in') : '';
-    notifyListeners();
-  }
-
-  /// Biometric unlock. The device check itself is out of scope here, so this
-  /// re-authenticates the remembered account against the backend.
-  Future<void> bioLogin() async {
-    if (bioBusy) return;
-    bioBusy = true;
-    authErr = '';
-    _notify();
-
-    try {
-      final signedIn = await auth.signIn(
-        email: bioEmail.isNotEmpty ? bioEmail : 'dealer@saipump.in',
-        password: pw.isNotEmpty ? pw : InMemoryAuthService.demoPassword,
-      );
-      if (_disposed) return;
-      _adoptSession(signedIn);
-      bioBusy = false;
-      go(signedIn.homeScreen);
-    } on AuthFailure catch (e) {
-      bioBusy = false;
-      authErr = e.message;
-      _notify();
-    }
+    unawaited(loadBiometricSetting());
   }
 
   /// Clears the session and returns to sign-in (prototype's `signOut`).
@@ -405,6 +485,8 @@ class AppState extends ChangeNotifier {
     // first await, so the call is already in flight by the next line.
     final released = _releasePushToken();
     _stopLiveUpdates();
+    locked = false;
+    bioOn = false;
     email = '';
     pw = '';
     authErr = '';

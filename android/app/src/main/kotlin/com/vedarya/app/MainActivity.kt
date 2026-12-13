@@ -1,5 +1,7 @@
 package com.vedarya.app
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// A FragmentActivity, because the fingerprint prompt (local_auth) is a
+// fragment-based system dialog.
+class MainActivity : FlutterFragmentActivity()

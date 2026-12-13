@@ -10,6 +10,7 @@ import 'services/notification_service.dart';
 import 'services/upgrade_service.dart';
 import 'models/upgrade_config.dart';
 import 'state/app_state.dart';
+import 'screens/auth/lock_screen.dart';
 import 'theme/app_theme.dart';
 import 'screens/system/loading_screen.dart';
 
@@ -72,7 +73,8 @@ class _AppRoot extends StatefulWidget {
   State<_AppRoot> createState() => _AppRootState();
 }
 
-class _AppRootState extends State<_AppRoot> with RestorationMixin {
+class _AppRootState extends State<_AppRoot>
+    with RestorationMixin, WidgetsBindingObserver {
   AppState? _state;
 
   /// The whole restorable slice, as JSON. One property rather than a dozen
@@ -109,7 +111,13 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _boot();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    _state?.onLifecycle(lifecycle);
   }
 
   /// Connects to Supabase when it is configured, otherwise falls back to the
@@ -150,6 +158,9 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
       // A restored session never passes through _adoptSession, so this is the
       // only place a relaunch re-claims the device for its user.
       unawaited(state.syncPushToken());
+      // Fingerprint unlock, when this user turned it on, covers the restored
+      // session until the check passes.
+      unawaited(state.loadBiometricSetting(lockNow: true));
     }
 
     state.addListener(_onStateChanged);
@@ -200,6 +211,7 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _state?.removeListener(_onStateChanged);
     _state?.dispose();
     _session.dispose();
@@ -229,7 +241,12 @@ class _AppRootState extends State<_AppRoot> with RestorationMixin {
           SystemNavigator.pop();
         }
       },
-      child: AppRouter(state: state),
+      child: Stack(
+        children: [
+          AppRouter(state: state),
+          if (state.locked) Positioned.fill(child: LockScreen(state: state)),
+        ],
+      ),
     );
   }
 }

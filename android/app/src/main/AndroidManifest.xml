@@ -3,6 +3,7 @@
          transfer. Gallery read access on API 33+ is merged in automatically
          by the plugin's own manifest. -->
     <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="@string/app_name"
