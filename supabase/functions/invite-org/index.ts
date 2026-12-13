@@ -437,13 +437,20 @@ async function handleUpdateEmail(
   }
 
   // Taken by another org, or by any login at all?
-  const { data: clash } = await admin
+  // Case-insensitive exact match: `_` and `%` in an address are escaped so
+  // they are not read as wildcards.
+  const pattern = email.replace(/[\\%_]/g, (c) => `\\${c}`);
+  const { data: clashes, error: clashError } = await admin
     .from("organizations")
     .select("id")
-    .ilike("email", email)
+    .ilike("email", pattern)
     .neq("id", orgId)
-    .maybeSingle();
-  if (clash) {
+    .limit(1);
+  if (clashError) {
+    console.error("email clash check failed", clashError.message);
+    return fail("UNAVAILABLE", "Could not check that email.", 500);
+  }
+  if ((clashes ?? []).length > 0) {
     return fail("EMAIL_TAKEN", "That email already has an account. Use a different address.", 409);
   }
 
@@ -453,6 +460,10 @@ async function handleUpdateEmail(
     .eq("org_id", orgId)
     .limit(1)
     .maybeSingle();
+
+  // The login's address before the change, to put back if saving the
+  // organization row fails, so the two never disagree.
+  let previousAuthEmail: string | null = null;
 
   if (profile?.id) {
     const { data: userData, error: userError } = await admin.auth.admin
@@ -469,6 +480,7 @@ async function handleUpdateEmail(
         409,
       );
     }
+    previousAuthEmail = userData.user.email ?? null;
     const { error: updateError } = await admin.auth.admin.updateUserById(
       profile.id,
       { email, email_confirm: true },
@@ -489,6 +501,13 @@ async function handleUpdateEmail(
     .eq("id", orgId);
   if (rowError) {
     console.error("organizations email update failed", rowError.message);
+    if (profile?.id && previousAuthEmail) {
+      const { error: undoError } = await admin.auth.admin.updateUserById(
+        profile.id,
+        { email: previousAuthEmail, email_confirm: true },
+      );
+      if (undoError) console.error("auth email rollback failed", undoError.message);
+    }
     return fail("UNAVAILABLE", "Could not save the new email.", 500);
   }
 

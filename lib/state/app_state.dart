@@ -352,7 +352,8 @@ class AppState extends ChangeNotifier {
     if (lockNow && bioOn) {
       locked = true;
       _notify();
-      await unlock();
+      // Returns with the lock up; the prompt runs on its own.
+      unawaited(unlock());
     } else {
       _notify();
     }
@@ -2011,18 +2012,23 @@ class AppState extends ChangeNotifier {
       tInvoiceFilename = '';
       tInvoiceErr = '';
       // Ownership already moved, so admin's own stock and the distributor's
-      // count in the directory are both stale until this lands.
-      final refreshed = await Future.wait([
-        repository.stockFor(orgId),
-        repository.directory(OrgRole.distributor),
-        repository.transfersFrom(orgId),
-        repository.faultyOwed(orgId),
-      ]);
+      // count in the directory are both stale until this lands. The sale is
+      // saved either way: a failed reload must not read as a failed sale.
+      try {
+        final refreshed = await Future.wait([
+          repository.stockFor(orgId),
+          repository.directory(OrgRole.distributor),
+          repository.transfersFrom(orgId),
+          repository.faultyOwed(orgId),
+        ]);
+        stock = refreshed[0] as StockSnapshot;
+        distributors = refreshed[1] as List<OrgSummary>;
+        transfers = refreshed[2] as List<TransferRecord>;
+        faultyOwed = refreshed[3] as List<FaultyOwed>;
+      } on RepositoryException {
+        // The live reload or the next screen visit catches up.
+      }
       if (_disposed) return;
-      stock = refreshed[0] as StockSnapshot;
-      distributors = refreshed[1] as List<OrgSummary>;
-      transfers = refreshed[2] as List<TransferRecord>;
-      faultyOwed = refreshed[3] as List<FaultyOwed>;
       // The RPC rows carry no joined org names — swap in the refreshed list's
       // copies, which do, so the done screen has something to show.
       final ids = created.map((t) => t.id).toSet();
@@ -2635,8 +2641,13 @@ class AppState extends ChangeNotifier {
       dtInvoiceBytes = null;
       dtInvoiceFilename = '';
       dtInvoiceErr = '';
-      await refreshStock();
-      transfers = await repository.transfersFrom(orgId);
+      // Saved already; a failed reload must not read as a failed sale.
+      try {
+        await refreshStock();
+        transfers = await repository.transfersFrom(orgId);
+      } on RepositoryException {
+        // The live reload or the next screen visit catches up.
+      }
       unawaited(_reloadFaultyOwed());
       flash(
         'Sent $units ${units == 1 ? 'unit' : 'units'} to '
@@ -3209,8 +3220,13 @@ class AppState extends ChangeNotifier {
       if (_disposed) return;
       returning = false;
       _resetReturnForm();
-      damagedHeld = await repository.damagedHeldBy(orgId);
-      returns = await repository.returnsFor(orgId: orgId, role: orgRole);
+      // Saved already; a failed reload must not read as a failed return.
+      try {
+        damagedHeld = await repository.damagedHeldBy(orgId);
+        returns = await repository.returnsFor(orgId: orgId, role: orgRole);
+      } on RepositoryException {
+        // The live reload or the next screen visit catches up.
+      }
       final to = created.firstOrNull?.toName ?? returnTargetLabel;
       flash(
         'Returned ${created.length} faulty '
@@ -3504,8 +3520,13 @@ class AppState extends ChangeNotifier {
       productTypes = results[14] as List<ProductType>;
       faultyOwed = results[15] as List<FaultyOwed>;
 
-      if (silent) _refreshSelections();
-      _applyDefaultSelections();
+      // A live reload keeps the user's forms as they are: no recipient
+      // filled back in on a form that was just cleared.
+      if (silent) {
+        _refreshSelections();
+      } else {
+        _applyDefaultSelections();
+      }
     } on RepositoryException catch (e) {
       if (_disposed || seq != _loadSeq) return;
       if (!silent) loadError = e.message;

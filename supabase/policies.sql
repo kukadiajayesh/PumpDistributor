@@ -161,10 +161,11 @@ create policy returns_read on returns
     or app_org_role() = 'admin'
   );
 
--- A dealer raises an escalation for its own stock.
+-- No direct inserts: returns are written only by the security-definer
+-- functions (return_faulty, replace_unit, raise_return). A direct insert
+-- could claim any route and status and make Admin or a distributor "owe"
+-- replacements for units that never came back.
 drop policy if exists returns_insert on returns;
-create policy returns_insert on returns
-  for insert with check (dealer_org_id = app_org_id());
 
 -- Only admin accepts or rejects.
 drop policy if exists returns_update on returns;

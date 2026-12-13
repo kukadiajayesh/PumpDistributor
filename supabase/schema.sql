@@ -1291,6 +1291,12 @@ begin
     raise exception 'NOT_AUTHENTICATED' using errcode = '28000';
   end if;
 
+  -- The invoice photo must be one this org uploaded.
+  if p_invoice_path is not null
+     and p_invoice_path not like v_org || '/%' then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+
   select * into v_pump
     from pumps
    where serial = p_serial
@@ -1451,7 +1457,23 @@ begin
             received_via  = v_id,
             model_code    = v_model,
             updated_at    = now()
-        where pumps.status = 'in_stock';
+        -- Only Admin's own unsold stock: a unit already with a distributor
+        -- or dealer, or sold, is left where it is.
+        where pumps.status = 'in_stock'
+          and pumps.owner_org_id = v_org;
+
+      -- Count what actually moved: the transfer says how many units it
+      -- carried, and a replacement range has to deliver every unit it
+      -- promises, or it would clear what is owed without sending anything.
+      get diagnostics v_owned = row_count;
+      if v_owned = 0 or (v_repl and v_owned <> v_expected) then
+        raise exception 'RANGE_NOT_OWNED' using errcode = 'P0002';
+      end if;
+      if v_owned <> v_expected then
+        v_expected := v_owned;
+        update transfers set qty = v_owned where id = v_id
+        returning * into v_transfer;
+      end if;
     else
       select count(*) into v_owned
         from pumps
@@ -1575,6 +1597,12 @@ begin
     v_parent := (select id from organizations where type = 'admin' limit 1);
   end if;
   if v_parent is null then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+
+  -- An evidence photo must be one this org uploaded.
+  if p_evidence_path is not null
+     and p_evidence_path not like v_org || '/%' then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
 
@@ -1876,11 +1904,17 @@ begin
    where id = v_sale.id
   returning * into v_sale;
 
-  perform return_faulty(
-    array[p_damaged_serial],
-    null,
-    'Replaced with ' || p_replacement_serial
-  );
+  -- A dealer without a distributor (its distributor was removed) keeps the
+  -- unit rather than having the farmer's swap fail.
+  if exists (
+    select 1 from organizations where id = v_org and parent_id is not null
+  ) then
+    perform return_faulty(
+      array[p_damaged_serial],
+      null,
+      'Replaced with ' || p_replacement_serial
+    );
+  end if;
 
   return v_sale;
 end;
@@ -1898,6 +1932,14 @@ begin
     select p.* from pumps p
       join organizations o on o.id = p.owner_org_id
      where p.status = 'replaced' and o.type = 'dealer'
+       -- A unit Admin already compensated through the old escalation flow
+       -- is not owed again.
+       and not exists (
+         select 1 from returns r
+          where r.serial = p.serial
+            and r.status = 'accepted'
+            and r.replacement_serial is not null
+       )
   loop
     select parent_id into v_parent from organizations where id = v_pump.owner_org_id;
     continue when v_parent is null;

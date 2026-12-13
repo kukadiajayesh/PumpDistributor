@@ -159,8 +159,10 @@ class _AppRootState extends State<_AppRoot>
       // only place a relaunch re-claims the device for its user.
       unawaited(state.syncPushToken());
       // Fingerprint unlock, when this user turned it on, covers the restored
-      // session until the check passes.
-      unawaited(state.loadBiometricSetting(lockNow: true));
+      // session until the check passes. Awaited so the lock is up before the
+      // first frame of the app, not a moment after it.
+      await state.loadBiometricSetting(lockNow: true);
+      if (!mounted) return;
     }
 
     state.addListener(_onStateChanged);

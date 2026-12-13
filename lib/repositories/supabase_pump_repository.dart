@@ -41,20 +41,29 @@ class SupabasePumpRepository implements PumpRepository {
   ];
 
   StreamController<void>? _changes;
-  // Held so the channel is not garbage-collected while subscribed.
-  // ignore: unused_field
   RealtimeChannel? _channel;
+  Timer? _resubscribe;
 
   /// One realtime channel for every table the screens read. Row level security
   /// applies to these events, so each session only hears about rows it can
-  /// see, and supabase_flutter hands the channel each new session's token.
-  /// Subscribed lazily, on the first listener.
+  /// see. Opened on the first listener and closed when the last one leaves
+  /// (sign-out), so the next session starts on a fresh channel; a channel
+  /// that errors or times out is reopened after a short wait.
   @override
   Stream<void> get changes {
     final existing = _changes;
     if (existing != null) return existing.stream;
-    final controller = StreamController<void>.broadcast();
+    final controller = StreamController<void>.broadcast(
+      onListen: _openChannel,
+      onCancel: _closeChannel,
+    );
     _changes = controller;
+    return controller.stream;
+  }
+
+  void _openChannel() {
+    final controller = _changes;
+    if (controller == null || _channel != null) return;
     var channel = _client.channel('app-live-changes');
     for (final table in _liveTables) {
       channel = channel.onPostgresChanges(
@@ -66,8 +75,32 @@ class SupabasePumpRepository implements PumpRepository {
         },
       );
     }
-    _channel = channel..subscribe();
-    return controller.stream;
+    _channel = channel
+      ..subscribe((status, _) {
+        if (status == RealtimeSubscribeStatus.channelError ||
+            status == RealtimeSubscribeStatus.timedOut) {
+          _resubscribe?.cancel();
+          _resubscribe = Timer(const Duration(seconds: 5), () {
+            unawaited(_dropChannel());
+            if (_changes?.hasListener ?? false) _openChannel();
+          });
+        } else if (status == RealtimeSubscribeStatus.subscribed) {
+          // Anything missed while the channel was down shows up now.
+          if (!controller.isClosed) controller.add(null);
+        }
+      });
+  }
+
+  Future<void> _dropChannel() async {
+    final channel = _channel;
+    _channel = null;
+    if (channel != null) await _client.removeChannel(channel);
+  }
+
+  Future<void> _closeChannel() async {
+    _resubscribe?.cancel();
+    _resubscribe = null;
+    await _dropChannel();
   }
 
   // ---------------------------------------------------------------- reads ---
