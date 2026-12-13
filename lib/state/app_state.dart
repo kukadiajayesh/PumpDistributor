@@ -1754,6 +1754,7 @@ class AppState extends ChangeNotifier {
   bool loadingUsage = false;
 
   String moName = '', moMobile = '', moPlace = '', moGst = '', moErr = '';
+  String moEmail = '';
   bool savingOrgEdit = false;
   bool deletingOrg = false;
   bool resendingInvite = false;
@@ -1772,6 +1773,7 @@ class AppState extends ChangeNotifier {
     moErr = '';
     moName = record.org.name;
     moMobile = record.org.mobile ?? '';
+    moEmail = record.org.email ?? '';
     moPlace = record.org.place ?? '';
     moGst = record.org.gst ?? '';
     loadingUsage = true;
@@ -1792,7 +1794,7 @@ class AppState extends ChangeNotifier {
     manageUsage = null;
     loadingUsage = false;
     resendingInvite = false;
-    moName = moMobile = moPlace = moGst = moErr = '';
+    moName = moMobile = moPlace = moGst = moErr = moEmail = '';
   }
 
   Future<void> _loadOrgUsage(String targetOrgId) async {
@@ -1833,7 +1835,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setMoEmail(String v) {
+    moEmail = v;
+    notifyListeners();
+  }
+
   bool get moMobileError => moErr.isNotEmpty && !isValidMobile(moMobile);
+
+  bool get moEmailError => moErr.isNotEmpty && !isValidEmail(moEmail);
 
   /// Re-issues the set-password link for the org in the sheet.
   ///
@@ -1884,11 +1893,31 @@ class AppState extends ChangeNotifier {
       _notify();
       return;
     }
+    final emailChanged =
+        !target.org.hasPassword &&
+        moEmail.trim().toLowerCase() !=
+            (target.org.email ?? '').trim().toLowerCase();
+    if (emailChanged && !isValidEmail(moEmail)) {
+      moErr = 'Enter a valid email — the link to set a password goes there.';
+      _notify();
+      return;
+    }
     moErr = '';
     savingOrgEdit = true;
     _notify();
 
     try {
+      // The email first: it is the one change the server can refuse (taken,
+      // or the user set a password meanwhile), and nothing else should land
+      // half-saved if it does.
+      OrgEmailUpdate? emailUpdate;
+      if (emailChanged) {
+        emailUpdate = await repository.updateOrganizationEmail(
+          orgId: target.id,
+          email: moEmail,
+        );
+        if (_disposed) return;
+      }
       await repository.updateOrganization(
         orgId: target.id,
         name: moName,
@@ -1901,7 +1930,16 @@ class AppState extends ChangeNotifier {
       await _reloadAfterOrgChange(target);
       if (_disposed) return;
       closeManage();
-      flash('${target.name} updated');
+      flash(
+        emailUpdate == null
+            ? '${target.name} updated'
+            : emailUpdate.linkSent
+            ? 'Email changed · new password link sent to ${emailUpdate.email}'
+            : 'Email changed to ${emailUpdate.email}',
+        duration: emailUpdate == null
+            ? const Duration(milliseconds: 2600)
+            : const Duration(seconds: 4),
+      );
     } on RepositoryException catch (e) {
       if (_disposed) return;
       savingOrgEdit = false;

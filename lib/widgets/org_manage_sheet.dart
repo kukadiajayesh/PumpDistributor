@@ -26,7 +26,7 @@ class OrgManageSheet extends StatefulWidget {
 }
 
 class _OrgManageSheetState extends State<OrgManageSheet> {
-  late final TextEditingController _name, _mobile, _place, _gst;
+  late final TextEditingController _name, _mobile, _email, _place, _gst;
 
   @override
   void initState() {
@@ -34,6 +34,7 @@ class _OrgManageSheetState extends State<OrgManageSheet> {
     final s = widget.state;
     _name = TextEditingController(text: s.moName);
     _mobile = TextEditingController(text: s.moMobile);
+    _email = TextEditingController(text: s.moEmail);
     _place = TextEditingController(text: s.moPlace);
     _gst = TextEditingController(text: s.moGst);
   }
@@ -42,6 +43,7 @@ class _OrgManageSheetState extends State<OrgManageSheet> {
   void dispose() {
     _name.dispose();
     _mobile.dispose();
+    _email.dispose();
     _place.dispose();
     _gst.dispose();
     super.dispose();
@@ -104,6 +106,31 @@ class _OrgManageSheetState extends State<OrgManageSheet> {
                     error: s.moMobileError,
                     onChanged: s.setMoMobile,
                   ),
+                  const SizedBox(height: 14),
+                  // The email is the login. It can be corrected until the
+                  // owner sets a password; after that it belongs to them.
+                  if (target.org.hasPassword)
+                    _LockedEmail(email: target.org.email ?? '—')
+                  else ...[
+                    LabeledField(
+                      label: 'Email · login',
+                      controller: _email,
+                      placeholder: 'name@example.com',
+                      keyboardType: TextInputType.emailAddress,
+                      error: s.moEmailError,
+                      onChanged: s.setMoEmail,
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Can be changed until they set a password. Changing it '
+                      'sends a new set-password link to the new address.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textFaint,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   LabeledField(
                     label: 'Place',
@@ -199,6 +226,68 @@ class _OrgManageSheetState extends State<OrgManageSheet> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The email of an org whose owner has already set a password: shown, not
+/// editable, with the reason underneath.
+class _LockedEmail extends StatelessWidget {
+  const _LockedEmail({required this.email});
+  final String email;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Email · login',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: AppColors.pageBackground,
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  email,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              const Icon(
+                Icons.lock_outline,
+                size: 18,
+                color: AppColors.textFaint,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Email can’t be changed — this user has already set a password, '
+          'so it is now their login.',
+          style: TextStyle(
+            fontSize: 11,
+            color: AppColors.textFaint,
+            height: 1.5,
+          ),
+        ),
+      ],
     );
   }
 }
