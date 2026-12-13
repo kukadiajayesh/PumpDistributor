@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/organization.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
@@ -100,6 +101,12 @@ class AdminDistributorDetailScreen extends StatelessWidget
                         const SizedBox(width: 12),
                         _StatBlock(value: '${org.soldCount}', label: 'SOLD'),
                       ],
+                    ),
+                    const SizedBox(height: 16),
+                    _DealersSection(
+                      dealers: state.dealers
+                          .where((d) => d.org.parentId == org.org.id)
+                          .toList(),
                     ),
                     const SizedBox(height: 20),
                     const Text(
@@ -223,6 +230,130 @@ class _StatBlock extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+/// The distributor's dealers, folded away until Admin asks for them.
+class _DealersSection extends StatefulWidget {
+  const _DealersSection({required this.dealers});
+  final List<OrgSummary> dealers;
+
+  @override
+  State<_DealersSection> createState() => _DealersSectionState();
+}
+
+class _DealersSectionState extends State<_DealersSection> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final dealers = widget.dealers;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: dealers.isEmpty ? null : () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    dealers.isEmpty
+                        ? 'No dealers yet'
+                        : _open
+                        ? 'Hide dealers'
+                        : 'Show ${dealers.length} '
+                              '${dealers.length == 1 ? 'dealer' : 'dealers'}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: dealers.isEmpty
+                          ? AppColors.textSecondary
+                          : AppColors.forest,
+                    ),
+                  ),
+                ),
+                if (dealers.isNotEmpty)
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(
+                      Icons.expand_more,
+                      size: 20,
+                      color: AppColors.forest,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: !_open
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < dealers.length; i++)
+                          CardListRow(
+                            showDivider: i != dealers.length - 1,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        dealers[i].org.name,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        [
+                                          dealers[i].org.id,
+                                          if ((dealers[i].org.place ?? '')
+                                              .isNotEmpty)
+                                            dealers[i].org.place!,
+                                        ].join(' · '),
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  '${dealers[i].stockCount} stock · '
+                                  '${dealers[i].soldCount} sold',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+        ),
+      ],
     );
   }
 }
