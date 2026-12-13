@@ -50,7 +50,7 @@ class DealerDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'FAULTY UNITS TO RETURN',
+                'WARRANTY REPLACEMENT',
                 style: TextStyle(
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
@@ -59,70 +59,23 @@ class DealerDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
                 ),
               ),
               const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '${state.damagedHeld.length}',
-                    style: const TextStyle(
-                      fontSize: 40,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      height: 1,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 7),
-                      child: Text(
-                        state.damagedHeld.isEmpty
-                            ? 'nothing to return'
-                            : 'swapped out · return to your distributor',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.75),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              Text(
+                'Swap a faulty pump for one from your stock. The faulty unit '
+                'goes back to your distributor automatically.',
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.5,
+                  color: Colors.white.withValues(alpha: 0.8),
+                ),
               ),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: PrimaryPillButton(
-                      label: 'Replace unit',
-                      background: AppColors.goldFill,
-                      foreground: AppColors.forest,
-                      height: 44,
-                      fontSize: 10,
-                      onPressed: () => state.go('lRep1'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: SizedBox(
-                      height: 44,
-                      child: OutlinedButton(
-                        onPressed: () => state.go('lReturnNew'),
-                        style: OutlinedButton.styleFrom(
-                          side: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.4),
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadii.pill),
-                          ),
-                        ),
-                        child: Text(
-                          'Return',
-                          style: actionLabelStyle(size: 10),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              PrimaryPillButton(
+                label: 'Replace unit',
+                background: AppColors.goldFill,
+                foreground: AppColors.forest,
+                height: 44,
+                fontSize: 10,
+                onPressed: () => state.go('lRep1'),
               ),
             ],
           ),

@@ -124,7 +124,7 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
                     background: Color(0x148F6415),
                     textColor: AppColors.forestOnTint,
                     body:
-                        'No photo needed for a swap. The faulty unit goes back to your distributor later, from Home.',
+                        'No photo needed. Once you confirm the swap, the faulty unit goes back to your distributor automatically.',
                   ),
                 ],
               ),

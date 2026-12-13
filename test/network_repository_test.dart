@@ -173,27 +173,32 @@ void main() {
       );
     });
 
-    test(
-      'the swapped-out unit stays with the dealer as damaged stock',
-      () async {
-        final heldBefore = (await repo.damagedHeldBy(DemoOrgs.dealer)).length;
+    test('the swapped-out unit goes straight to the distributor', () async {
+      await repo.replaceUnit(
+        orgId: DemoOrgs.dealer,
+        damagedSerial: '06260014',
+        replacementSerial: '06260120',
+      );
 
-        await repo.replaceUnit(
-          orgId: DemoOrgs.dealer,
-          damagedSerial: '06260014',
-          replacementSerial: '06260120',
-        );
+      final dealerHeld = await repo.damagedHeldBy(DemoOrgs.dealer);
+      expect(dealerHeld.map((u) => u.serial), isNot(contains('06260014')));
 
-        final held = await repo.damagedHeldBy(DemoOrgs.dealer);
-        expect(held, hasLength(heldBefore + 1));
-        expect(held.map((u) => u.serial), contains('06260014'));
-        // Its note names the date it carries cover until.
-        expect(
-          held.firstWhere((u) => u.serial == '06260014').note,
-          contains('warranty to'),
-        );
-      },
-    );
+      final held = await repo.damagedHeldBy(DemoOrgs.distributor);
+      expect(held.map((u) => u.serial), contains('06260014'));
+      // Its note names the date the replacement carries cover until.
+      expect(
+        held.firstWhere((u) => u.serial == '06260014').note,
+        contains('warranty to'),
+      );
+
+      final returns = await repo.returnsFor(
+        orgId: DemoOrgs.distributor,
+        role: OrgRole.distributor,
+      );
+      final ret = returns.firstWhere((r) => r.serial == '06260014');
+      expect(ret.fromOrgId, DemoOrgs.dealer);
+      expect(ret.toOrgId, DemoOrgs.distributor);
+    });
 
     test('the replacement leaves sellable stock', () async {
       final before = (await repo.stockFor(DemoOrgs.dealer)).total;
@@ -235,37 +240,32 @@ void main() {
   });
 
   group('escalations', () {
-    test('a dealer escalates a unit it holds', () async {
-      // 06259903 is swapped out but not yet escalated in the seed.
-      final created = await repo.raiseReturn(
-        orgId: DemoOrgs.dealer,
-        serial: '06259903',
-        reason: 'Shaft seized',
-        evidencePath: 'damage.jpg',
+    test('a distributor returns a faulty unit to Admin', () async {
+      // 06259903 was swapped by Sai Pump Center, so Krishna Agri holds it.
+      final created = await repo.returnFaulty(
+        orgId: DemoOrgs.distributor,
+        serials: ['06259903'],
       );
 
-      expect(created.id, startsWith('RTN-'));
-      expect(created.status, ReturnStatus.pending);
-      expect(created.dealerOrgId, DemoOrgs.dealer);
-      expect(created.dealerName, 'Sai Pump Center');
-      expect(created.distributorName, 'Krishna Agri Distributors');
-
-      final queue = await repo.returnsFor(
-        orgId: DemoOrgs.admin,
-        role: OrgRole.admin,
+      expect(created.single.status, ReturnStatus.accepted);
+      expect(created.single.toOrgId, DemoOrgs.admin);
+      expect(
+        (await repo.damagedHeldBy(DemoOrgs.distributor)).map((u) => u.serial),
+        isNot(contains('06259903')),
       );
-      expect(queue.map((r) => r.serial), contains('06259903'));
     });
 
-    test('the same unit cannot be escalated twice', () async {
+    test('the same unit cannot be returned twice', () async {
+      await repo.returnFaulty(
+        orgId: DemoOrgs.distributor,
+        serials: ['06259903'],
+      );
       expect(
-        // RTN-0042 already covers 06259901.
-        () => repo.raiseReturn(
-          orgId: DemoOrgs.dealer,
-          serial: '06259901',
-          reason: 'again',
+        () => repo.returnFaulty(
+          orgId: DemoOrgs.distributor,
+          serials: ['06259903'],
         ),
-        failsWith(RepoFailureKind.alreadyEscalated),
+        failsWith(RepoFailureKind.notInStock),
       );
     });
 

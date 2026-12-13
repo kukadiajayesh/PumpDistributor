@@ -182,26 +182,13 @@ class DealerSaleDetailScreen extends StatelessWidget with PinnedHeaderScreen {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinePillButton(
-                            label: 'Replace unit',
-                            background: AppColors.goldFill,
-                            height: 50,
-                            onPressed: () => state.startReplace(sale.serial),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: OutlinePillButton(
-                            label: 'Escalate',
-                            foreground: AppColors.red,
-                            height: 50,
-                            onPressed: () => state.go('lReturnNew'),
-                          ),
-                        ),
-                      ],
+                    // The faulty unit goes to the distributor with the swap,
+                    // so there is nothing separate to escalate.
+                    OutlinePillButton(
+                      label: 'Replace unit',
+                      background: AppColors.goldFill,
+                      height: 50,
+                      onPressed: () => state.startReplace(sale.serial),
                     ),
                   ],
                 ),

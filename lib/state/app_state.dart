@@ -3404,7 +3404,7 @@ class AppState extends ChangeNotifier {
     ('incoming', OrgRole.admin) => 'aTransfers',
     ('faulty' || 'returns', OrgRole.admin) => 'aReturns',
     ('faulty' || 'returns', OrgRole.distributor) => 'dReturnNew',
-    ('faulty' || 'returns', OrgRole.dealer) => 'lReturnNew',
+    ('faulty' || 'returns', OrgRole.dealer) => 'lSales',
     ('sales', OrgRole.admin) => 'aSales',
     ('sales', OrgRole.distributor) => 'dSales',
     ('sales', OrgRole.dealer) => 'lSales',

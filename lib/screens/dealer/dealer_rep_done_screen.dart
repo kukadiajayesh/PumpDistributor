@@ -47,7 +47,7 @@ class DealerRepDoneScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Stock updated instantly. Return the faulty unit to your distributor when you are ready.',
+                'Stock updated instantly. The faulty unit has gone back to your distributor.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -125,17 +125,17 @@ class DealerRepDoneScreen extends StatelessWidget {
               ),
               const SizedBox(height: 22),
               PrimaryPillButton(
-                label: 'Return faulty unit',
+                label: 'Back to home',
                 background: AppColors.goldFill,
                 foreground: AppColors.forest,
-                onPressed: () => s.go('lReturnNew'),
+                onPressed: () => s.go('lDash'),
               ),
               const SizedBox(height: 12),
               Center(
                 child: TextButton(
-                  onPressed: () => s.go('lDash'),
+                  onPressed: () => s.go('lLookup'),
                   child: Text(
-                    'Back to home',
+                    'Check another serial',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,

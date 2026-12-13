@@ -443,11 +443,12 @@ class InMemoryPumpRepository implements PumpRepository {
       DateTime(2026, 7, 24),
     );
 
-    // Units swapped out under warranty and still held by the dealer.
+    // Units swapped out under warranty. A swap hands the faulty unit straight
+    // to the dealer's distributor, so that is where they sit.
     void replaced(String serial, String org, String by, int daysAgo) {
       final row = _rows[serial];
       if (row == null) return;
-      row.ownerOrgId = org;
+      row.ownerOrgId = _orgs[org]?.parentId ?? org;
       row.status = PumpStatus.replaced;
       row.replacedBy = by;
       row.replacedOn = _now.subtract(Duration(days: daysAgo));
@@ -1958,9 +1959,15 @@ class InMemoryPumpRepository implements PumpRepository {
       warrantyEnd: sale.warrantyEnd,
       invoicePath: sale.invoicePath,
       invoiceMeta: sale.invoiceMeta,
+      farmerState: sale.farmerState,
+      farmerCity: sale.farmerCity,
     );
     _salesBySerial.remove(damagedSerial);
     _salesBySerial[replacementSerial] = moved;
+
+    // No holding or escalating on the dealer's side: the faulty unit goes
+    // straight back to the distributor.
+    await returnFaulty(orgId: orgId, serials: [damagedSerial]);
     return moved;
   }
 

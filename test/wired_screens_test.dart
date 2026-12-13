@@ -129,20 +129,26 @@ void main() {
     });
   });
 
-  group('dealer faulty return', () {
-    testWidgets('goes straight to the distributor, with no review step', (
+  group('distributor faulty return', () {
+    testWidgets('goes straight to Admin, with no review step', (
       tester,
     ) async {
-      final state = await pumpScreen(tester, 'lReturnNew');
+      final state = await pumpAs(
+        tester,
+        'distributor@krishnaagri.in',
+        'dReturnNew',
+      );
 
-      // 06259903 is swapped out and still with the dealer in the seed.
+      // 06259903 was swapped by Sai Pump Center, so it went to Krishna Agri.
+      expect(state.damagedHeld.any((u) => u.serial == '06259903'), isTrue);
       state.toggleReturnSerial('06259903');
       await state.submitFaultyReturn();
       await tester.pump(const Duration(milliseconds: 50));
 
-      final ret = state.returns.firstWhere((r) => r.serial == '06259903');
+      final ret = state.returns.firstWhere(
+        (r) => r.serial == '06259903' && r.fromOrgId == state.orgId,
+      );
       expect(ret.isAccepted, isTrue);
-      expect(ret.toOrgId, isNotNull);
       expect(state.damagedHeld.any((u) => u.serial == '06259903'), isFalse);
       expect(state.retSelected, isEmpty);
 
