@@ -415,7 +415,10 @@ class SupabaseAuthService implements AuthService {
     final sb.UserResponse response;
     try {
       response = await _client.auth.updateUser(
-        sb.UserAttributes(password: password),
+        // `password_set` is what the admin's "Resend password link" control
+        // reads. Opening the emailed link also signs the person in, so a
+        // sign-in alone cannot tell "opened it" from "chose a password".
+        sb.UserAttributes(password: password, data: {'password_set': true}),
       );
     } on sb.AuthException catch (e) {
       throw AuthFailure(

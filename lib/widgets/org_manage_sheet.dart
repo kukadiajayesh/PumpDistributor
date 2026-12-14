@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/organization.dart';
 import '../state/app_state.dart';
 import '../theme/app_motion.dart';
@@ -187,14 +188,44 @@ class _OrgManageSheetState extends State<OrgManageSheet> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      'Emails ${target.org.email ?? 'their address'} a new '
-                      'link to set a password. Any earlier link stops '
-                      'working.',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textFaint,
-                        height: 1.5,
+                    Text.rich(
+                      TextSpan(
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textFaint,
+                          height: 1.5,
+                        ),
+                        children: [
+                          const TextSpan(text: 'Emails '),
+                          if (target.org.email case final email?
+                              when email.isNotEmpty)
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.baseline,
+                              baseline: TextBaseline.alphabetic,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => launchUrl(
+                                  Uri(scheme: 'mailto', path: email),
+                                ),
+                                child: Text(
+                                  email,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    height: 1.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1A73E8),
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            const TextSpan(text: 'their address'),
+                          const TextSpan(
+                            text:
+                                ' a new link to set a password. Any earlier '
+                                'link stops working.',
+                          ),
+                        ],
                       ),
                     ),
                   ],

@@ -3,6 +3,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/transfer_serials_card.dart';
 import '../../widgets/upload_toggle.dart';
 import '../../util/dates.dart';
 import '../../theme/app_motion.dart';
@@ -25,8 +26,6 @@ class AdminTransferDetailScreen extends StatelessWidget
       );
     }
 
-    final serials = transfer.sampleSerials();
-    final remaining = transfer.qty - serials.length;
     return ScreenFrame(
       header: Container(
         width: double.infinity,
@@ -129,38 +128,7 @@ class AdminTransferDetailScreen extends StatelessWidget
                       ),
                     ),
                     const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: AppCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                for (final s in serials)
-                                  SerialChip(
-                                    text: s,
-                                    borderColor: Colors.transparent,
-                                  ),
-                              ],
-                            ),
-                            if (remaining > 0) ...[
-                              const SizedBox(height: 12),
-                              Text(
-                                '+ $remaining more serial${remaining == 1 ? '' : 's'}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.gold,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
+                    TransferSerialsCard(transfer: transfer),
                     const SizedBox(height: 12),
                     InvoiceImageCard(
                       invoicePath: transfer.invoicePath,

@@ -235,6 +235,9 @@ class SerialLookupField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final Color fillColor;
 
+  /// Pump serials are always 8 digits.
+  static const serialLength = 8;
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -248,7 +251,12 @@ class SerialLookupField extends StatelessWidget {
             fontSize: fontSize,
             fillColor: fillColor,
             keyboardType: TextInputType.number,
-            onChanged: onChanged,
+            onChanged: (v) {
+              onChanged?.call(v);
+              // A full serial is all the search needs, so run it without
+              // making the user tap the button.
+              if (v.trim().length == serialLength) onSearch();
+            },
           ),
         ),
         const SizedBox(width: 10),

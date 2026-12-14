@@ -473,7 +473,7 @@ async function handleUpdateEmail(
       return fail("UNAVAILABLE", "Could not read that login.", 500);
     }
     // Same signal org_directory uses for "has chosen a password".
-    if (userData.user.last_sign_in_at) {
+    if (userData.user.user_metadata?.password_set === true) {
       return fail(
         "EMAIL_LOCKED",
         "This user has already set a password, so the email can no longer be changed.",

@@ -2198,6 +2198,44 @@ class AppState extends ChangeNotifier {
   /// Clears any open sheet without notifying. Called by [go] and [back] as well
   /// as [closeManage], so a sheet can never outlive the screen it was opened
   /// over and reappear on top of an unrelated one.
+    _startPasswordWatch(record.id);
+  }
+
+  // The "has this org chosen a password yet" flag is read from the auth
+  // schema, which the realtime channel does not cover — so while the sheet
+  // offers "Resend password link", re-read the directory every few seconds.
+  // The moment the org sets its password the resend controls disappear.
+  Timer? _passwordWatch;
+
+  void _startPasswordWatch(String orgId) {
+    _passwordWatch?.cancel();
+    final record = manageOrg;
+    if (record == null || record.org.hasPassword) return;
+    _passwordWatch = Timer.periodic(const Duration(seconds: 4), (t) async {
+      final current = manageOrg;
+      if (_disposed || current == null || current.id != orgId) {
+        t.cancel();
+        return;
+      }
+      if (resendingInvite || deletingOrg) return;
+      try {
+        final fresh = await repository.directory(current.org.role);
+        if (_disposed || manageOrg?.id != orgId) return;
+        final updated = fresh.where((o) => o.id == orgId).firstOrNull;
+        if (updated == null || !updated.org.hasPassword) return;
+        t.cancel();
+        manageOrg = updated;
+        if (current.org.role == OrgRole.distributor) {
+          distributors = fresh;
+        } else {
+          dealers = fresh;
+        }
+        if (selectedOrg?.id == orgId) selectedOrg = updated;
+        _notify();
+      } on RepositoryException {
+        // Try again on the next tick.
+      }
+    });
   void _dismissSheets() {
     manageOrg = null;
     manageUsage = null;
@@ -2209,6 +2247,8 @@ class AppState extends ChangeNotifier {
   Future<void> _loadOrgUsage(String targetOrgId) async {
     try {
       final usage = await repository.organizationUsage(targetOrgId);
+    _passwordWatch?.cancel();
+    _passwordWatch = null;
       if (_disposed || manageOrg?.id != targetOrgId) return;
       manageUsage = usage;
     } on RepositoryException catch (e) {
@@ -3996,3 +4036,4 @@ class AppState extends ChangeNotifier {
     super.dispose();
   }
 }
+    _passwordWatch?.cancel();

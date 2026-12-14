@@ -475,15 +475,16 @@ as $$
          or (o.type = 'distributor' and s.dealer_org_id in
               (select c.id from organizations c where c.parent_id = o.id)))::int,
     (select count(*) from organizations c where c.parent_id = o.id)::int,
-    -- Whether the login behind this org has ever chosen a password. GoTrue's
-    -- admin API has no flag for this (see invite-org's handleResend), but the
-    -- function runs as the DB owner, which can read `auth.users` directly.
-    -- The password hash cannot answer that: GoTrue stores a random hash even
-    -- for an account created without a password. A new org's only way in is
-    -- its set-password link, so "has ever signed in" stands for "has chosen a
-    -- password" — until then "Resend password link" stays on offer.
+    -- Whether the login behind this org has chosen a password. GoTrue has no
+    -- flag for this (see invite-org's handleResend) and the password hash
+    -- cannot answer it: GoTrue stores a random hash even for an account
+    -- created without a password. Nor can last_sign_in_at — opening the
+    -- emailed link signs the person in before they have typed anything. So
+    -- the app's set-password step stamps `password_set` into the user's
+    -- metadata when the password is actually saved, and that is what this
+    -- reads. (Accounts that predate the stamp: see password_set_backfill.sql.)
     coalesce((
-      select u.last_sign_in_at is not null
+      select coalesce(u.raw_user_meta_data ->> 'password_set', '') = 'true'
       from profiles pr
       join auth.users u on u.id = pr.id
       where pr.org_id = o.id

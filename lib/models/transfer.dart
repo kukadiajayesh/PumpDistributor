@@ -62,6 +62,9 @@ class TransferRecord {
     return List.generate(take, (i) => (start + i).toString().padLeft(8, '0'));
   }
 
+  /// Every serial in the range, in order.
+  List<String> allSerials() => sampleSerials(qty);
+
   factory TransferRecord.fromJson(Map<String, dynamic> json) {
     final to = json['to_org'] ?? json['organizations'];
     final from = json['from_org'];

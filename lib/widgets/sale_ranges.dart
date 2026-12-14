@@ -363,6 +363,7 @@ class _RangeCardState extends State<_RangeCard> {
                     ),
                   ],
                 ),
+                _CountLine(range: range),
               ],
             ),
           ),
@@ -372,7 +373,51 @@ class _RangeCardState extends State<_RangeCard> {
   }
 }
 
-class _TypeDropdown extends StatelessWidget {
+/// Live feedback under the From/To fields: how many units the range holds,
+/// or why it does not count yet.
+class _CountLine extends StatelessWidget {
+  const _CountLine({required this.range});
+  final RangeDraft range;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = int.tryParse(range.start), e = int.tryParse(range.end);
+    final String text;
+    var color = AppColors.textSecondary;
+    if (range.count > 0) {
+      text =
+          '${range.count} ${range.count == 1 ? 'unit' : 'units'} in this range';
+      color = AppColors.forest;
+    } else if (range.start.length == 8 &&
+        range.end.length == 8 &&
+        s != null &&
+        e != null &&
+        e < s) {
+      text = '"To" must not be lower than "From"';
+      color = AppColors.red;
+    } else if (range.start.isEmpty && range.end.isEmpty) {
+      return const SizedBox.shrink();
+    } else {
+      text = 'Enter both 8-digit serials to see the unit count';
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: color,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TypeDropdown extends StatefulWidget {
   const _TypeDropdown({
     required this.types,
     required this.value,
@@ -388,42 +433,71 @@ class _TypeDropdown extends StatelessWidget {
   final ValueChanged<String?> onChanged;
 
   @override
+  State<_TypeDropdown> createState() => _TypeDropdownState();
+}
+
+/// A product-type picker the user can type into: the list filters as they
+/// type, and tapping an entry selects it.
+class _TypeDropdownState extends State<_TypeDropdown> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final known = types.any((t) => t.code == value);
-    return Container(
-      height: 50,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: locked ? AppColors.pageBackground : AppColors.fieldFill,
-        borderRadius: BorderRadius.circular(AppRadii.sm),
-        border: Border.all(
-          color: error
-              ? AppColors.red.withValues(alpha: 0.7)
-              : AppColors.border,
-        ),
+    final types = widget.types;
+    final known = types.any((t) => t.code == widget.value);
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadii.sm),
+      borderSide: BorderSide(
+        color: widget.error
+            ? AppColors.red.withValues(alpha: 0.7)
+            : AppColors.border,
       ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: known ? value : null,
-          hint: Text(
-            types.isEmpty
-                ? 'No product types yet — Admin adds them'
-                : 'Product type',
-            style: const TextStyle(fontSize: 15, color: Color(0xFFB0B0B0)),
+    );
+    return LayoutBuilder(
+      builder: (context, c) => DropdownMenu<String>(
+        // Rebuild with the new selection when it changes from outside.
+        key: ValueKey('${widget.value}|${types.length}'),
+        width: c.maxWidth,
+        controller: _controller,
+        initialSelection: known ? widget.value : null,
+        enabled: !widget.locked,
+        enableFilter: true,
+        enableSearch: true,
+        requestFocusOnTap: true,
+        hintText: types.isEmpty
+            ? 'No product types yet — Admin adds them'
+            : 'Type to search product type',
+        textStyle: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
+        menuHeight: 280,
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: widget.locked
+              ? AppColors.pageBackground
+              : AppColors.fieldFill,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 15,
           ),
-          dropdownColor: Colors.white,
-          borderRadius: BorderRadius.circular(AppRadii.sm),
-          style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
-          onChanged: locked ? null : onChanged,
-          items: [
-            for (final t in types)
-              DropdownMenuItem(
-                value: t.code,
-                child: Text(t.label, overflow: TextOverflow.ellipsis),
-              ),
-          ],
+          hintStyle: const TextStyle(fontSize: 15, color: Color(0xFFB0B0B0)),
+          border: border,
+          enabledBorder: border,
+          disabledBorder: border,
+          focusedBorder: border.copyWith(
+            borderSide: const BorderSide(color: AppColors.forest),
+          ),
         ),
+        onSelected: widget.onChanged,
+        dropdownMenuEntries: [
+          for (final t in types)
+            DropdownMenuEntry(value: t.code, label: t.label),
+        ],
       ),
     );
   }

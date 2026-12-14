@@ -89,7 +89,7 @@ begin
         v_row[1], crypt('pump1234', gen_salt('bf')),
         now(), now(), now(),
         '{"provider":"email","providers":["email"]}'::jsonb,
-        jsonb_build_object('full_name', v_row[4]),
+        jsonb_build_object('full_name', v_row[4], 'password_set', true),
         '', '',
         '', '', '',
         '', '', ''
@@ -109,6 +109,8 @@ begin
       update auth.users
          set encrypted_password = crypt('pump1234', gen_salt('bf')),
              email_confirmed_at = coalesce(email_confirmed_at, now()),
+             raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb)
+                                  || '{"password_set": true}'::jsonb,
              confirmation_token         = coalesce(confirmation_token, ''),
              recovery_token             = coalesce(recovery_token, ''),
              email_change               = coalesce(email_change, ''),
