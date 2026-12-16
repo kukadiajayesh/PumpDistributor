@@ -35,6 +35,7 @@ class DealerDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
             const SizedBox(width: 10),
             HeaderAvatarButton(
               initials: state.profile.initials,
+              imagePath: state.myOrg?.avatarPath,
               onTap: () => state.go('sysProfile'),
             ),
           ],
@@ -50,7 +51,7 @@ class DealerDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'WARRANTY REPLACEMENT',
+                'WARRANTY CHECK',
                 style: TextStyle(
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
@@ -60,8 +61,8 @@ class DealerDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
               ),
               const SizedBox(height: 8),
               Text(
-                'Swap a faulty pump for one from your stock. The faulty unit '
-                'goes back to your distributor automatically.',
+                'A farmer walks in with a pump? Type the serial to see if it is '
+                'still covered.',
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.5,
@@ -70,12 +71,12 @@ class DealerDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
               ),
               const SizedBox(height: 14),
               PrimaryPillButton(
-                label: 'Replace unit',
+                label: 'Check warranty',
                 background: AppColors.goldFill,
                 foreground: AppColors.forest,
                 height: 44,
                 fontSize: 10,
-                onPressed: () => state.go('lRep1'),
+                onPressed: () => state.go('lLookup'),
               ),
             ],
           ),
@@ -112,97 +113,9 @@ class DealerDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
                     ),
                     const SizedBox(height: 18),
                     EntranceIn(
-                      index: 1,
-                      child: TapScale(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: AppColors.gold,
-                            borderRadius: BorderRadius.circular(AppRadii.md),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.gold.withValues(alpha: 0.28),
-                                blurRadius: 14,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            borderRadius: BorderRadius.circular(AppRadii.md),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(AppRadii.md),
-                              onTap: () => state.go('lSell1'),
-                              child: Padding(
-                                padding: const EdgeInsets.all(18),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.18,
-                                        ),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: const AppIcon(
-                                        AppIcons.plus,
-                                        size: 24,
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 14),
-                                    const Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Record a sale',
-                                            style: TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w700,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                          SizedBox(height: 3),
-                                          Text(
-                                            'Serial · farmer · warranty · invoice',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: Color(0xCCFFFFFF),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const AppIcon(
-                                      AppIcons.chevronRight,
-                                      size: 20,
-                                      color: Colors.white,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    EntranceIn(
                       index: 2,
                       child: QuickActionGrid(
                         cards: [
-                          QuickActionCard(
-                            icon: const AppIcon(AppIcons.search, size: 18),
-                            iconColor: AppColors.gold,
-                            iconBg: const Color(0x57F1B353),
-                            title: 'Warranty check',
-                            subtitle: 'For a walk-in farmer',
-                            onTap: () => state.go('lLookup'),
-                          ),
                           QuickActionCard(
                             icon: const AppIcon(AppIcons.package, size: 18),
                             iconColor: AppColors.gold,
@@ -222,6 +135,13 @@ class DealerDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
                         ],
                       ),
                     ),
+                    if (state.faultyPending.isNotEmpty) ...[
+                      const SizedBox(height: 18),
+                      EntranceIn(
+                        index: 3,
+                        child: _ReplacedFromStockCard(state: state),
+                      ),
+                    ],
                     const SizedBox(height: 22),
                     EntranceIn(
                       index: 3,
@@ -329,6 +249,51 @@ class DealerDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
                   ],
                 ),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Warranty swaps come out of the dealer's own stock, so each one leaves it a
+/// unit short until its distributor sends a replacement back.
+class _ReplacedFromStockCard extends StatelessWidget {
+  const _ReplacedFromStockCard({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = state.pendingReplacementTotal;
+    return AppCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const EyebrowLabel('Swapped from your stock'),
+                const SizedBox(height: 6),
+                Text(
+                  pending > 0 ? 'Need items from distributor' : 'All replaced',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: pending > 0
+                        ? AppColors.orangeDark
+                        : AppColors.greenDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '$pending',
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              color: pending > 0 ? AppColors.orangeDark : AppColors.greenDark,
             ),
           ),
         ],

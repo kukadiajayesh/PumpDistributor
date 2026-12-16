@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
+import 'org_avatar.dart';
 
 /// Grab handle at the top of a bottom sheet panel (org picker, filter
 /// sheets). The scrim/slide/alignment belong to `BottomSheetPresence` in the
@@ -156,8 +157,10 @@ class HeaderAvatarButton extends StatelessWidget {
     required this.initials,
     required this.onTap,
     this.size = 40,
+    this.imagePath,
   });
 
+  final String? imagePath;
   final String initials;
   final VoidCallback onTap;
   final double size;
@@ -177,14 +180,18 @@ class HeaderAvatarButton extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
-            child: Center(
-              child: Text(
-                initials,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                  color: Colors.white,
+            child: AvatarPhoto(
+              path: imagePath,
+              circle: true,
+              fallback: Center(
+                child: Text(
+                  initials,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),

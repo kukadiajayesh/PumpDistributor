@@ -109,11 +109,7 @@ List<NavTabItem> _distTabs(AppState state) => [
 ];
 
 List<NavTabItem> _dealerTabs(AppState state) => [
-  NavTabItem(
-    icon: AppIcons.house,
-    label: 'HOME',
-    screen: 'lDash',
-  ),
+  NavTabItem(icon: AppIcons.house, label: 'HOME', screen: 'lDash'),
   const NavTabItem(
     icon: AppIcons.indianRupee,
     label: 'SALES',
@@ -158,12 +154,22 @@ class AppRouter extends StatelessWidget {
         items: _distTabs(state),
         current: screen,
         onSelect: (s) => state.go(s, asRoot: true),
+        center: NavCenterAction(
+          icon: AppIcons.send,
+          label: 'Send to dealer',
+          onTap: () => state.go('dTransferNew'),
+        ),
       ),
       'dealer' => RoleBottomNav(
         key: const ValueKey('nav-dealer'),
         items: _dealerTabs(state),
         current: screen,
         onSelect: (s) => state.go(s, asRoot: true),
+        center: NavCenterAction(
+          icon: AppIcons.plus,
+          label: 'Record a sale',
+          onTap: () => state.go('lSell1'),
+        ),
       ),
       _ => null,
     };

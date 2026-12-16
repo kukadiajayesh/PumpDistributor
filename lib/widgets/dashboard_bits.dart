@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
+import 'org_avatar.dart';
 
 /// Small stat tile ("Sales this month · 1,248 · ▲12%") used on dashboards.
 class StatCard extends StatelessWidget {
@@ -176,14 +177,39 @@ class InitialsBadge extends StatelessWidget {
     this.size = 42,
     this.background = const Color(0x1A8F6415),
     this.foreground = AppColors.forest,
+    this.imagePath,
+    this.expandable = true,
   });
   final String text;
+
+  /// Tap the picture to see it full screen. Off where the badge is itself the
+  /// button for something else.
+  final bool expandable;
+
+  /// The org's profile picture, when it has one; the initials stand in until
+  /// it loads and whenever there is none.
+  final String? imagePath;
   final double size;
   final Color background;
   final Color foreground;
 
   @override
   Widget build(BuildContext context) {
+    final badge = _badge();
+    if (imagePath == null || imagePath!.isEmpty) return badge;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: AvatarPhoto(
+        path: imagePath,
+        fallback: badge,
+        radius: AppRadii.sm,
+        expandable: expandable,
+      ),
+    );
+  }
+
+  Widget _badge() {
     return Container(
       width: size,
       height: size,

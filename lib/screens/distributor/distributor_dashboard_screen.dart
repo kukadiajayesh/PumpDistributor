@@ -35,10 +35,16 @@ class DistributorDashboardScreen extends StatelessWidget
             const SizedBox(width: 10),
             HeaderAvatarButton(
               initials: state.profile.initials,
+              imagePath: state.myOrg?.avatarPath,
               onTap: () => state.go('sysProfile'),
             ),
           ],
         ),
+        child:
+            state.damagedHeld.isNotEmpty ||
+                state.faultyOwed.any((o) => o.owed > 0)
+            ? FaultyUnitsCard(state: state)
+            : null,
       ),
       body: Column(
         children: [
@@ -69,14 +75,6 @@ class DistributorDashboardScreen extends StatelessWidget
                         ],
                       ),
                     ),
-                    if (state.damagedHeld.isNotEmpty ||
-                        state.faultyOwed.any((o) => o.owed > 0)) ...[
-                      const SizedBox(height: 16),
-                      EntranceIn(
-                        index: 1,
-                        child: FaultyUnitsCard(state: state),
-                      ),
-                    ],
                     const SizedBox(height: 22),
                     const EntranceIn(
                       index: 1,
@@ -181,6 +179,7 @@ class DistributorDashboardScreen extends StatelessWidget
                                   children: [
                                     InitialsBadge(
                                       text: topDealers[i].initials,
+                                      imagePath: topDealers[i].avatarPath,
                                       size: 34,
                                     ),
                                     const SizedBox(width: 12),
@@ -236,7 +235,7 @@ class DistributorDashboardScreen extends StatelessWidget
 }
 
 /// Faulty units on the distributor's hands (to return to Admin) and
-/// replacements it still owes its dealers.
+/// replacements it still owes its dealers. Sits in the dashboard header.
 class FaultyUnitsCard extends StatelessWidget {
   const FaultyUnitsCard({super.key, required this.state});
   final AppState state;
@@ -245,74 +244,79 @@ class FaultyUnitsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final held = state.damagedHeld.length;
     final owed = state.faultyOwed.fold<int>(0, (sum, o) => sum + o.owed);
-    return AppCard(
+    final waiting = owed > 0 && !state.canSendReplacementsNow;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const EyebrowLabel('Faulty units'),
+          Text(
+            'FAULTY UNITS',
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.3,
+              color: Colors.white.withValues(alpha: 0.72),
+            ),
+          ),
           const SizedBox(height: 8),
           Text(
             [
-              '$held with you to return to Admin',
-              if (owed > 0)
-                '$owed ${owed == 1 ? 'replacement' : 'replacements'} owed to dealers',
+              if (held > 0) '$held to return to Admin',
+              if (owed > 0) '$owed owed to dealers',
             ].join(' · '),
             style: const TextStyle(
-              fontSize: 13,
-              color: AppColors.textPrimary,
-              height: 1.5,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
             ),
           ),
-          for (final o in state.faultyOwed.where((o) => o.owed > 0)) ...[
+          if (waiting) ...[
             const SizedBox(height: 4),
             Text(
-              '${o.orgName}: ${o.owed} × ${o.typeLabel}',
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-          if (owed > 0) ...[
-            const SizedBox(height: 6),
-            Text(
-              state.canSendReplacementsNow
-                  ? 'Replacements from Admin: ${state.replacementsReady.fold<int>(0, (s, r) => s + r.available)} ready to send'
-                  : 'Waiting for Admin to send replacements',
+              'Waiting for Admin replacements',
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: state.canSendReplacementsNow
-                    ? AppColors.forest
-                    : AppColors.orangeDark,
+                color: Colors.white.withValues(alpha: 0.78),
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              if (held > 0)
-                Expanded(
-                  child: PrimaryPillButton(
-                    label: 'Return to Admin',
-                    height: 42,
-                    fontSize: 10,
-                    onPressed: () => state.go('dReturnNew'),
+          if (held > 0 || state.canSendReplacementsNow) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (held > 0)
+                  Expanded(
+                    child: PrimaryPillButton(
+                      label: 'Return to Admin',
+                      background: AppColors.goldFill,
+                      foreground: AppColors.forest,
+                      height: 42,
+                      fontSize: 10,
+                      onPressed: () => state.go('dReturnNew'),
+                    ),
                   ),
-                ),
-              if (held > 0 && state.canSendReplacementsNow)
-                const SizedBox(width: 10),
-              if (state.canSendReplacementsNow)
-                Expanded(
-                  child: OutlinePillButton(
-                    label: 'Send replacements',
-                    height: 42,
-                    fontSize: 10,
-                    onPressed: state.sendOwedReplacements,
+                if (held > 0 && state.canSendReplacementsNow)
+                  const SizedBox(width: 10),
+                if (state.canSendReplacementsNow)
+                  Expanded(
+                    child: OutlinePillButton(
+                      label: 'Send replacements',
+                      foreground: Colors.white,
+                      borderColor: Colors.white.withValues(alpha: 0.4),
+                      height: 42,
+                      fontSize: 10,
+                      onPressed: state.sendOwedReplacements,
+                    ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );

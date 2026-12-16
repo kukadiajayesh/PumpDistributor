@@ -124,31 +124,40 @@ class AdminReturnDetailScreen extends StatelessWidget with PinnedHeaderScreen {
                       ),
                     ],
                     const SizedBox(height: 12),
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const EyebrowLabel('Original invoice'),
-                          const SizedBox(height: 10),
-                          Container(
-                            height: 120,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF2F0F4),
-                              borderRadius: BorderRadius.circular(AppRadii.sm),
-                            ),
-                            child: Text(
-                              item.invoicePath ?? 'no invoice on file',
-                              style: monoStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w400,
-                                color: const Color(0xFF8B8B8B),
+                    if (item.invoicePath == null || item.invoicePath!.isEmpty)
+                      AppCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const EyebrowLabel('Original invoice'),
+                            const SizedBox(height: 10),
+                            Container(
+                              height: 120,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF2F0F4),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.sm,
+                                ),
+                              ),
+                              child: Text(
+                                'no invoice on file',
+                                style: monoStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w400,
+                                  color: const Color(0xFF8B8B8B),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      )
+                    else
+                      InvoiceImageCard(
+                        title: 'Original invoice',
+                        invoicePath: 'upload:${item.invoicePath}',
+                        loadImage: state.loadInvoiceImage,
                       ),
-                    ),
                   ],
                 ),
               ),

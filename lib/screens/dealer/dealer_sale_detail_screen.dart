@@ -3,6 +3,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/upload_toggle.dart';
 import '../../theme/app_motion.dart';
 
 class DealerSaleDetailScreen extends StatelessWidget with PinnedHeaderScreen {
@@ -156,31 +157,41 @@ class DealerSaleDetailScreen extends StatelessWidget with PinnedHeaderScreen {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const EyebrowLabel('Invoice'),
-                          const SizedBox(height: 10),
-                          Container(
-                            height: 130,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF2F0F4),
-                              borderRadius: BorderRadius.circular(AppRadii.sm),
-                            ),
-                            child: Text(
-                              sale.invoicePath ?? 'no invoice on file',
-                              style: monoStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w400,
-                                color: const Color(0xFF8B8B8B),
+                    if (sale.invoicePath == null || sale.invoicePath!.isEmpty)
+                      AppCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const EyebrowLabel('Invoice'),
+                            const SizedBox(height: 10),
+                            Container(
+                              height: 130,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF2F0F4),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.sm,
+                                ),
+                              ),
+                              child: Text(
+                                'no invoice on file',
+                                style: monoStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w400,
+                                  color: const Color(0xFF8B8B8B),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      )
+                    else
+                      // Sale invoices live in the shared uploads bucket.
+                      InvoiceImageCard(
+                        title: 'Invoice',
+                        invoicePath: 'upload:${sale.invoicePath}',
+                        loadImage: state.loadInvoiceImage,
                       ),
-                    ),
                     const SizedBox(height: 14),
                     // The faulty unit goes to the distributor with the swap,
                     // so there is nothing separate to escalate.

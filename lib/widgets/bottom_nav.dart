@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_motion.dart';
@@ -19,15 +21,97 @@ class NavTabItem {
   final int alertCount;
 }
 
+/// A raised round action in the middle of the bar, half above it.
+class NavCenterAction {
+  const NavCenterAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+  final LucideGlyph icon;
+  final String label;
+  final VoidCallback onTap;
+}
+
 /// Shared bottom tab bar shape for all three roles — 5 tabs, highlighted by
 /// the currently active screen id (matches `tabsAdmin/tabsDist/tabsDealer`).
+const double _fabSize = 56;
+
+/// The bar's shape with a round bite out of the top edge, centred, so the
+/// floating button sits in a curved cut rather than over a straight edge.
+class _NotchedBarPainter extends CustomPainter {
+  _NotchedBarPainter({required this.notchRadius});
+  final double notchRadius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // The bite is a circle whose edges blend into the flat top with small
+    // curves, so there are no sharp corners where it meets the bar.
+    const corner = 16.0;
+    const blend = 12.0;
+    final theta = math.pi / 6;
+    final cx = size.width / 2;
+    final r = notchRadius;
+    final reach = r / math.cos(theta);
+    final shape = Path()
+      ..moveTo(0, size.height)
+      ..lineTo(0, corner)
+      ..arcTo(
+        const Rect.fromLTWH(0, 0, corner * 2, corner * 2),
+        math.pi,
+        math.pi / 2,
+        false,
+      )
+      ..lineTo(cx - reach - blend, 0)
+      ..quadraticBezierTo(
+        cx - reach,
+        0,
+        cx - r * math.cos(theta),
+        r * math.sin(theta),
+      )
+      ..arcTo(
+        Rect.fromCircle(center: Offset(cx, 0), radius: r),
+        math.pi - theta,
+        -(math.pi - 2 * theta),
+        false,
+      )
+      ..quadraticBezierTo(cx + reach, 0, cx + reach + blend, 0)
+      ..lineTo(size.width - corner, 0)
+      ..arcTo(
+        Rect.fromLTWH(size.width - corner * 2, 0, corner * 2, corner * 2),
+        -math.pi / 2,
+        math.pi / 2,
+        false,
+      )
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawShadow(shape, const Color(0x33000000), 6, false);
+    canvas.drawPath(shape, Paint()..color = Colors.white);
+    canvas.drawPath(
+      shape,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = AppColors.borderLight,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_NotchedBarPainter old) => old.notchRadius != notchRadius;
+}
+
 class RoleBottomNav extends StatelessWidget {
   const RoleBottomNav({
     super.key,
     required this.items,
     required this.current,
     required this.onSelect,
+    this.center,
   });
+
+  /// Floating action sitting in the middle of the bar; the tabs split around
+  /// it, so [items] should hold an even number.
+  final NavCenterAction? center;
 
   final List<NavTabItem> items;
   final String current;
@@ -36,26 +120,82 @@ class RoleBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
-    return Container(
-      padding: EdgeInsets.fromLTRB(4, 8, 4, 6 + bottomInset),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.borderLight)),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        boxShadow: AppShadows.navBar,
-      ),
-      child: Row(
-        children: [
-          for (final item in items)
-            Expanded(
-              child: _NavTab(
-                item: item,
-                active: item.screen == current,
-                onTap: () => onSelect(item.screen),
+    final c = center;
+    final mid = items.length ~/ 2;
+    final rowContent = Row(
+      children: [
+        for (final (i, item) in items.indexed) ...[
+          if (c != null && i == mid) const Spacer(),
+          Expanded(
+            child: _NavTab(
+              item: item,
+              active: item.screen == current,
+              onTap: () => onSelect(item.screen),
+            ),
+          ),
+        ],
+      ],
+    );
+    final padding = EdgeInsets.fromLTRB(4, 8, 4, 6 + bottomInset);
+    final bar = c == null
+        ? Container(
+            padding: padding,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.borderLight)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+              boxShadow: AppShadows.navBar,
+            ),
+            child: rowContent,
+          )
+        // With a floating button the bar is cut away in a curve around it.
+        : CustomPaint(
+            painter: _NotchedBarPainter(notchRadius: _fabSize / 2 + 7),
+            child: Padding(padding: padding, child: rowContent),
+          );
+    if (c == null) return bar;
+
+    // The button's top half lives in transparent space reserved above the
+    // bar, so it stays inside this widget's bounds and keeps its taps.
+    const size = _fabSize;
+    return Stack(
+      alignment: Alignment.topCenter,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: size / 2),
+          child: bar,
+        ),
+        // Long-press (or hover on web) says what the button is for.
+        Tooltip(
+          message: c.label,
+          preferBelow: false,
+          triggerMode: TooltipTriggerMode.longPress,
+          child: TapScale(
+            child: Material(
+              color: AppColors.gold,
+              shape: const CircleBorder(),
+              elevation: 6,
+              shadowColor: AppColors.gold.withValues(alpha: 0.5),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: c.onTap,
+                child: SizedBox(
+                  width: size,
+                  height: size,
+                  child: Center(
+                    child: AppIcon(
+                      c.icon,
+                      size: 26,
+                      strokeWidth: 2.2,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
               ),
             ),
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 }

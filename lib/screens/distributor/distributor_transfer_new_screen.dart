@@ -5,6 +5,7 @@ import '../../widgets/common.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/sale_ranges.dart';
+import '../../widgets/stock_by_model.dart';
 import '../../widgets/upload_toggle.dart';
 import '../../theme/app_motion.dart';
 
@@ -73,6 +74,10 @@ class _DistributorTransferNewScreenState
                       ),
                     ],
                   ),
+                  if (s.stockByModel.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    StockByModelChips(items: s.stockByModel),
+                  ],
                   if (s.stockRanges.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Wrap(

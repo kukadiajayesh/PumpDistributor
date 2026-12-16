@@ -838,7 +838,33 @@ class InMemoryPumpRepository implements PumpRepository {
       total: held.length,
       ranges: ranges,
       serials: held.take(serialSample).map((r) => r.serial).toList(),
+      byModel: _byModel(held, serialSample),
     );
+  }
+
+  List<StockByModel> _byModel(List<_Row> held, int serialSample) {
+    final counts =
+        <String, ({String label, int count, List<String> serials})>{};
+    for (final r in held) {
+      final prev = counts[r.modelCode];
+      counts[r.modelCode] = (
+        label: r.modelLabel,
+        count: (prev?.count ?? 0) + 1,
+        serials: [
+          ...?prev?.serials,
+          if ((prev?.serials.length ?? 0) < serialSample) r.serial,
+        ],
+      );
+    }
+    return [
+      for (final e in counts.entries)
+        StockByModel(
+          code: e.key,
+          label: e.value.label,
+          count: e.value.count,
+          serials: e.value.serials,
+        ),
+    ]..sort((a, b) => b.count.compareTo(a.count));
   }
 
   List<_Row> _inStockOf(String orgId) => _rows.values
@@ -1167,12 +1193,16 @@ class InMemoryPumpRepository implements PumpRepository {
   }
 
   @override
+  Future<List<FaultyPending>> faultyPending(String orgId) async => const [];
+
+  @override
   Future<Organization> updateOrganization({
     required String orgId,
     String? name,
     String? place,
     String? mobile,
     String? gst,
+    String? avatarPath,
   }) async {
     final existing = _orgs[orgId];
     if (existing == null) {
@@ -1187,6 +1217,7 @@ class InMemoryPumpRepository implements PumpRepository {
       place: place,
       mobile: mobile,
       gst: gst,
+      avatarPath: avatarPath,
     );
     _orgs[orgId] = updated;
     return updated;

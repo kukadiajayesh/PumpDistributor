@@ -162,26 +162,54 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                         height: 1.5,
                       ),
                     ),
-                  Wrap(
-                    spacing: 7,
-                    runSpacing: 7,
-                    children: [
-                      for (final serial in s.stockSerials)
-                        SerialChip(
-                          text: serial,
-                          onTap: () => s.pickStockSerial(serial),
-                          background: s.sSerial == serial
-                              ? AppColors.forest
-                              : AppColors.pageBackground,
-                          foreground: s.sSerial == serial
-                              ? Colors.white
-                              : AppColors.textPrimary,
-                          borderColor: s.sSerial == serial
-                              ? AppColors.forest
-                              : const Color(0xFFE7E5EB),
+                  // Grouped by product type so a dealer picks the right model.
+                  for (final group
+                      in s.stockByModel
+                          .map((g) {
+                            // Narrow the chips to the digits typed so far.
+                            final q = s.sSerial.trim();
+                            return (
+                              g,
+                              q.isEmpty
+                                  ? g.serials
+                                  : g.serials
+                                        .where((x) => x.contains(q))
+                                        .toList(),
+                            );
+                          })
+                          .where((e) => e.$2.isNotEmpty)) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, bottom: 8),
+                      child: Text(
+                        '${group.$1.label} · ${group.$2.length}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textSecondary,
                         ),
-                    ],
-                  ),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 7,
+                      children: [
+                        for (final serial in group.$2)
+                          SerialChip(
+                            text: serial,
+                            onTap: () => s.pickStockSerial(serial),
+                            background: s.sSerial == serial
+                                ? AppColors.forest
+                                : AppColors.pageBackground,
+                            foreground: s.sSerial == serial
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                            borderColor: s.sSerial == serial
+                                ? AppColors.forest
+                                : const Color(0xFFE7E5EB),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

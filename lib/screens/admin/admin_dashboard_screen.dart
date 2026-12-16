@@ -37,6 +37,7 @@ class AdminDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
             const SizedBox(width: 10),
             HeaderAvatarButton(
               initials: state.profile.initials,
+              imagePath: state.myOrg?.avatarPath,
               onTap: () => state.go('sysProfile'),
             ),
           ],

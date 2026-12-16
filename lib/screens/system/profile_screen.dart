@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../models/profile_view.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
@@ -6,11 +8,69 @@ import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
+import '../../widgets/fullscreen_image_viewer.dart';
+import '../../widgets/org_avatar.dart';
 import '../../widgets/upload_toggle.dart';
 
 class ProfileScreen extends StatelessWidget with PinnedHeaderScreen {
   const ProfileScreen({super.key, required this.state});
   final AppState state;
+
+  /// Camera / gallery / remove, in a plain system sheet.
+  void _pickAvatar(BuildContext context) {
+    if (state.savingAvatar) return;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (state.myOrg?.avatarPath != null)
+              ListTile(
+                leading: const Icon(Icons.fullscreen),
+                title: const Text('View picture'),
+                onTap: () async {
+                  Navigator.pop(sheet);
+                  final bytes = await AvatarImages.load(
+                    state.myOrg!.avatarPath!,
+                  );
+                  if (bytes != null && context.mounted) {
+                    showFullScreenImage(context, bytes);
+                  }
+                },
+              ),
+            if (!kIsWeb)
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Take a photo'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  state.changeAvatar(ImageSource.camera);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from gallery'),
+              onTap: () {
+                Navigator.pop(sheet);
+                state.changeAvatar(ImageSource.gallery);
+              },
+            ),
+            if (state.myOrg?.avatarPath != null)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Remove picture'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  state.removeAvatar();
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   /// Null for a display-only row, which is what keeps its chevron off.
   VoidCallback? _actionFor(ProfileAction? action) => switch (action) {
@@ -41,11 +101,61 @@ class ProfileScreen extends StatelessWidget with PinnedHeaderScreen {
             const SizedBox(height: 16),
             Row(
               children: [
-                InitialsBadge(
-                  text: pf.initials,
-                  size: 56,
-                  background: const Color(0x29FFFFFF),
-                  foreground: Colors.white,
+                // Tap to change the picture shown for this account everywhere.
+                Semantics(
+                  button: true,
+                  label: 'Change profile picture',
+                  child: GestureDetector(
+                    onTap: () => _pickAvatar(context),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        InitialsBadge(
+                          text: pf.initials,
+                          size: 56,
+                          background: const Color(0x29FFFFFF),
+                          foreground: Colors.white,
+                          imagePath: state.myOrg?.avatarPath,
+                          expandable: false,
+                        ),
+                        if (state.savingAvatar)
+                          const Positioned.fill(
+                            child: Center(
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          Positioned(
+                            right: -4,
+                            bottom: -4,
+                            child: Container(
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(
+                                color: AppColors.gold,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColors.header,
+                                  width: 2,
+                                ),
+                              ),
+                              child: const AppIcon(
+                                AppIcons.image,
+                                size: 11,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

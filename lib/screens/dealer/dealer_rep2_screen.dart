@@ -214,7 +214,6 @@ class _DealerRep2ScreenState extends State<DealerRep2Screen> {
   }
 }
 
-
 /// Units in the dealer's stock to pick a replacement from. The list narrows as
 /// the serial is typed, so a long stock list stays usable; units of the same
 /// product type as the faulty one come first.
@@ -239,7 +238,8 @@ class _StockPicker extends StatelessWidget {
             final aSame = faultyModel != null && a.note.startsWith(faultyModel);
             final bSame = faultyModel != null && b.note.startsWith(faultyModel);
             if (aSame != bSame) return aSame ? -1 : 1;
-            return a.serial.compareTo(b.serial);
+            final byModel = _modelOf(a.note).compareTo(_modelOf(b.note));
+            return byModel != 0 ? byModel : a.serial.compareTo(b.serial);
           });
 
     if (state.replacementOptions.isEmpty) {
@@ -264,25 +264,41 @@ class _StockPicker extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           )
         else
-          Container(
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.border),
-              borderRadius: BorderRadius.circular(AppRadii.sm),
+          // Grouped by product type; the faulty unit's own type comes first.
+          for (final group in _groupByModel(options.take(_shown))) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 8),
+              child: Text(
+                '${group.$1} · ${group.$2.length}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: faultyModel != null && group.$1.startsWith(faultyModel)
+                      ? AppColors.greenDark
+                      : AppColors.textSecondary,
+                ),
+              ),
             ),
-            child: Column(
-              children: [
-                for (final (i, unit) in options.take(_shown).indexed) ...[
-                  if (i > 0) const Divider(height: 1, color: AppColors.divider),
-                  InkWell(
-                    onTap: () => onPick(unit.serial),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      child: Row(
-                        children: [
-                          Text(
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.border),
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+              ),
+              child: Column(
+                children: [
+                  for (final (i, unit) in group.$2.indexed) ...[
+                    if (i > 0)
+                      const Divider(height: 1, color: AppColors.divider),
+                    InkWell(
+                      onTap: () => onPick(unit.serial),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
                             unit.serial,
                             style: monoStyle(
                               fontSize: 14,
@@ -290,34 +306,14 @@ class _StockPicker extends StatelessWidget {
                               color: AppColors.textPrimary,
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              unit.note.split(' · ').take(
-                                unit.note.split(' · ').length > 1
-                                    ? unit.note.split(' · ').length - 1
-                                    : 1,
-                              ).join(' · '),
-                              textAlign: TextAlign.right,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color:
-                                    faultyModel != null &&
-                                        unit.note.startsWith(faultyModel)
-                                    ? AppColors.greenDark
-                                    : AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
+          ],
         if (options.length > _shown) ...[
           const SizedBox(height: 6),
           Text(
@@ -331,5 +327,19 @@ class _StockPicker extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  /// The product-type part of a stock note ("V4 · 1.5 HP · 12 stage · batch").
+  static String _modelOf(String note) {
+    final parts = note.split(' · ');
+    return parts.take(parts.length > 1 ? parts.length - 1 : 1).join(' · ');
+  }
+
+  static List<(String, List<dynamic>)> _groupByModel(Iterable<dynamic> units) {
+    final groups = <String, List<dynamic>>{};
+    for (final u in units) {
+      groups.putIfAbsent(_modelOf(u.note as String), () => []).add(u);
+    }
+    return [for (final e in groups.entries) (e.key, e.value)];
   }
 }

@@ -20,9 +20,9 @@ class BiometricService {
   Future<bool> isAvailable() async {
     if (kIsWeb) return false;
     try {
-      if (!await _auth.isDeviceSupported()) return false;
-      final enrolled = await _auth.getAvailableBiometrics();
-      return enrolled.isNotEmpty;
+      // Supported means a fingerprint/face is enrolled *or* the phone has a
+      // PIN/pattern/password, so every user with a screen lock can use it.
+      return await _auth.isDeviceSupported();
     } catch (_) {
       return false;
     }
@@ -55,7 +55,9 @@ class BiometricService {
     try {
       return await _auth.authenticate(
         localizedReason: reason,
-        biometricOnly: true,
+        // Fingerprint/face first; the device PIN is the fallback for phones
+        // with nothing enrolled or a sensor that will not read.
+        biometricOnly: false,
         persistAcrossBackgrounding: true,
       );
     } catch (_) {

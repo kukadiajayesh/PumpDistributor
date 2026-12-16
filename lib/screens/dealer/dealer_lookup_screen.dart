@@ -41,10 +41,7 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
     // Only the selling dealer swaps a unit, only while cover lasts, and never
     // a unit that has already been swapped out.
     final canReplace =
-        isDealer &&
-        trace != null &&
-        trace.warrantyActive &&
-        !trace.isReplaced;
+        isDealer && trace != null && trace.warrantyActive && !trace.isReplaced;
     final soldByMe = trace?.sale != null && trace!.soldBy(s.orgId);
     return ScreenFrame(
       background: Colors.white,
@@ -55,23 +52,44 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              isDealer ? 'DEALER' : 'DISTRIBUTOR',
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.3,
-                color: Colors.white.withValues(alpha: 0.7),
-              ),
-            ),
-            const SizedBox(height: 2),
-            const Text(
-              'Warranty check',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
+            Row(
+              children: [
+                // Tab switches clear the back stack, so back lands on the
+                // role's dashboard whichever way the user got here.
+                CircleIconButton(
+                  icon: const AppIcon(AppIcons.arrowLeft, size: 20),
+                  onTap: s.back,
+                  background: Colors.white.withValues(alpha: 0.08),
+                  foreground: Colors.white,
+                  border: Colors.white.withValues(alpha: 0.25),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isDealer ? 'DEALER' : 'DISTRIBUTOR',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.3,
+                          color: Colors.white.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Warranty check',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 6),
             Text(
@@ -204,51 +222,54 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                       ),
                     ),
                     if (isDealer) ...[
-                    const SizedBox(height: 14),
-                    EntranceIn(
-                      key: ValueKey('covered-actions-${s.trace!.serial}'),
-                      index: 1,
-                      child: Row(
-                        children: [
-                          if (canReplace) ...[
-                          Expanded(
-                            child: PrimaryPillButton(
-                              label: 'Replace this unit',
-                              height: 50,
-                              onPressed: () => s.startReplace(s.trace!.serial),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          ] else
-                            const Spacer(),
-                          SizedBox(
-                            height: 50,
-                            child: OutlinedButton(
-                              onPressed: () => s.openSale(s.trace!.sale!),
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor: AppColors.goldFill,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
+                      const SizedBox(height: 14),
+                      EntranceIn(
+                        key: ValueKey('covered-actions-${s.trace!.serial}'),
+                        index: 1,
+                        child: Row(
+                          children: [
+                            if (canReplace) ...[
+                              Expanded(
+                                child: PrimaryPillButton(
+                                  label: 'Replace this unit',
+                                  height: 50,
+                                  onPressed: () =>
+                                      s.startReplace(s.trace!.serial),
                                 ),
-                                side: const BorderSide(color: AppColors.border),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadii.pill,
+                              ),
+                              const SizedBox(width: 12),
+                            ] else
+                              const Spacer(),
+                            SizedBox(
+                              height: 50,
+                              child: OutlinedButton(
+                                onPressed: () => s.openSale(s.trace!.sale!),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: AppColors.goldFill,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                  ),
+                                  side: const BorderSide(
+                                    color: AppColors.border,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadii.pill,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Sale',
+                                  style: actionLabelStyle(
+                                    color: AppColors.forest,
+                                    size: 11,
                                   ),
                                 ),
                               ),
-                              child: Text(
-                                'Sale',
-                                style: actionLabelStyle(
-                                  color: AppColors.forest,
-                                  size: 11,
-                                ),
-                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                     ],
                   ],
                   if (s.lookupMissing) ...[

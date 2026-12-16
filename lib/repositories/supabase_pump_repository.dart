@@ -150,10 +150,78 @@ class SupabasePumpRepository implements PumpRepository {
         serials: (sampleRows as List)
             .map((r) => (r as Map<String, dynamic>)['serial'] as String)
             .toList(),
+        byModel: await _stockByModel(orgId, total, serialSample),
       );
     } on PostgrestException catch (e) {
       throw _translate(e);
     }
+  }
+
+  /// On-hand units per product type: one cheap count per catalogue entry, so
+  /// it stays correct however many serials the org holds (a plain select would
+  /// stop at the API's row cap). Units with no type are the remainder.
+  Future<List<StockByModel>> _stockByModel(
+    String orgId,
+    int total,
+    int serialSample,
+  ) async {
+    final models = await _client.from('pump_models').select('code, label');
+    final counted = await Future.wait([
+      for (final m in (models as List).cast<Map<String, dynamic>>())
+        _client
+            .from('pumps')
+            .select('serial')
+            .eq('owner_org_id', orgId)
+            .eq('status', PumpStatus.inStock.wire)
+            .eq('model_code', m['code'] as String)
+            .limit(1)
+            .count(CountOption.exact)
+            .then((r) async {
+              final rows = r.count == 0
+                  ? const <dynamic>[]
+                  : await _client
+                        .from('pumps')
+                        .select('serial')
+                        .eq('owner_org_id', orgId)
+                        .eq('status', PumpStatus.inStock.wire)
+                        .eq('model_code', m['code'] as String)
+                        .order('serial')
+                        .limit(serialSample);
+              return StockByModel(
+                code: m['code'] as String,
+                label: m['label'] as String,
+                count: r.count,
+                serials: [
+                  for (final row in rows)
+                    (row as Map<String, dynamic>)['serial'] as String,
+                ],
+              );
+            }),
+    ]);
+    final result = counted.where((m) => m.count > 0).toList();
+    final typed = result.fold<int>(0, (sum, m) => sum + m.count);
+    if (total > typed) {
+      final rows = await _client
+          .from('pumps')
+          .select('serial')
+          .eq('owner_org_id', orgId)
+          .eq('status', PumpStatus.inStock.wire)
+          .isFilter('model_code', null)
+          .order('serial')
+          .limit(serialSample);
+      result.add(
+        StockByModel(
+          code: '',
+          label: 'No product type',
+          count: total - typed,
+          serials: [
+            for (final row in (rows as List))
+              (row as Map<String, dynamic>)['serial'] as String,
+          ],
+        ),
+      );
+    }
+    return result..sort((a, b) => b.count.compareTo(a.count));
   }
 
   @override
@@ -450,6 +518,7 @@ class SupabasePumpRepository implements PumpRepository {
     String? place,
     String? mobile,
     String? gst,
+    String? avatarPath,
   }) async {
     // No RPC needed: the `organizations_update` policy already scopes this to
     // admin, the org itself, and the parent distributor. Only the editable
@@ -460,6 +529,8 @@ class SupabasePumpRepository implements PumpRepository {
       if (place != null) 'place': place.trim(),
       if (mobile != null) 'mobile': mobile.trim(),
       if (gst != null) 'gst': gst.trim().isEmpty ? null : gst.trim(),
+      if (avatarPath != null)
+        'avatar_path': avatarPath.isEmpty ? null : avatarPath,
     };
 
     try {
@@ -955,6 +1026,19 @@ class SupabasePumpRepository implements PumpRepository {
       return (rows as List)
           .cast<Map<String, dynamic>>()
           .map(ReplacementsReady.fromJson)
+          .toList();
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
+  Future<List<FaultyPending>> faultyPending(String orgId) async {
+    try {
+      final rows = await _client.rpc('faulty_pending');
+      return (rows as List)
+          .cast<Map<String, dynamic>>()
+          .map(FaultyPending.fromJson)
           .toList();
     } on PostgrestException catch (e) {
       throw _translate(e);

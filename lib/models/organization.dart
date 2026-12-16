@@ -38,6 +38,7 @@ class Organization {
     this.initials,
     this.parentId,
     this.hasPassword = false,
+    this.avatarPath,
   });
 
   final String id;
@@ -54,6 +55,10 @@ class Organization {
   final String? gst;
   final String? initials;
   final String? parentId;
+
+  /// Profile picture, as a path in the `app-uploads` bucket. Null shows the
+  /// initials instead.
+  final String? avatarPath;
 
   /// Whether the login behind this org has ever chosen a password, per
   /// `org_directory()`. Only that function knows this — a plain `organizations`
@@ -96,6 +101,7 @@ class Organization {
     String? mobile,
     String? email,
     String? gst,
+    String? avatarPath,
   }) {
     final trimmedGst = gst?.trim();
     final trimmedEmail = email?.trim();
@@ -121,6 +127,10 @@ class Organization {
       initials: nextName == this.name ? initials : null,
       parentId: parentId,
       hasPassword: hasPassword,
+      // An empty string removes the picture.
+      avatarPath: avatarPath == null
+          ? this.avatarPath
+          : (avatarPath.isEmpty ? null : avatarPath),
     );
   }
 
@@ -135,6 +145,7 @@ class Organization {
     initials: json['initials'] as String?,
     parentId: json['parent_id'] as String?,
     hasPassword: json['has_password'] as bool? ?? false,
+    avatarPath: json['avatar_path'] as String?,
   );
 }
 
@@ -215,6 +226,7 @@ class OrgSummary {
   String get mobile => org.mobile ?? '';
   String get email => org.email ?? '';
   String get initials => org.badgeInitials;
+  String? get avatarPath => org.avatarPath;
 
   factory OrgSummary.fromJson(Map<String, dynamic> json) => OrgSummary(
     org: Organization.fromJson(json),

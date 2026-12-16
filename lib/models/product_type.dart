@@ -103,6 +103,35 @@ class FaultyOwed {
   );
 }
 
+/// A dealer's view of its own warranty swaps for one product type: faulty
+/// units it swapped out of its stock, the replacements its distributor has
+/// sent back, and the shortfall still to ask for.
+class FaultyPending {
+  const FaultyPending({
+    required this.swapped,
+    required this.received,
+    required this.pending,
+    this.modelCode,
+    this.modelLabel,
+  });
+
+  final String? modelCode;
+  final String? modelLabel;
+  final int swapped;
+  final int received;
+  final int pending;
+
+  String get typeLabel => modelLabel ?? 'Unspecified type';
+
+  factory FaultyPending.fromJson(Map<String, dynamic> json) => FaultyPending(
+    modelCode: json['model_code'] as String?,
+    modelLabel: json['model_label'] as String?,
+    swapped: (json['swapped'] as num?)?.toInt() ?? 0,
+    received: (json['received'] as num?)?.toInt() ?? 0,
+    pending: (json['pending'] as num?)?.toInt() ?? 0,
+  );
+}
+
 /// Replacement units Admin has sent a distributor, per product type, and how
 /// many of them the distributor can still pass on to its dealers.
 class ReplacementsReady {

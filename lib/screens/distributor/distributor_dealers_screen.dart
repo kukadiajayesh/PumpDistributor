@@ -58,7 +58,10 @@ class DistributorDealersScreen extends StatelessWidget with PinnedHeaderScreen {
                               child: AppCard(
                                 child: Row(
                                   children: [
-                                    InitialsBadge(text: d.initials),
+                                    InitialsBadge(
+                                      text: d.initials,
+                                      imagePath: d.avatarPath,
+                                    ),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(

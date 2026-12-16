@@ -57,6 +57,11 @@ create table if not exists organizations (
 -- have no address to backfill.
 alter table organizations add column if not exists email text;
 
+-- Profile picture: the object path inside the `app-uploads` bucket
+-- (`{orgId}/avatars/{file}`). Every login belongs to exactly one organization,
+-- and every list in the app shows organizations, so the picture lives here.
+alter table organizations add column if not exists avatar_path text;
+
 create index if not exists organizations_parent_idx on organizations (parent_id);
 create index if not exists organizations_type_idx   on organizations (type);
 
@@ -457,7 +462,8 @@ returns table (
   stock_count   int,
   sold_count    int,
   dealer_count  int,
-  has_password  boolean
+  has_password  boolean,
+  avatar_path   text
 )
 language sql
 stable
@@ -489,7 +495,8 @@ as $$
       join auth.users u on u.id = pr.id
       where pr.org_id = o.id
       limit 1
-    ), false)
+    ), false),
+    o.avatar_path
   from organizations o
   where o.type = p_type
     and app_can_see_org(o.id)
@@ -1717,6 +1724,50 @@ as $$
     join organizations o on o.id = recv.org_id
     left join pump_models pm on pm.code = recv.mc
    order by o.name, pm.label nulls last;
+$$;
+
+-- =============================================================================
+-- faulty_pending — a dealer's own view: faulty units it swapped out of its
+-- stock, and how many replacements its distributor has sent back
+-- =============================================================================
+-- The mirror of faulty_owed(). Each warranty swap puts a faulty unit in the
+-- distributor's hands and takes a good one out of the dealer's stock, so the
+-- dealer is short by that many until replacement transfers arrive.
+create or replace function faulty_pending()
+returns table (
+  model_code  text,
+  model_label text,
+  swapped     int,
+  received    int,
+  pending     int
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with sent as (
+    select coalesce(r.model_code, '') as mc, count(*)::int as n
+      from returns r
+     where r.from_org_id = app_org_id()
+       and r.status <> 'rejected'
+     group by 1
+  ), got as (
+    select coalesce(t.replaces_model, '') as mc, sum(t.qty)::int as n
+      from transfers t
+     where t.to_org_id = app_org_id()
+       and t.is_replacement
+     group by 1
+  )
+  select nullif(sent.mc, ''),
+         pm.label,
+         sent.n,
+         coalesce(got.n, 0),
+         greatest(sent.n - coalesce(got.n, 0), 0)
+    from sent
+    left join got on got.mc = sent.mc
+    left join pump_models pm on pm.code = sent.mc
+   order by pm.label nulls last;
 $$;
 
 -- =============================================================================

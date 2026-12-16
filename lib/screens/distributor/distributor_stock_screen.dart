@@ -4,6 +4,7 @@ import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/stock_by_model.dart';
 
 class DistributorStockScreen extends StatelessWidget with PinnedHeaderScreen {
   const DistributorStockScreen({super.key, required this.state});
@@ -85,6 +86,14 @@ class DistributorStockScreen extends StatelessWidget with PinnedHeaderScreen {
                         title: 'No stock on hand',
                         body: 'Stock sent to you by Admin will appear here.',
                       ),
+                    if (state.stockByModel.isNotEmpty) ...[
+                      const EyebrowLabel('By product type'),
+                      const SizedBox(height: 9),
+                      StockByModelChips(items: state.stockByModel),
+                      const SizedBox(height: 18),
+                      const EyebrowLabel('By range'),
+                      const SizedBox(height: 9),
+                    ],
                     for (final (i, r) in ranges.indexed) ...[
                       EntranceIn(
                         index: i,
@@ -119,21 +128,6 @@ class DistributorStockScreen extends StatelessWidget with PinnedHeaderScreen {
                   ],
                 ),
               ),
-            ),
-          ),
-          // Pinned to the bottom rather than sitting at the end of the
-          // scroll: a long stock list can push the button off screen.
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: AppColors.border)),
-            ),
-            child: PrimaryPillButton(
-              label: 'Send a range to a dealer',
-              height: 50,
-              onPressed: () => state.go('dTransferNew'),
             ),
           ),
         ],

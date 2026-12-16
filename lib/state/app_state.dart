@@ -25,7 +25,9 @@ import '../services/notification_service.dart';
 import '../services/upgrade_service.dart';
 import '../util/dates.dart';
 import '../util/debug_fill.dart';
+import '../util/test_tools.dart';
 import '../util/image_compress.dart';
+import '../widgets/org_avatar.dart';
 
 /// Which account sheet the profile screen has open, if any.
 enum AccountSheet { name, company, password }
@@ -121,6 +123,10 @@ class AppState extends ChangeNotifier {
     // Subscribing here rather than in main.dart keeps the one piece of state
     // that reacts to it — the screen — with everything else that owns screens.
     _setupSub = this.auth.passwordSetupRequests.listen(_onPasswordSetup);
+
+    // Profile pictures are fetched through the repository like every other
+    // file, but shown by widgets that have no state of their own.
+    AvatarImages.loader = _loadAvatar;
 
     // Warm everything the session can see straight away. Against the in-memory
     // repository this resolves in a microtask, so screens have real data by the
@@ -509,6 +515,7 @@ class AppState extends ChangeNotifier {
     dealers = const [];
     notifications = const [];
     damagedHeld = const [];
+    faultyPending = const [];
     replacementOptions = const [];
     selectedTransfer = null;
     selectedReturn = null;
@@ -695,6 +702,81 @@ class AppState extends ChangeNotifier {
       savingName = false;
       anErr = e.message;
       _notify();
+    }
+  }
+
+  // ---- profile picture -------------------------------------------------------
+
+  bool savingAvatar = false;
+
+  Future<Uint8List?> _loadAvatar(String path) async {
+    try {
+      return await repository.downloadFile(path);
+    } on RepositoryException {
+      return null;
+    }
+  }
+
+  /// Picks, crops (square) and uploads a new picture for the signed-in
+  /// account, then saves it on its organization — which is what every list
+  /// and header reads, so it shows up everywhere that account appears.
+  Future<void> changeAvatar(ImageSource source) async {
+    final org = myOrg;
+    if (org == null || savingAvatar) return;
+    try {
+      final picked = await _pickAndCompress(
+        source,
+        title: 'Crop photo',
+        square: true,
+      );
+      if (picked == null || _disposed) return;
+      savingAvatar = true;
+      _notify();
+      final path = await repository.uploadFile(
+        orgId: org.id,
+        kind: 'avatars',
+        bytes: picked.bytes,
+        filename: picked.filename,
+      );
+      final updated = await repository.updateOrganization(
+        orgId: org.id,
+        avatarPath: path,
+      );
+      if (_disposed) return;
+      myOrg = updated;
+      flash('Profile picture updated');
+    } on RepositoryException catch (e) {
+      if (_disposed) return;
+      flash(e.message);
+    } catch (_) {
+      if (_disposed) return;
+      flash("Couldn't update the picture. Try again.");
+    } finally {
+      if (!_disposed) {
+        savingAvatar = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<void> removeAvatar() async {
+    final org = myOrg;
+    if (org == null || savingAvatar || org.avatarPath == null) return;
+    savingAvatar = true;
+    _notify();
+    try {
+      myOrg = await repository.updateOrganization(
+        orgId: org.id,
+        avatarPath: '',
+      );
+      flash('Profile picture removed');
+    } on RepositoryException catch (e) {
+      flash(e.message);
+    } finally {
+      if (!_disposed) {
+        savingAvatar = false;
+        _notify();
+      }
     }
   }
 
@@ -965,9 +1047,7 @@ class AppState extends ChangeNotifier {
       final start = DateTime(now.year, now.month - back);
       final end = DateTime(start.year, start.month + 1);
       final count = source
-          .where(
-            (s) => !s.soldOn.isBefore(start) && s.soldOn.isBefore(end),
-          )
+          .where((s) => !s.soldOn.isBefore(start) && s.soldOn.isBefore(end))
           .length;
       series.add(
         MonthlySales(
@@ -1273,10 +1353,10 @@ class AppState extends ChangeNotifier {
 
   bool get ndEmailError => ndErr.isNotEmpty && !isValidEmail(ndEmail);
 
-  /// Fills the new-distributor form with sample data. No-op outside debug
-  /// builds, so a stray call can never seed a real organisation.
+  /// Fills the new-distributor form with sample data. No-op unless test
+  /// tools are enabled ([kTestTools]), so a stray call can never seed a real organisation.
   void fillDemoDistributor() {
-    if (!kDebugMode) return;
+    if (!kTestTools) return;
     final sample = randomDistributorSample();
     ndName = sample.name;
     ndMobile = sample.mobile;
@@ -1407,10 +1487,11 @@ class AppState extends ChangeNotifier {
     for (final t in transfers) {
       counts[t.toOrgId] = (counts[t.toOrgId] ?? 0) + 1;
     }
-    final ranked = [...orgs]..sort((a, b) {
-      final byFrequency = (counts[b.id] ?? 0).compareTo(counts[a.id] ?? 0);
-      return byFrequency != 0 ? byFrequency : a.name.compareTo(b.name);
-    });
+    final ranked = [...orgs]
+      ..sort((a, b) {
+        final byFrequency = (counts[b.id] ?? 0).compareTo(counts[a.id] ?? 0);
+        return byFrequency != 0 ? byFrequency : a.name.compareTo(b.name);
+      });
     return ranked;
   }
 
@@ -1589,6 +1670,7 @@ class AppState extends ChangeNotifier {
   Future<({Uint8List bytes, String filename})?> _pickAndCompress(
     ImageSource source, {
     String title = 'Crop invoice',
+    bool square = false,
   }) async {
     final picked = await _imagePicker.pickImage(
       source: source,
@@ -1608,10 +1690,7 @@ class AppState extends ChangeNotifier {
     if (kIsWeb) {
       final original = await picked.readAsBytes();
       final compressed = await compressToTargetSize(original);
-      return (
-        bytes: compressed,
-        filename: _uniqueName(picked.name),
-      );
+      return (bytes: compressed, filename: _uniqueName(picked.name));
     }
 
     // Cancelling the crop abandons the whole attach, same as cancelling the
@@ -1620,13 +1699,14 @@ class AppState extends ChangeNotifier {
       sourcePath: picked.path,
       compressFormat: ImageCompressFormat.jpg,
       compressQuality: 95,
+      aspectRatio: square ? const CropAspectRatio(ratioX: 1, ratioY: 1) : null,
       uiSettings: [
         AndroidUiSettings(
           toolbarTitle: title,
           toolbarColor: _forest,
           toolbarWidgetColor: const Color(0xFFFFFFFF),
           activeControlsWidgetColor: _forest,
-          lockAspectRatio: false,
+          lockAspectRatio: square,
         ),
         IOSUiSettings(title: title),
       ],
@@ -1725,7 +1805,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// Shortcuts for the first range, kept for single-range callers.
-  void setTStart(String v) => setRangeStart(SaleForm.admin, tRanges.first.id, v);
+  void setTStart(String v) =>
+      setRangeStart(SaleForm.admin, tRanges.first.id, v);
   void setTEnd(String v) => setRangeEnd(SaleForm.admin, tRanges.first.id, v);
 
   void setTTo(String id) {
@@ -1755,6 +1836,27 @@ class AppState extends ChangeNotifier {
 
   /// Faulty units returned to this org, and what is still owed back.
   List<FaultyOwed> faultyOwed = const [];
+
+  /// A dealer's own swaps: faulty units sent to the distributor and what is
+  /// still to be replaced. Loaded for dealers only.
+  List<FaultyPending> faultyPending = const [];
+
+  /// Units a dealer is short after warranty swaps.
+  int get pendingReplacementTotal =>
+      faultyPending.fold<int>(0, (sum, p) => sum + p.pending);
+
+  Future<List<FaultyPending>> _loadFaultyPending(
+    String org,
+    OrgRole role,
+  ) async {
+    if (role != OrgRole.dealer) return const [];
+    try {
+      return await repository.faultyPending(org);
+    } on RepositoryException {
+      // The dashboard still has to render if this one figure cannot load.
+      return const [];
+    }
+  }
 
   /// Replacement units Admin has sent this distributor, per product type.
   /// Empty for Admin, who makes replacements rather than passing them on.
@@ -1822,7 +1924,8 @@ class AppState extends ChangeNotifier {
   void setRangeModel(SaleForm form, int id, String? code) {
     final range = _range(form, id);
     // A replacement for a typed faulty unit keeps that type.
-    if (range == null || (range.replacement && (range.replacesModel ?? '') != '')) {
+    if (range == null ||
+        (range.replacement && (range.replacesModel ?? '') != '')) {
       return;
     }
     range.modelCode = code;
@@ -1841,7 +1944,8 @@ class AppState extends ChangeNotifier {
   /// Adds a range that replaces [owed]'s faulty units, with its product type
   /// fixed to theirs.
   void addReplacementRange(SaleForm form, FaultyOwed owed) {
-    if (replacementsAvailable(owed.modelCode) <= replacementOnForm(form, owed)) {
+    if (replacementsAvailable(owed.modelCode) <=
+        replacementOnForm(form, owed)) {
       return;
     }
     final ranges = rangesFor(form);
@@ -1851,7 +1955,8 @@ class AppState extends ChangeNotifier {
       replacesModel: owed.modelCode ?? '',
     );
     // Fill an untouched first row rather than leaving an empty one above.
-    final keep = ranges.length == 1 && ranges.first.isBlank && !ranges.first.replacement
+    final keep =
+        ranges.length == 1 && ranges.first.isBlank && !ranges.first.replacement
         ? <RangeDraft>[]
         : ranges;
     _setRanges(form, [...keep, fresh]);
@@ -1874,7 +1979,10 @@ class AppState extends ChangeNotifier {
 
   /// Replacement units already on the form for [owed]'s product type.
   int replacementOnForm(SaleForm form, FaultyOwed owed) => rangesFor(form)
-      .where((r) => r.replacement && (r.replacesModel ?? '') == (owed.modelCode ?? ''))
+      .where(
+        (r) =>
+            r.replacement && (r.replacesModel ?? '') == (owed.modelCode ?? ''),
+      )
       .fold(0, (sum, r) => sum + r.count);
 
   /// Total units across every complete range on the form.
@@ -1893,7 +2001,10 @@ class AppState extends ChangeNotifier {
     for (final (i, d) in drafts.indexed) {
       final label = drafts.length == 1 ? 'The range' : 'Range ${i + 1}';
       if (!isValidSerial(d.start) || !isValidSerial(d.end)) {
-        return (ranges: const [], error: 'Serials are 8 digits, e.g. 06260001.');
+        return (
+          ranges: const [],
+          error: 'Serials are 8 digits, e.g. 06260001.',
+        );
       }
       if (int.parse(d.end) < int.parse(d.start)) {
         return (
@@ -1902,7 +2013,10 @@ class AppState extends ChangeNotifier {
         );
       }
       if (d.modelCode == null || productTypeByCode(d.modelCode) == null) {
-        return (ranges: const [], error: 'Pick a product type for ${label.toLowerCase()}.');
+        return (
+          ranges: const [],
+          error: 'Pick a product type for ${label.toLowerCase()}.',
+        );
       }
       out.add(
         TransferRangeInput(
@@ -2188,16 +2302,6 @@ class AppState extends ChangeNotifier {
     loadingUsage = true;
     _notify();
     unawaited(_loadOrgUsage(record.id));
-  }
-
-  void closeManage() {
-    _dismissSheets();
-    _notify();
-  }
-
-  /// Clears any open sheet without notifying. Called by [go] and [back] as well
-  /// as [closeManage], so a sheet can never outlive the screen it was opened
-  /// over and reappear on top of an unrelated one.
     _startPasswordWatch(record.id);
   }
 
@@ -2236,7 +2340,19 @@ class AppState extends ChangeNotifier {
         // Try again on the next tick.
       }
     });
+  }
+
+  void closeManage() {
+    _dismissSheets();
+    _notify();
+  }
+
+  /// Clears any open sheet without notifying. Called by [go] and [back] as well
+  /// as [closeManage], so a sheet can never outlive the screen it was opened
+  /// over and reappear on top of an unrelated one.
   void _dismissSheets() {
+    _passwordWatch?.cancel();
+    _passwordWatch = null;
     manageOrg = null;
     manageUsage = null;
     loadingUsage = false;
@@ -2247,8 +2363,6 @@ class AppState extends ChangeNotifier {
   Future<void> _loadOrgUsage(String targetOrgId) async {
     try {
       final usage = await repository.organizationUsage(targetOrgId);
-    _passwordWatch?.cancel();
-    _passwordWatch = null;
       if (_disposed || manageOrg?.id != targetOrgId) return;
       manageUsage = usage;
     } on RepositoryException catch (e) {
@@ -2544,9 +2658,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Debug-only counterpart to [fillDemoDistributor] for the new-dealer form.
+  /// Test-tools counterpart to [fillDemoDistributor] for the new-dealer form.
   void fillDemoDealer() {
-    if (!kDebugMode) return;
+    if (!kTestTools) return;
     final sample = randomDealerSample();
     ddName = sample.name;
     ddMobile = sample.mobile;
@@ -3274,10 +3388,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> submitFaultyReturn() async {
-    final serials = retSelected
-        .where((s) => damagedHeld.any((u) => u.serial == s))
-        .toList()
-      ..sort();
+    final serials =
+        retSelected.where((s) => damagedHeld.any((u) => u.serial == s)).toList()
+          ..sort();
     if (serials.isEmpty) {
       retErr = 'Pick the faulty units you are returning.';
       _notify();
@@ -3297,7 +3410,9 @@ class AppState extends ChangeNotifier {
               orgId: orgId,
               kind: 'returns',
               bytes: photo,
-              filename: retPhotoFilename.isEmpty ? 'faulty.jpg' : retPhotoFilename,
+              filename: retPhotoFilename.isEmpty
+                  ? 'faulty.jpg'
+                  : retPhotoFilename,
             );
       final created = await repository.returnFaulty(
         orgId: orgId,
@@ -3431,6 +3546,10 @@ class AppState extends ChangeNotifier {
 
   /// Sellable serials on hand, honouring the empty-state preview toggle.
   int get stockCount => stockEmpty ? 0 : (stock?.total ?? 0);
+
+  /// On-hand units per product type, for the breakdown chips.
+  List<StockByModel> get stockByModel =>
+      stockEmpty ? const [] : (stock?.byModel ?? const []);
 
   List<StockRange> get stockRanges =>
       stockEmpty ? const [] : (stock?.ranges ?? const []);
@@ -3589,6 +3708,7 @@ class AppState extends ChangeNotifier {
         scopedRole == OrgRole.distributor
             ? repository.replacementsReady(scopedOrg)
             : Future.value(const <ReplacementsReady>[]),
+        _loadFaultyPending(scopedOrg, scopedRole),
       ]);
 
       if (_disposed || seq != _loadSeq) return;
@@ -3610,6 +3730,7 @@ class AppState extends ChangeNotifier {
       productTypes = results[14] as List<ProductType>;
       faultyOwed = results[15] as List<FaultyOwed>;
       replacementsReady = results[16] as List<ReplacementsReady>;
+      faultyPending = results[17] as List<FaultyPending>;
 
       // A live reload keeps the user's forms as they are: no recipient
       // filled back in on a form that was just cleared.
@@ -3713,6 +3834,7 @@ class AppState extends ChangeNotifier {
             damagedHeld = await repository.damagedHeldBy(scopedOrg);
           }
           faultyOwed = await repository.faultyOwed(scopedOrg);
+          faultyPending = await _loadFaultyPending(scopedOrg, scopedRole);
           if (scopedRole == OrgRole.distributor) {
             replacementsReady = await repository.replacementsReady(scopedOrg);
           }
@@ -4030,10 +4152,10 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _stopLiveUpdates();
+    _passwordWatch?.cancel();
     _toastTimer?.cancel();
     unawaited(_setupSub?.cancel());
     unawaited(_tokenRefreshSub?.cancel());
     super.dispose();
   }
 }
-    _passwordWatch?.cancel();

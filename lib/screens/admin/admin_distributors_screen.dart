@@ -121,7 +121,10 @@ class _DistributorRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: Row(
                 children: [
-                  InitialsBadge(text: distributor.initials),
+                  InitialsBadge(
+                    text: distributor.initials,
+                    imagePath: distributor.avatarPath,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

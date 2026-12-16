@@ -34,6 +34,23 @@ class StockRange {
   }
 }
 
+/// How many units of one product type an organization holds.
+class StockByModel {
+  const StockByModel({
+    required this.code,
+    required this.label,
+    required this.count,
+    this.serials = const [],
+  });
+
+  final String code;
+  final String label;
+  final int count;
+
+  /// A first page of this type's serials, for the pick-from-stock chips.
+  final List<String> serials;
+}
+
 /// What an organization currently holds — the backing data for the stock
 /// screens and the serial chips on sell step 1.
 class StockSnapshot {
@@ -41,12 +58,17 @@ class StockSnapshot {
     required this.total,
     required this.ranges,
     required this.serials,
+    this.byModel = const [],
   });
 
   const StockSnapshot.empty()
     : total = 0,
       ranges = const [],
-      serials = const [];
+      serials = const [],
+      byModel = const [];
+
+  /// On-hand units per product type, largest first.
+  final List<StockByModel> byModel;
 
   /// Number of sellable serials on hand.
   final int total;

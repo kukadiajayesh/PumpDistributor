@@ -1,10 +1,11 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../util/test_tools.dart';
 
 /// A compact "fill with test data" affordance for the create-organisation
-/// forms. Renders nothing outside debug builds, so it cannot reach a release
-/// APK even if a screen forgets to guard it.
+/// forms. Renders nothing unless test tools are enabled ([kTestTools]: debug builds,
+/// or a release built with `TEST_TOOLS=true`), so a normal release never
+/// shows it even if a screen forgets to guard it.
 class DebugAutofillButton extends StatelessWidget {
   const DebugAutofillButton({
     super.key,
@@ -17,7 +18,7 @@ class DebugAutofillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!kDebugMode) return const SizedBox.shrink();
+    if (!kTestTools) return const SizedBox.shrink();
 
     // The gap lives inside the button so the release build — where this
     // collapses to nothing — keeps the form's original spacing.
@@ -29,7 +30,7 @@ class DebugAutofillButton extends StatelessWidget {
           onPressed: onPressed,
           icon: const Icon(Icons.auto_fix_high, size: 15),
           label: Text(
-            '$label · debug',
+            '$label · test',
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,

@@ -172,6 +172,7 @@ abstract class PumpRepository {
     String? place,
     String? mobile,
     String? gst,
+    String? avatarPath,
   });
 
   /// Changes the email of an organization whose owner has never signed in,
@@ -325,6 +326,10 @@ abstract class PumpRepository {
 
   /// Units the dealer swapped out and still holds — the escalation candidates.
   Future<List<HeldUnit>> damagedHeldBy(String orgId);
+
+  /// A dealer's warranty swaps per product type: faulty units sent to its
+  /// distributor against replacements received back. Empty for other roles.
+  Future<List<FaultyPending>> faultyPending(String orgId);
 
   /// In-stock serials offered as replacements, annotated with their model.
   Future<List<HeldUnit>> replacementOptions(String orgId, {int limit = 500});
