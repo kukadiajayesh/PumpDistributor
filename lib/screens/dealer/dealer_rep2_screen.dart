@@ -203,7 +203,9 @@ class _DealerRep2ScreenState extends State<DealerRep2Screen> {
                 PrimaryPillButton(
                   label: s.replacing ? 'Swapping…' : 'Confirm swap',
                   loading: s.replacing,
-                  onPressed: s.replacing ? null : s.doReplace,
+                  // Live only once the serial is confirmed in this shop's
+                  // stock, so an unchecked one never reaches the server.
+                  onPressed: s.replacing || !s.rNewFound ? null : s.doReplace,
                 ),
               ],
             ),

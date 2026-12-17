@@ -118,7 +118,16 @@ class AdminDistributorDetailScreen extends StatelessWidget
                       ),
                     ),
                     const SizedBox(height: 10),
-                    if (ranges.isEmpty)
+                    if (state.orgRangesError.isNotEmpty)
+                      ErrorBanner(message: state.orgRangesError)
+                    else if (ranges.isEmpty && state.loadingOrgRanges)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: Center(
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    else if (ranges.isEmpty)
                       const EmptyState(
                         icon: AppIcons.package,
                         title: 'No unallocated serials on hand',
@@ -233,7 +242,6 @@ class _StatBlock extends StatelessWidget {
     );
   }
 }
-
 
 /// The distributor's dealers, folded away until Admin asks for them.
 class _DealersSection extends StatefulWidget {

@@ -124,7 +124,7 @@ class DealerStockScreen extends StatelessWidget with PinnedHeaderScreen {
         icon: AppIcons.package,
         title: 'No stock on hand',
         body:
-            "You've sold everything you were sent. Ask Krishna Agri Distributors to send another serial range.",
+            "You've sold everything you were sent. Ask your distributor to send another serial range.",
       );
     }
 

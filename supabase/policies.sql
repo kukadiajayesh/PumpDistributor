@@ -54,7 +54,41 @@ create policy organizations_update on organizations
     app_org_role() = 'admin'
     or id = app_org_id()
     or (app_org_role() = 'distributor' and parent_id = app_org_id())
+  ) with check (
+    app_org_role() = 'admin'
+    or id = app_org_id()
+    or (app_org_role() = 'distributor' and parent_id = app_org_id())
   );
+
+-- The policy above says *which rows* a user may edit; it cannot say which
+-- columns. Without this a dealer could point its own parent_id at another
+-- distributor and start reading that distributor's stock, or change its type.
+-- Profile edits (name, place, mobile, GST, avatar) stay open; the identity and
+-- position in the chain change only for admin, or for the service role used by
+-- the invite-org function (no auth.uid()).
+create or replace function organizations_guard_identity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null
+     and app_org_role() is distinct from 'admin'
+     and (new.id        is distinct from old.id
+       or new.type      is distinct from old.type
+       or new.parent_id is distinct from old.parent_id
+       or new.email     is distinct from old.email) then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists organizations_guard_identity on organizations;
+create trigger organizations_guard_identity
+  before update on organizations
+  for each row execute function organizations_guard_identity();
 
 -- ---------------------------------------------------------- pump_models ---
 -- Catalogue is reference data: readable by every signed-in user.
@@ -88,13 +122,11 @@ drop policy if exists transfers_read on transfers;
 create policy transfers_read on transfers
   for select using (app_can_see_org(from_org_id) or app_can_see_org(to_org_id));
 
--- You may only create a transfer that leaves your own organization.
+-- No INSERT policy: transfers are written only by create_transfer() and
+-- create_transfer_batch(), which move the pumps in the same step. A direct
+-- insert could record a "replacement" that moved no stock and so clear what a
+-- distributor owes its dealers.
 drop policy if exists transfers_insert on transfers;
-create policy transfers_insert on transfers
-  for insert with check (
-    from_org_id = app_org_id()
-    and app_org_role() in ('admin', 'distributor')
-  );
 
 -- No UPDATE policy: a transfer is recorded already complete by
 -- create_transfer(), and nothing ever revisits the row afterwards.
@@ -232,3 +264,13 @@ grant execute on function create_organization(org_type, text, text, text, text, 
 
 -- Anonymous users get nothing; every screen behind login requires a session.
 revoke all on all tables in schema public from anon;
+
+-- Functions are executable by PUBLIC (which includes anon) unless revoked.
+-- These read stock, sales and farmer details, so only signed-in users may
+-- call them (the grants above still give them to `authenticated`).
+revoke execute on function serial_lookup(text)   from public, anon;
+revoke execute on function serial_history(text)  from public, anon;
+revoke execute on function stock_ranges(text)    from public, anon;
+revoke execute on function sales_by_month(int)   from public, anon;
+revoke execute on function org_directory(org_type) from public, anon;
+revoke execute on function dashboard_metrics()   from public, anon;

@@ -84,7 +84,7 @@ class TransferRecord {
       serialStart: json['serial_start'] as String,
       serialEnd: json['serial_end'] as String,
       qty: (json['qty'] as num).toInt(),
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
       invoicePath: json['invoice_path'] as String?,
       invoiceMeta: json['invoice_meta'] as String?,
       modelCode: json['model_code'] as String?,

@@ -359,6 +359,10 @@ as $$
     from pumps
     where owner_org_id = p_org_id
       and status = 'in_stock'
+      -- SECURITY DEFINER skips RLS, so the caller's reach is checked here:
+      -- without it any signed-in user could list any org's serials. Same
+      -- reach as pumps_read, which already shows an org its parent's stock.
+      and app_can_see_org(p_org_id)
   )
   select
     min(held.serial),
@@ -584,7 +588,10 @@ as $$
     to_char(m.bucket, 'Mon'),
     (select count(*) from sales s
       where s.sold_on >= m.bucket
-        and s.sold_on < m.bucket + interval '1 month')::int,
+        and s.sold_on < m.bucket + interval '1 month'
+        -- Same reach as everything else: a dealer counts its own sales, a
+        -- distributor its dealers', admin the whole network.
+        and app_can_see_org(s.dealer_org_id))::int,
     m.bucket = date_trunc('month', current_date)
   from months m
   order by m.bucket;
@@ -641,9 +648,21 @@ declare
   v_owned    int;
   v_id       text;
   v_transfer transfers%rowtype;
+  v_to       organizations%rowtype;
 begin
   if v_org is null then
     raise exception 'NOT_AUTHENTICATED' using errcode = '28000';
+  end if;
+  -- Stock only moves down the chain, to an org directly below the sender —
+  -- the same rule create_transfer_batch enforces.
+  if v_role not in ('admin', 'distributor') then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  select * into v_to from organizations where id = p_to_org;
+  if not found
+     or (v_role = 'admin' and v_to.type <> 'distributor')
+     or (v_role = 'distributor' and (v_to.type <> 'dealer' or v_to.parent_id <> v_org)) then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
 
   if p_serial_end < p_serial_start then
@@ -683,6 +702,14 @@ begin
           updated_at    = now()
       where pumps.status = 'in_stock';
   else
+    -- Locked first, so a sale or another transfer of the same serials
+    -- waits for this one instead of slipping in between count and move.
+    perform 1
+      from pumps
+     where serial between p_serial_start and p_serial_end
+       and owner_org_id = v_org
+       for update;
+
     select count(*) into v_owned
       from pumps
      where serial between p_serial_start and p_serial_end
@@ -699,7 +726,8 @@ begin
            received_via = v_id,
            updated_at   = now()
      where serial between p_serial_start and p_serial_end
-       and owner_org_id = v_org;
+       and owner_org_id = v_org
+       and status = 'in_stock';
   end if;
 
   insert into notifications (org_id, title, body, kind, link)
@@ -883,6 +911,10 @@ declare
   v_parent text;
   v_result organizations%rowtype;
 begin
+  -- There is exactly one admin org; nobody creates another through here.
+  if p_type not in ('distributor', 'dealer') then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
   if p_type = 'distributor' and v_role <> 'admin' then
     raise exception 'ADMIN_ONLY' using errcode = '42501';
   end if;
@@ -1483,6 +1515,14 @@ begin
         returning * into v_transfer;
       end if;
     else
+      -- Locked first, so a sale or another transfer of the same serials
+      -- waits for this one instead of slipping in between count and move.
+      perform 1
+        from pumps
+       where serial between v_start and v_end
+         and owner_org_id = v_org
+         for update;
+
       select count(*) into v_owned
         from pumps
        where serial between v_start and v_end
@@ -1510,7 +1550,8 @@ begin
              model_code   = coalesce(model_code, v_model),
              updated_at   = now()
        where serial between v_start and v_end
-         and owner_org_id = v_org;
+         and owner_org_id = v_org
+         and status = 'in_stock';
     end if;
 
     v_total  := v_total + v_expected;
@@ -1947,6 +1988,9 @@ as $$
       join organizations o_to   on o_to.id   = r.to_org_id
      where r.serial = p_serial
   ) h
+  -- SECURITY DEFINER skips RLS, and this history carries the farmer's name
+  -- and mobile. Only callers who could look the serial up may read it.
+  where serial_lookup(p_serial) is not null
   order by h.rank, h.occurred_on nulls last;
 $$;
 

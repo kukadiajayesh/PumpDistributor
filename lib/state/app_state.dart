@@ -433,13 +433,17 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // Editing either field clears the last sign-in error, so the red fields and
+  // banner don't linger while the user is already correcting them.
   void setEmail(String v) {
     email = v;
+    authErr = '';
     notifyListeners();
   }
 
   void setPw(String v) {
     pw = v;
+    authErr = '';
     notifyListeners();
   }
 
@@ -499,7 +503,13 @@ class AppState extends ChangeNotifier {
     authErr = '';
     user = null;
     // Drop anything still loading for the session being ended.
+    _sessionSeq++;
     _stockSeq++;
+    // Saves still in flight finish into a session that no longer exists
+    // (they check _sessionSeq), so their busy flags are cleared here.
+    saving = false;
+    replacing = false;
+    savingOrg = false;
     _serialCheckSeq++;
     _loadSeq++;
     stock = null;
@@ -521,6 +531,45 @@ class AppState extends ChangeNotifier {
     selectedReturn = null;
     selectedSale = null;
     selectedOrg = null;
+    selectedOrgRanges = const [];
+    loadingOrgRanges = false;
+    orgRangesError = '';
+    myOrg = null;
+    salesChart = const [];
+    incomingTransfers = const [];
+    faultyOwed = const [];
+    replacementsReady = const [];
+    lastBatch = const [];
+    // Half-finished forms hold the last user's customer details, uploaded
+    // invoices and picked orgs. The next person to sign in on this device
+    // must not see them, or submit them under their own org.
+    _clearSaleForm();
+    lastSale = null;
+    lastReplace = null;
+    rSerial = rReason = rNew = rErr = '';
+    rTrace = rNewTrace = trace = null;
+    lookup = '';
+    _lookupSeq++;
+    _replaceCheckSeq++;
+    _rNewCheckSeq++;
+    _resetReturnForm();
+    tTo = tErr = tInvoiceErr = tInvoiceFilename = '';
+    tRanges = [RangeDraft()];
+    tInvoiceBytes = null;
+    dtTo = dtErr = dtInvoiceErr = dtInvoiceFilename = '';
+    dtRanges = [RangeDraft()];
+    dtInvoiceBytes = null;
+    ndName = ndMobile = ndPlace = ndGst = ndErr = ndEmail = '';
+    ddName = ddMobile = ddPlace = ddGst = ddErr = ddEmail = '';
+    // Any sheet left open (a half-typed password change, a filter) would
+    // otherwise sit over the sign-in screen.
+    accountSheet = null;
+    anName = anErr = acName = acErr = '';
+    cpCurrent = cpNew = cpConfirm = cpErr = '';
+    orgPicker = null;
+    transferFilterOpen = false;
+    salesFilterOpen = false;
+    _dismissSheets();
     // Onboarding leaves an email address on the state; it belongs to the
     // session that created it, not to whoever signs in next.
     orgDoneId = orgDoneName = orgDoneEmail = orgDoneNote = '';
@@ -1307,6 +1356,7 @@ class AppState extends ChangeNotifier {
   bool savingOrg = false;
 
   Future<void> saveDist() async {
+    if (savingOrg) return;
     if (ndName.isEmpty || ndPlace.isEmpty) {
       ndErr = 'Business name and place are required.';
       _notify();
@@ -1326,6 +1376,7 @@ class AppState extends ChangeNotifier {
     ndErr = '';
     savingOrg = true;
     _notify();
+    final session = _sessionSeq;
 
     try {
       final created = await repository.createOrganization(
@@ -1337,12 +1388,19 @@ class AppState extends ChangeNotifier {
         gst: ndGst.isEmpty ? null : ndGst,
       );
       if (_disposed) return;
-      distributors = await repository.directory(OrgRole.distributor);
+      // The org exists now. A failed list reload must not show the form's
+      // error and invite a retry that would try to create it twice.
+      try {
+        distributors = await repository.directory(OrgRole.distributor);
+      } on RepositoryException {
+        // The directory screen reloads on its next visit.
+      }
+      if (_disposed || session != _sessionSeq) return;
       savingOrg = false;
       ndName = ndMobile = ndEmail = ndPlace = ndGst = '';
       _showOrgCreated(created, backScreen: 'aDist');
     } on RepositoryException catch (e) {
-      if (_disposed) return;
+      if (_disposed || session != _sessionSeq) return;
       savingOrg = false;
       ndErr = e.message;
       _notify();
@@ -2239,6 +2297,8 @@ class AppState extends ChangeNotifier {
 
   /// Serial ranges held by [selectedOrg], loaded on demand for its detail page.
   List<StockRange> selectedOrgRanges = const [];
+  bool loadingOrgRanges = false;
+  String orgRangesError = '';
 
   void openOrg(OrgSummary record) {
     selectedOrg = record;
@@ -2248,14 +2308,20 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _loadOrgRanges(String targetOrgId) async {
+    // Tracked so the detail page can tell "still loading" and "failed" apart
+    // from a distributor that really holds nothing.
+    loadingOrgRanges = true;
+    orgRangesError = '';
     try {
       final snapshot = await repository.stockFor(targetOrgId, serialSample: 0);
       if (_disposed || selectedOrg?.id != targetOrgId) return;
       selectedOrgRanges = snapshot.ranges;
-      _notify();
-    } on RepositoryException {
-      // The detail page still renders without the range breakdown.
+    } on RepositoryException catch (e) {
+      if (_disposed || selectedOrg?.id != targetOrgId) return;
+      orgRangesError = e.message;
     }
+    loadingOrgRanges = false;
+    _notify();
   }
 
   void openSale(SaleRecord record) {
@@ -2589,6 +2655,10 @@ class AppState extends ChangeNotifier {
   void setLookup(String v) {
     lookup = v;
     trace = null;
+    // Drop any lookup still running for the old text, or its verdict would
+    // land against the serial now in the field.
+    _lookupSeq++;
+    lookingUp = false;
     _notify();
   }
 
@@ -2647,6 +2717,7 @@ class AppState extends ChangeNotifier {
   }
 
   bool get ddEmailError => ddErr.isNotEmpty && !isValidEmail(ddEmail);
+  bool get ddMobileError => ddErr.isNotEmpty && !isValidMobile(ddMobile);
 
   void setDdPlace(String v) {
     ddPlace = v;
@@ -2672,6 +2743,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> saveDealer() async {
+    if (savingOrg) return;
     if (ddName.isEmpty || ddPlace.isEmpty) {
       ddErr = 'Shop name and place are required.';
       _notify();
@@ -2691,6 +2763,7 @@ class AppState extends ChangeNotifier {
     ddErr = '';
     savingOrg = true;
     _notify();
+    final session = _sessionSeq;
 
     try {
       final created = await repository.createOrganization(
@@ -2702,12 +2775,19 @@ class AppState extends ChangeNotifier {
         gst: ddGst.isEmpty ? null : ddGst,
       );
       if (_disposed) return;
-      dealers = await repository.directory(OrgRole.dealer);
+      // As in saveDist: the dealer exists, so a failed reload is not a
+      // failed save.
+      try {
+        dealers = await repository.directory(OrgRole.dealer);
+      } on RepositoryException {
+        // The dealers screen reloads on its next visit.
+      }
+      if (_disposed || session != _sessionSeq) return;
       savingOrg = false;
       ddName = ddMobile = ddEmail = ddPlace = ddGst = '';
       _showOrgCreated(created, backScreen: 'dDealers');
     } on RepositoryException catch (e) {
-      if (_disposed) return;
+      if (_disposed || session != _sessionSeq) return;
       savingOrg = false;
       ddErr = e.message;
       _notify();
@@ -2899,6 +2979,10 @@ class AppState extends ChangeNotifier {
   SerialCheck? serialCheck;
   bool checkingSerial = false;
 
+  /// Why the step-1 serial check itself failed (offline, timeout) — as
+  /// opposed to [sMsg], which is the check's answer about the serial.
+  String sCheckErr = '';
+
   /// Guards against an earlier, slower check overwriting a later one when the
   /// user keeps typing.
   int _serialCheckSeq = 0;
@@ -2906,6 +2990,10 @@ class AppState extends ChangeNotifier {
   void setSSerial(String v) {
     sSerial = v;
     serialCheck = null;
+    // A check still running for the previous text must not land on this one.
+    _serialCheckSeq++;
+    checkingSerial = false;
+    sCheckErr = '';
     sErr = '';
     _notify();
     if (v.length == 8) unawaited(_runSerialCheck(v));
@@ -2924,7 +3012,7 @@ class AppState extends ChangeNotifier {
     } on RepositoryException catch (e) {
       if (_disposed || seq != _serialCheckSeq) return;
       serialCheck = null;
-      sErr = e.message;
+      sCheckErr = e.message;
     } finally {
       if (!_disposed && seq == _serialCheckSeq) {
         checkingSerial = false;
@@ -2970,9 +3058,12 @@ class AppState extends ChangeNotifier {
     return on == null ? '—' : formatLongDate(on);
   }
 
-  String get sSerialShown => sSerial.isNotEmpty ? sSerial : '06260101';
-  String get sNameShown => sName.isNotEmpty ? sName : 'Ramesh Patil';
-  String get sMobileShown => sMobile.isNotEmpty ? sMobile : '98604 22317';
+  // A dash, never sample data: these back the review and "Sale recorded"
+  // cards, which can be reached with an empty form (back from the done
+  // screen, or a restored session) and must not show a made-up customer.
+  String get sSerialShown => sSerial.isNotEmpty ? sSerial : '—';
+  String get sNameShown => sName.isNotEmpty ? sName : '—';
+  String get sMobileShown => sMobile.isNotEmpty ? sMobile : '—';
 
   /// Warranty expiry for the currently selected term, from today.
   String get sEnd => formatLongDate(addMonths(DateTime.now(), sWarranty));
@@ -3080,9 +3171,10 @@ class AppState extends ChangeNotifier {
     sInvErr = '';
     saving = true;
     _notify();
+    final session = _sessionSeq;
 
     try {
-      lastSale = await repository.recordSale(
+      final sale = await repository.recordSale(
         serial: sSerial,
         orgId: orgId,
         farmerName: sName,
@@ -3093,7 +3185,9 @@ class AppState extends ChangeNotifier {
         farmerState: sState.isEmpty ? null : sState,
         farmerCity: sCity.trim().isEmpty ? null : sCity.trim(),
       );
-      if (_disposed) return;
+      // Signed out meanwhile: the next user must not land on this sale.
+      if (_disposed || session != _sessionSeq) return;
+      lastSale = sale;
       saving = false;
       // The done screen reads the stored sale; the form itself starts clean
       // for the next one, wherever the dealer goes from here.
@@ -3102,8 +3196,11 @@ class AppState extends ChangeNotifier {
       // pick-from-stock chips no longer offer it.
       unawaited(refreshStock());
       go('lSellDone');
+      // The sale is saved: a back press from the done screen must not land
+      // on the now-empty form steps, so they leave the stack.
+      history.removeWhere(_sellSteps.contains);
     } on RepositoryException catch (e) {
-      if (_disposed) return;
+      if (_disposed || session != _sessionSeq) return;
       saving = false;
       sInvErr = e.message;
       // Re-check so step 1 shows the real reason if the user goes back.
@@ -3134,6 +3231,7 @@ class AppState extends ChangeNotifier {
     sInvErr = '';
     sWarranty = 12;
     serialCheck = null;
+    sCheckErr = '';
   }
 
   /// Resets the sell flow so the next sale starts clean.
@@ -3141,7 +3239,11 @@ class AppState extends ChangeNotifier {
     _clearSaleForm();
     lastSale = null;
     go('lSell1');
+    // The finished sale's card is not somewhere to go back to.
+    history.removeWhere(_sellSteps.contains);
   }
+
+  static const _sellSteps = {'lSell1', 'lSell2', 'lSell3', 'lSellDone'};
 
   // ---- dealer: replace flow ---------------------------------------------------
   String rSerial = '', rReason = '', rNew = '', rErr = '';
@@ -3155,6 +3257,8 @@ class AppState extends ChangeNotifier {
   void setRSerial(String v) {
     rSerial = v;
     rTrace = null;
+    _replaceCheckSeq++;
+    rChecking = false;
     rErr = '';
     _notify();
     if (v.length == 8) unawaited(_checkReplaceSerial(v));
@@ -3171,7 +3275,8 @@ class AppState extends ChangeNotifier {
       rTrace = result;
     } on RepositoryException catch (e) {
       if (_disposed || seq != _replaceCheckSeq) return;
-      rTrace = SerialTrace.notFound(serial);
+      // Left unset: a network failure is not proof the dealer didn't sell it.
+      rTrace = null;
       rErr = e.message;
     } finally {
       if (!_disposed && seq == _replaceCheckSeq) {
@@ -3194,6 +3299,8 @@ class AppState extends ChangeNotifier {
   void setRNew(String v) {
     rNew = v;
     rNewTrace = null;
+    _rNewCheckSeq++;
+    rNewChecking = false;
     rErr = '';
     _notify();
     if (isValidSerial(v)) unawaited(_checkRNewSerial(v.trim()));
@@ -3208,9 +3315,11 @@ class AppState extends ChangeNotifier {
       final result = await repository.traceSerial(serial);
       if (_disposed || seq != _rNewCheckSeq) return;
       rNewTrace = result;
-    } on RepositoryException catch (_) {
+    } on RepositoryException catch (e) {
       if (_disposed || seq != _rNewCheckSeq) return;
-      rNewTrace = SerialTrace.notFound(serial);
+      // Left unset: a network failure is not proof the unit isn't in stock.
+      rNewTrace = null;
+      rErr = e.message;
     } finally {
       if (!_disposed && seq == _rNewCheckSeq) {
         rNewChecking = false;
@@ -3240,6 +3349,21 @@ class AppState extends ChangeNotifier {
       !rTrace!.isReplaced;
 
   bool get rMissing => rTrace != null && !rFound;
+
+  /// Why [rMissing] — an expired or already-swapped unit used to be told it
+  /// was never sold by this shop.
+  String get rMissingMessage {
+    final t = rTrace;
+    if (t != null && t.isSold && t.soldBy(orgId)) {
+      if (t.isReplaced) {
+        return 'This unit has already been swapped out under warranty.';
+      }
+      if (!t.warrantyActive) {
+        return 'The warranty on this unit has ended, so it can no longer be replaced.';
+      }
+    }
+    return 'No sale found for this serial under your shop. Only the selling dealer can replace a unit.';
+  }
 
   String get rSerialShown =>
       rSerial.isNotEmpty ? rSerial : lastReplace?.old ?? '—';
@@ -3278,6 +3402,7 @@ class AppState extends ChangeNotifier {
     rErr = '';
     replacing = true;
     _notify();
+    final session = _sessionSeq;
 
     try {
       await repository.replaceUnit(
@@ -3286,13 +3411,21 @@ class AppState extends ChangeNotifier {
         replacementSerial: rNew,
       );
       if (_disposed) return;
-      replacing = false;
+      // The swap is saved. `replacing` stays set until the done screen, so a
+      // second tap cannot submit it again while the lists below reload.
       // The swapped-out unit is now held as damaged and the replacement has
-      // left stock, so both lists change.
-      await refreshStock();
-      damagedHeld = await repository.damagedHeldBy(orgId);
-      replacementOptions = await repository.replacementOptions(orgId);
-      mySales = await repository.salesFor(orgId);
+      // left stock, so both lists change. A failed reload is not a failed
+      // swap: it must not put the form back up inviting a retry.
+      try {
+        await refreshStock();
+        damagedHeld = await repository.damagedHeldBy(orgId);
+        replacementOptions = await repository.replacementOptions(orgId);
+        mySales = await repository.salesFor(orgId);
+      } on RepositoryException {
+        // The next screen visit refreshes these again.
+      }
+      if (_disposed || session != _sessionSeq) return;
+      replacing = false;
       lastReplace = (
         old: rSerial,
         fresh: rNew,
@@ -3306,8 +3439,9 @@ class AppState extends ChangeNotifier {
       lookup = '';
       trace = null;
       go('lRepDone');
+      history.removeWhere(const {'lRep1', 'lRep2'}.contains);
     } on RepositoryException catch (e) {
-      if (_disposed) return;
+      if (_disposed || session != _sessionSeq) return;
       replacing = false;
       rErr = e.message;
       _notify();
@@ -3613,6 +3747,9 @@ class AppState extends ChangeNotifier {
   /// or signed out.
   int _loadSeq = 0;
 
+  /// Bumped on sign-out; see [_refreshFor].
+  int _sessionSeq = 0;
+
   /// Loads everything the current session can see, in parallel. Called once on
   /// construction and again after sign-in; [go] then refreshes the narrower
   /// slice each screen needs.
@@ -3810,13 +3947,24 @@ class AppState extends ChangeNotifier {
   Future<void> _refreshFor(String screen) async {
     final scopedOrg = orgId;
     final scopedRole = orgRole;
+    // Every result is checked against the session it was asked for: a slow
+    // response that lands after sign-out (or after someone else signed in)
+    // is dropped rather than written over the new user's screens.
+    final session = _sessionSeq;
+    Future<T> guard<T>(Future<T> request) async {
+      final result = await request;
+      if (_disposed || session != _sessionSeq) throw const _StaleSession();
+      return result;
+    }
 
     Future<void> run(Future<void> Function() body) async {
       try {
         await body();
         if (!_disposed) _notify();
+      } on _StaleSession {
+        return;
       } on RepositoryException catch (e) {
-        if (_disposed) return;
+        if (_disposed || session != _sessionSeq) return;
         loadError = e.message;
         _notify();
       }
@@ -3825,43 +3973,45 @@ class AppState extends ChangeNotifier {
     switch (screen) {
       case 'aDash' || 'dDash' || 'lDash':
         await run(() async {
-          metrics = await repository.metrics(
-            orgId: scopedOrg,
-            role: scopedRole,
+          metrics = await guard(
+            repository.metrics(orgId: scopedOrg, role: scopedRole),
           );
           // The faulty-units card on the distributor and dealer homes.
           if (scopedRole != OrgRole.admin) {
-            damagedHeld = await repository.damagedHeldBy(scopedOrg);
+            damagedHeld = await guard(repository.damagedHeldBy(scopedOrg));
           }
-          faultyOwed = await repository.faultyOwed(scopedOrg);
-          faultyPending = await _loadFaultyPending(scopedOrg, scopedRole);
+          faultyOwed = await guard(repository.faultyOwed(scopedOrg));
+          faultyPending = await guard(
+            _loadFaultyPending(scopedOrg, scopedRole),
+          );
           if (scopedRole == OrgRole.distributor) {
-            replacementsReady = await repository.replacementsReady(scopedOrg);
+            replacementsReady = await guard(
+              repository.replacementsReady(scopedOrg),
+            );
           }
         });
       case 'aTransfers':
         await run(() async {
-          transfers = await repository.transfersFrom(scopedOrg);
+          transfers = await guard(repository.transfersFrom(scopedOrg));
         });
       case 'dIncoming' || 'lIncoming':
         await run(() async {
-          incomingTransfers = await repository.transfersTo(scopedOrg);
+          incomingTransfers = await guard(repository.transfersTo(scopedOrg));
         });
       case 'aReturns':
         await run(() async {
-          returns = await repository.returnsFor(
-            orgId: scopedOrg,
-            role: scopedRole,
+          returns = await guard(
+            repository.returnsFor(orgId: scopedOrg, role: scopedRole),
           );
-          faultyOwed = await repository.faultyOwed(scopedOrg);
+          faultyOwed = await guard(repository.faultyOwed(scopedOrg));
         });
       case 'aDist':
         await run(() async {
-          distributors = await repository.directory(OrgRole.distributor);
+          distributors = await guard(repository.directory(OrgRole.distributor));
         });
       case 'dDealers' || 'dTransferNew':
         await run(() async {
-          dealers = await repository.directory(OrgRole.dealer);
+          dealers = await guard(repository.directory(OrgRole.dealer));
         });
         if (screen == 'dTransferNew') {
           await Future.wait([
@@ -3872,27 +4022,24 @@ class AppState extends ChangeNotifier {
         }
       case 'aSales':
         await run(() async {
-          networkSales = await repository.networkSales(
-            orgId: scopedOrg,
-            role: scopedRole,
+          networkSales = await guard(
+            repository.networkSales(orgId: scopedOrg, role: scopedRole),
           );
           // The "sales · last 6 months" chart lives on this screen now that
           // the reports/export screen it used to sit on is gone.
-          salesChart = await repository.salesByMonth(
-            orgId: scopedOrg,
-            role: scopedRole,
+          salesChart = await guard(
+            repository.salesByMonth(orgId: scopedOrg, role: scopedRole),
           );
         });
       case 'dSales':
         await run(() async {
-          networkSales = await repository.networkSales(
-            orgId: scopedOrg,
-            role: scopedRole,
+          networkSales = await guard(
+            repository.networkSales(orgId: scopedOrg, role: scopedRole),
           );
         });
       case 'lSales':
         await run(() async {
-          mySales = await repository.salesFor(scopedOrg);
+          mySales = await guard(repository.salesFor(scopedOrg));
         });
       case 'lStock' || 'dStock' || 'lSell1':
         await refreshStock();
@@ -3902,25 +4049,28 @@ class AppState extends ChangeNotifier {
         await Future.wait([_reloadProductTypes(), _reloadFaultyOwed()]);
       case 'lRep2':
         await run(() async {
-          replacementOptions = await repository.replacementOptions(scopedOrg);
+          replacementOptions = await guard(
+            repository.replacementOptions(scopedOrg),
+          );
         });
       case 'lReturnNew' || 'dReturnNew':
         await run(() async {
-          damagedHeld = await repository.damagedHeldBy(scopedOrg);
+          damagedHeld = await guard(repository.damagedHeldBy(scopedOrg));
         });
       case 'aNotif' || 'dNotif' || 'lNotif':
         await run(() async {
-          notifications = await repository.notificationsFor(
-            orgId: scopedOrg,
-            role: scopedRole,
+          notifications = await guard(
+            repository.notificationsFor(orgId: scopedOrg, role: scopedRole),
           );
           _notify();
           // Opening the list is what marks it read — that is the only signal
           // this app has, since there is no per-row tap target.
           if (notifications.any((n) => n.isUnread)) {
-            notifications = await repository.markNotificationsRead(
-              orgId: scopedOrg,
-              role: scopedRole,
+            notifications = await guard(
+              repository.markNotificationsRead(
+                orgId: scopedOrg,
+                role: scopedRole,
+              ),
             );
           }
         });
@@ -4086,6 +4236,8 @@ class AppState extends ChangeNotifier {
     // not stored, so re-run them or the restored serial would look invalid.
     if (isValidSerial(sSerial)) unawaited(_runSerialCheck(sSerial));
     if (isValidSerial(rSerial)) unawaited(_checkReplaceSerial(rSerial));
+    // Confirm swap waits on this check, so it must run again after a restore.
+    if (isValidSerial(rNew)) unawaited(_checkRNewSerial(rNew.trim()));
 
     if (signedIn) {
       // The constructor's bootstrap ran before the session was known, so it
@@ -4158,4 +4310,10 @@ class AppState extends ChangeNotifier {
     unawaited(_tokenRefreshSub?.cancel());
     super.dispose();
   }
+}
+
+/// Thrown inside [AppState._refreshFor] when a response belongs to a session
+/// that has since ended.
+class _StaleSession implements Exception {
+  const _StaleSession();
 }

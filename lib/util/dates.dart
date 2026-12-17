@@ -1,6 +1,16 @@
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 /// `Jul 12, 2026` — the long form used on sale and warranty screens.
@@ -25,16 +35,21 @@ String relativeLabel(DateTime when, {DateTime? now}) {
     final h = diff.inHours;
     return '$h hour${h == 1 ? '' : 's'} ago';
   }
-  if (diff.inDays == 1) return 'Yesterday';
-  if (diff.inDays < 14) return '${diff.inDays} days ago';
+  // Past a day, count calendar days rather than 24-hour blocks: 09:00 two
+  // days ago is not "Yesterday" just because fewer than 48 hours have passed.
+  final days = -daysUntil(when, now: reference);
+  if (days <= 1) return 'Yesterday';
+  if (days < 14) return '$days days ago';
   return formatShortDate(when);
 }
 
 /// Whole days from now until [when]; negative once it has passed.
 int daysUntil(DateTime when, {DateTime? now}) {
   final reference = now ?? DateTime.now();
-  final from = DateTime(reference.year, reference.month, reference.day);
-  final to = DateTime(when.year, when.month, when.day);
+  // UTC dates so a daylight-saving change between the two (a 23- or 25-hour
+  // "day") can't knock the count off by one.
+  final from = DateTime.utc(reference.year, reference.month, reference.day);
+  final to = DateTime.utc(when.year, when.month, when.day);
   return to.difference(from).inDays;
 }
 

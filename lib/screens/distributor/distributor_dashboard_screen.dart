@@ -3,6 +3,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
+import '../../util/format.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
@@ -62,13 +63,13 @@ class DistributorDashboardScreen extends StatelessWidget
                         children: [
                           StatCard(
                             label: 'Sales this month',
-                            value: '${metrics.salesThisMonth}',
+                            value: thousands(metrics.salesThisMonth),
                             delta: metrics.salesDeltaLabel,
                           ),
                           const SizedBox(width: 12),
                           StatCard(
                             label: 'My stock',
-                            value: '${metrics.stockOnHand}',
+                            value: thousands(metrics.stockOnHand),
                             delta: 'unallocated units',
                             deltaColor: AppColors.textSecondary,
                           ),

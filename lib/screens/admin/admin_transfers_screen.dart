@@ -132,17 +132,23 @@ class _TransferCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        [
-                          '${transfer.qty} units',
-                          if (transfer.modelLabel != null) transfer.modelLabel!,
-                          if (transfer.isReplacement) 'Replacement',
-                        ].join(' · '),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
+                      Expanded(
+                        child: Text(
+                          [
+                            '${transfer.qty} units',
+                            if (transfer.modelLabel != null)
+                              transfer.modelLabel!,
+                            if (transfer.isReplacement) 'Replacement',
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         transfer.dateLabel,
                         style: const TextStyle(

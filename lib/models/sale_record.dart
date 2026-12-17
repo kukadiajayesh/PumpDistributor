@@ -42,7 +42,8 @@ class SaleRecord {
     return parts.isEmpty ? null : parts.join(', ');
   }
 
-  bool get warrantyActive => warrantyEnd.isAfter(DateTime.now());
+  /// Covered through the whole of the end day, as the serial lookup counts it.
+  bool get warrantyActive => daysUntil(warrantyEnd) >= 0;
 
   String get soldOnLabel => formatLongDate(soldOn);
   String get warrantyEndLabel => formatLongDate(warrantyEnd);

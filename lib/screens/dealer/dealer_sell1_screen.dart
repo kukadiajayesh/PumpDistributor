@@ -147,6 +147,11 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                   if (s.sBad) ...[
                     const SizedBox(height: 16),
                     ErrorBanner(message: s.sMsg),
+                  ] else if (s.sCheckErr.isNotEmpty) ...[
+                    // Otherwise a failed check just leaves Continue grey with
+                    // nothing saying why.
+                    const SizedBox(height: 16),
+                    ErrorBanner(message: s.sCheckErr),
                   ],
                   const SizedBox(height: 16),
                   const EyebrowLabel('Or pick from your stock'),

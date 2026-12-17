@@ -80,7 +80,7 @@ class _DistributorDealerNewScreenState
                     label: 'Mobile number',
                     controller: _mobile,
                     placeholder: '99700 12238',
-                    error: s.ddErr.isNotEmpty,
+                    error: s.ddMobileError,
                     onChanged: s.setDdMobile,
                   ),
                   const SizedBox(height: 16),

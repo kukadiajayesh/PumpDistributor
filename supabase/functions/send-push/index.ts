@@ -185,13 +185,10 @@ function isDeadToken(status: number, payload: unknown): boolean {
 Deno.serve(async (req) => {
   try {
     const payload = await req.json();
-    const record = payload?.record as NotificationRecord | undefined;
+    const posted = payload?.record as NotificationRecord | undefined;
 
-    if (!record?.id) {
+    if (!posted?.id) {
       return json({ error: "No notification record in payload" }, 400);
-    }
-    if (!record.org_id && !record.audience) {
-      return json({ error: `Notification ${record.id} targets nobody` }, 400);
     }
 
     // Loaded before any work is done: there is no point resolving an audience
@@ -202,6 +199,26 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
     );
+
+    // Only the id is taken from the request. The gateway accepts the public
+    // anon key, so anyone could post a made-up record here; reading the row
+    // back means a caller can only re-send a notification that really
+    // exists, to the audience it was really addressed to, with its real text.
+    const { data: stored, error: storedError } = await supabase
+      .from("notifications")
+      .select("id, org_id, audience, title, body, kind, link")
+      .eq("id", posted.id)
+      .maybeSingle();
+    if (storedError) {
+      throw new Error(`Could not load notification: ${storedError.message}`);
+    }
+    if (!stored) {
+      return json({ error: `Notification ${posted.id} not found` }, 404);
+    }
+    const record = stored as NotificationRecord;
+    if (!record.org_id && !record.audience) {
+      return json({ error: `Notification ${record.id} targets nobody` }, 400);
+    }
 
     // `org_id` addresses one organization; `audience` broadcasts to a role.
     // The check constraint on the table guarantees exactly one is set.

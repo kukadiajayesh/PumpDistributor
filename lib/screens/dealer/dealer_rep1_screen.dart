@@ -106,10 +106,10 @@ class _DealerRep1ScreenState extends State<DealerRep1Screen> {
                   ],
                   if (s.rMissing) ...[
                     const SizedBox(height: 16),
-                    const ErrorBanner(
-                      message:
-                          'No sale found for this serial under your shop. Only the selling dealer can replace a unit.',
-                    ),
+                    ErrorBanner(message: s.rMissingMessage),
+                  ] else if (s.rErr.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    ErrorBanner(message: s.rErr),
                   ],
                   const SizedBox(height: 16),
                   LabeledField(

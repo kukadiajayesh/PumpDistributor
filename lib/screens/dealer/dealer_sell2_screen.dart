@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../util/dates.dart';
 import '../../data/india_places.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_theme.dart';
@@ -129,17 +130,19 @@ class _DealerSell2ScreenState extends State<DealerSell2Screen> {
                       children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: const [
-                            Text(
+                          children: [
+                            const Text(
                               'Warranty starts',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textSecondary,
                               ),
                             ),
+                            // The sale is dated today, same as the end date
+                            // below is counted from.
                             Text(
-                              'Jul 31, 2026',
-                              style: TextStyle(
+                              formatLongDate(DateTime.now()),
+                              style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary,

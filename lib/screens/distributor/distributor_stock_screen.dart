@@ -80,7 +80,17 @@ class DistributorStockScreen extends StatelessWidget with PinnedHeaderScreen {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (ranges.isEmpty)
+                    if (state.stockError.isNotEmpty)
+                      ErrorBanner(message: state.stockError)
+                    // First load only: a refresh keeps the last list showing.
+                    else if (state.stock == null && state.loadingStock)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 40),
+                        child: Center(
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    else if (state.stock != null && ranges.isEmpty)
                       const EmptyState(
                         icon: AppIcons.package,
                         title: 'No stock on hand',

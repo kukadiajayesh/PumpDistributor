@@ -932,8 +932,53 @@ class SupabasePumpRepository implements PumpRepository {
         row['serial'] as String: row,
     };
 
+    // `returns.model_code` has no foreign key either, so the product-type
+    // label is looked up the same way. Without it every return listed "—".
+    final codes = rows.map((r) => r['model_code']).whereType<String>().toSet();
+    final labelByCode = <String, String>{};
+    if (codes.isNotEmpty) {
+      final modelRows = await _client
+          .from('pump_models')
+          .select('code, label')
+          .inFilter('code', codes.toList());
+      for (final m in (modelRows as List).cast<Map<String, dynamic>>()) {
+        final label = m['label'] as String?;
+        if (label != null) labelByCode[m['code'] as String] = label;
+      }
+    }
+
+    // The dealer's distributor, for "Under distributor" on the detail page.
+    // Looked up by id rather than embedded: `organizations.parent_id` points
+    // at its own table, and PostgREST can't tell parent from children there.
+    final parentIds = rows
+        .map(
+          (r) => r['dealer'] is Map ? (r['dealer'] as Map)['parent_id'] : null,
+        )
+        .whereType<String>()
+        .toSet();
+    final nameById = <String, String>{};
+    if (parentIds.isNotEmpty) {
+      final orgRows = await _client
+          .from('organizations')
+          .select('id, name')
+          .inFilter('id', parentIds.toList());
+      for (final o in (orgRows as List).cast<Map<String, dynamic>>()) {
+        nameById[o['id'] as String] = o['name'] as String;
+      }
+    }
+
     return [
-      for (final row in rows) {...row, 'sale': bySerial[row['serial']]},
+      for (final row in rows)
+        {
+          ...row,
+          'sale': bySerial[row['serial']],
+          if (row['dealer'] is Map &&
+              nameById[(row['dealer'] as Map)['parent_id']] != null)
+            'distributor_name': nameById[(row['dealer'] as Map)['parent_id']],
+          if (row['model_label'] == null &&
+              labelByCode[row['model_code']] != null)
+            'model_label': labelByCode[row['model_code']],
+        },
     ];
   }
 

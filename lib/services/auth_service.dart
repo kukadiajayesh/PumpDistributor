@@ -71,10 +71,7 @@ abstract class AuthService {
   /// opened and so has nothing to check against. Here the account is already
   /// signed in, and [current] is verified before [next] is written — otherwise
   /// an unattended phone would be enough to take the account over.
-  Future<void> changePassword({
-    required String current,
-    required String next,
-  });
+  Future<void> changePassword({required String current, required String next});
 
   /// Sets the signed-in person's own name, and returns the refreshed identity.
   /// Separate from the organization's name — see `PumpRepository`.
@@ -231,10 +228,7 @@ class SupabaseAuthService implements AuthService {
     // launched the app onto this stream, and delivers later ones as they
     // arrive. Errors are swallowed rather than left to crash the zone — a
     // malformed link is the user's problem to be told about, not a fault.
-    _linkSub = _links.uriLinkStream.listen(
-      _handleLink,
-      onError: (Object _) {},
-    );
+    _linkSub = _links.uriLinkStream.listen(_handleLink, onError: (Object _) {});
   }
 
   final sb.SupabaseClient _client;
@@ -382,16 +376,25 @@ class SupabaseAuthService implements AuthService {
     final isInvite = uri.queryParameters['flow'] != 'reset';
 
     try {
-      await _client.auth.verifyOTP(
-        tokenHash: token,
-        type: sb.OtpType.recovery,
+      await _client.auth.verifyOTP(tokenHash: token, type: sb.OtpType.recovery);
+    } on sb.AuthRetryableFetchException {
+      // The request never got an answer, so the token is still good. Forget
+      // it, or reopening the link as the message suggests would be ignored.
+      _lastToken = null;
+      _setupRequests.add(
+        const PasswordSetupRequest.failed(
+          'Could not open that link. Check your connection and try again.',
+        ),
       );
+      return;
     } on sb.AuthException catch (e) {
       _setupRequests.add(
         PasswordSetupRequest.failed(
           // Expired and already-used both land here, and the recipient cannot
           // tell them apart anyway — the action is identical.
-          e.statusCode == '401' || e.statusCode == '403' || e.statusCode == '410'
+          e.statusCode == '401' ||
+                  e.statusCode == '403' ||
+                  e.statusCode == '410'
               ? 'That link has expired or has already been used. Ask for a '
                     'new one.'
               : e.message,
@@ -399,6 +402,9 @@ class SupabaseAuthService implements AuthService {
       );
       return;
     } catch (_) {
+      // Nothing reached the server, so the token is still good. Forget it,
+      // or reopening the link as the message suggests would be ignored.
+      _lastToken = null;
       _setupRequests.add(
         const PasswordSetupRequest.failed(
           'Could not open that link. Check your connection and try again.',

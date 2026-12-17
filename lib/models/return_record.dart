@@ -118,10 +118,10 @@ class ReturnRecord {
       distributorName: json['distributor_name'] as String?,
       reason: json['reason'] as String,
       status: ReturnStatus.fromWire(json['status'] as String?),
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
       resolvedAt: json['resolved_at'] == null
           ? null
-          : DateTime.parse(json['resolved_at'] as String),
+          : DateTime.parse(json['resolved_at'] as String).toLocal(),
       replacementSerial: json['replacement_serial'] as String?,
       evidencePath: json['evidence_path'] as String?,
       farmerName: saleMap?['farmer_name'] as String?,

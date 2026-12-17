@@ -42,11 +42,11 @@ class NotificationRecord {
         id: json['id'].toString(),
         title: json['title'] as String,
         body: json['body'] as String? ?? '',
-        createdAt: DateTime.parse(json['created_at'] as String),
+        createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
         kind: json['kind'] as String?,
         readAt: json['read_at'] == null
             ? null
-            : DateTime.parse(json['read_at'] as String),
+            : DateTime.parse(json['read_at'] as String).toLocal(),
         link: json['link'] as String?,
       );
 }
