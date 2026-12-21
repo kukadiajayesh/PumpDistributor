@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
@@ -158,45 +159,116 @@ class RoleBottomNav extends StatelessWidget {
     // The button's top half lives in transparent space reserved above the
     // bar, so it stays inside this widget's bounds and keeps its taps.
     const size = _fabSize;
-    return Stack(
-      alignment: Alignment.topCenter,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: size / 2),
-          child: bar,
-        ),
-        // Long-press (or hover on web) says what the button is for.
-        Tooltip(
-          message: c.label,
-          preferBelow: false,
-          triggerMode: TooltipTriggerMode.longPress,
-          child: TapScale(
-            child: Material(
-              color: AppColors.gold,
-              shape: const CircleBorder(),
-              elevation: 6,
-              shadowColor: AppColors.gold.withValues(alpha: 0.5),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: c.onTap,
-                child: SizedBox(
-                  width: size,
-                  height: size,
-                  child: Center(
-                    child: AppIcon(
-                      c.icon,
-                      size: 26,
-                      strokeWidth: 2.2,
-                      color: Colors.white,
+    // The reserved space above the bar is overhang: it is not part of this
+    // widget's layout height, so the screen above it runs down to the bar's
+    // own top edge and shows around the button instead of stopping above it.
+    return _Overhang(
+      overhang: size / 2,
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: size / 2),
+            child: bar,
+          ),
+          // Long-press (or hover on web) says what the button is for.
+          Tooltip(
+            message: c.label,
+            preferBelow: false,
+            triggerMode: TooltipTriggerMode.longPress,
+            child: TapScale(
+              child: Material(
+                color: AppColors.gold,
+                shape: const CircleBorder(),
+                elevation: 6,
+                shadowColor: AppColors.gold.withValues(alpha: 0.5),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: c.onTap,
+                  child: SizedBox(
+                    width: size,
+                    height: size,
+                    child: Center(
+                      child: AppIcon(
+                        c.icon,
+                        size: 26,
+                        strokeWidth: 2.2,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
+  }
+}
+
+/// Lays its child out in full but reports a height [overhang] shorter, with
+/// the child shifted up so that strip hangs above the box. Taps in the strip
+/// still reach the child.
+class _Overhang extends SingleChildRenderObjectWidget {
+  const _Overhang({required this.overhang, required super.child});
+  final double overhang;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderOverhang(overhang);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderOverhang renderObject) {
+    renderObject.overhang = overhang;
+  }
+}
+
+class _RenderOverhang extends RenderShiftedBox {
+  _RenderOverhang(this._overhang) : super(null);
+
+  double _overhang;
+  set overhang(double v) {
+    if (v == _overhang) return;
+    _overhang = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final c = child;
+    if (c == null) {
+      size = constraints.smallest;
+      return;
+    }
+    c.layout(constraints, parentUsesSize: true);
+    size = constraints.constrain(
+      Size(c.size.width, math.max(0, c.size.height - _overhang)),
+    );
+    (c.parentData! as BoxParentData).offset = Offset(
+      0,
+      size.height - c.size.height,
+    );
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    final c = child;
+    if (c == null) return false;
+    final top = size.height - c.size.height;
+    if (!Rect.fromLTWH(
+      0,
+      top,
+      c.size.width,
+      c.size.height,
+    ).contains(position)) {
+      return false;
+    }
+    if (hitTestChildren(result, position: position)) {
+      result.add(BoxHitTestEntry(this, position));
+      return true;
+    }
+    return false;
   }
 }
 

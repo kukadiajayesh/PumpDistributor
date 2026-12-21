@@ -44,7 +44,6 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
         isDealer && trace != null && trace.warrantyActive && !trace.isReplaced;
     final soldByMe = trace?.sale != null && trace!.soldBy(s.orgId);
     return ScreenFrame(
-      background: Colors.white,
       header: Container(
         width: double.infinity,
         color: AppColors.forest,

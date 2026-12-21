@@ -117,18 +117,6 @@ class LoadingScreen extends StatelessWidget {
               ),
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 26),
-            child: Text(
-              'LOADING YOUR DATA…',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1.4,
-                color: AppColors.textFaint,
-              ),
-            ),
-          ),
         ],
       ),
     );
