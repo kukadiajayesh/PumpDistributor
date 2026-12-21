@@ -247,6 +247,7 @@ class FaultyUnitsCard extends StatelessWidget {
     final owed = state.faultyOwed.fold<int>(0, (sum, o) => sum + o.owed);
     final waiting = owed > 0 && !state.canSendReplacementsNow;
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.10),

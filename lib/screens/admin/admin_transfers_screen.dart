@@ -60,7 +60,7 @@ class AdminTransfersScreen extends StatelessWidget with PinnedHeaderScreen {
                         EntranceIn(
                           key: ValueKey(t.id),
                           index: i,
-                          child: _TransferCard(
+                          child: TransferCard(
                             transfer: t,
                             onTap: () => state.openTransfer(t),
                           ),
@@ -76,8 +76,8 @@ class AdminTransfersScreen extends StatelessWidget with PinnedHeaderScreen {
   }
 }
 
-class _TransferCard extends StatelessWidget {
-  const _TransferCard({required this.transfer, required this.onTap});
+class TransferCard extends StatelessWidget {
+  const TransferCard({super.key, required this.transfer, required this.onTap});
   final TransferRecord transfer;
   final VoidCallback onTap;
 

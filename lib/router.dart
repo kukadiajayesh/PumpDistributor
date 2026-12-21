@@ -43,6 +43,7 @@ import 'screens/dealer/dealer_sale_detail_screen.dart';
 import 'screens/dealer/dealer_rep1_screen.dart';
 import 'screens/dealer/dealer_rep2_screen.dart';
 import 'screens/dealer/dealer_rep_done_screen.dart';
+import 'screens/dealer/return_done_screen.dart';
 import 'screens/dealer/dealer_return_new_screen.dart';
 import 'screens/dealer/dealer_stock_screen.dart';
 import 'screens/dealer/dealer_lookup_screen.dart';
@@ -421,6 +422,8 @@ class AppRouter extends StatelessWidget {
         return DistributorTransferNewScreen(state: state);
       case 'dStock':
         return DistributorStockScreen(state: state);
+      case 'dTransferDetail':
+        return AdminTransferDetailScreen(state: state);
       case 'dSales':
         return DistributorSalesScreen(state: state);
       case 'dIncoming':
@@ -452,6 +455,8 @@ class AppRouter extends StatelessWidget {
         return DealerRep1Screen(state: state);
       case 'lRep2':
         return DealerRep2Screen(state: state);
+      case 'dReturnDone' || 'lReturnDone':
+        return ReturnDoneScreen(state: state);
       case 'lRepDone':
         return DealerRepDoneScreen(state: state);
       case 'lReturnNew':

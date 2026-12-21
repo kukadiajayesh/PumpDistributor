@@ -2287,6 +2287,27 @@ class AppState extends ChangeNotifier {
     go('aTransferDetail');
   }
 
+  /// The distributor's own "Sales" tab: what it has sent on to dealers,
+  /// narrowed by the search box. Farmer sales are not shown to distributors.
+  List<TransferRecord> get dealerTransfersFiltered {
+    final needle = q.trim().toLowerCase();
+    if (needle.isEmpty) return transfers;
+    return transfers
+        .where(
+          (t) =>
+              t.id.toLowerCase().contains(needle) ||
+              (t.toName ?? t.toOrgId).toLowerCase().contains(needle) ||
+              t.rangeLabel.toLowerCase().contains(needle) ||
+              (t.modelLabel ?? '').toLowerCase().contains(needle),
+        )
+        .toList();
+  }
+
+  void openDealerTransfer(TransferRecord record) {
+    selectedTransfer = record;
+    go('dTransferDetail');
+  }
+
   /// Same idea as [openTransfer], for a row on the read-only "Incoming
   /// stock" list — reused by both the distributor and dealer screens, which
   /// share `IncomingTransfersScreen`/`IncomingTransferDetailScreen`.
@@ -3513,6 +3534,10 @@ class AppState extends ChangeNotifier {
   String get retPhotoMeta =>
       retPhotoBytes == null ? '' : _invoiceMetaLabel(retPhotoBytes!);
 
+  /// What the confirmation screen shows after a faulty-unit return.
+  List<String> retDoneSerials = const [];
+  String retDoneTo = '';
+
   /// Clears the return form, as after a successful return.
   void _resetReturnForm() {
     retSelected = {};
@@ -3563,11 +3588,11 @@ class AppState extends ChangeNotifier {
       } on RepositoryException {
         // The live reload or the next screen visit catches up.
       }
-      final to = created.firstOrNull?.toName ?? returnTargetLabel;
-      flash(
-        'Returned ${created.length} faulty '
-        '${created.length == 1 ? 'unit' : 'units'} to $to',
-      );
+      retDoneSerials = created.map((r) => r.serial).toList()..sort();
+      retDoneTo = created.firstOrNull?.toName ?? returnTargetLabel;
+      go(orgRole == OrgRole.distributor ? 'dReturnDone' : 'lReturnDone');
+      // Back from the confirmation should not land on the emptied form.
+      history.removeWhere(const {'dReturnNew', 'lReturnNew'}.contains);
       _notify();
     } on RepositoryException catch (e) {
       if (_disposed) return;
@@ -3862,6 +3887,17 @@ class AppState extends ChangeNotifier {
       damagedHeld = results[9] as List<HeldUnit>;
       replacementOptions = results[10] as List<HeldUnit>;
       myOrg = results[11] as Organization?;
+      // The signed-in user carries its own copy of the org name (used for the
+      // header when no personal name is set). Someone else renaming this org
+      // arrives here through the live reload, so keep that copy in step.
+      final freshOrg = myOrg;
+      final u = user;
+      if (freshOrg != null &&
+          u != null &&
+          freshOrg.id == u.orgId &&
+          freshOrg.name != u.orgName) {
+        user = u.copyWith(orgName: freshOrg.name);
+      }
       salesChart = results[12] as List<MonthlySales>;
       incomingTransfers = results[13] as List<TransferRecord>;
       productTypes = results[14] as List<ProductType>;
@@ -4281,6 +4317,7 @@ class AppState extends ChangeNotifier {
     // different record in its place.
     const detailFor = {
       'aTransferDetail': ('transfer', 'aTransfers'),
+      'dTransferDetail': ('transfer', 'dSales'),
       'aReturnDetail': ('return', 'aReturns'),
       'aDistDetail': ('org', 'aDist'),
       'lSaleDetail': ('sale', 'lSales'),

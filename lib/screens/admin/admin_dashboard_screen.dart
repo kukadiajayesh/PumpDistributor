@@ -42,6 +42,9 @@ class AdminDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
             ),
           ],
         ),
+        child: state.faultyOwed.any((o) => o.owed > 0)
+            ? ReplacementsToSendCard(state: state)
+            : null,
       ),
       body: Column(
         children: [
@@ -368,6 +371,88 @@ class AdminDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Replacements Admin still owes the distributors that returned faulty units.
+/// Sits in the dashboard header, and only while something is owed.
+class ReplacementsToSendCard extends StatelessWidget {
+  const ReplacementsToSendCard({super.key, required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = state.faultyOwed.where((o) => o.owed > 0).toList();
+    final total = rows.fold<int>(0, (sum, o) => sum + o.owed);
+    final who = rows.map((o) => o.orgId).toSet().length;
+    const shown = 3;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'REPLACEMENTS TO SEND',
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.3,
+              color: Colors.white.withValues(alpha: 0.72),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '$total ${total == 1 ? 'unit' : 'units'} owed to '
+            '$who ${who == 1 ? 'distributor' : 'distributors'}',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (final o in rows.take(shown))
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '${o.orgName} · ${o.modelLabel ?? 'Untyped'} × ${o.owed}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.white.withValues(alpha: 0.78),
+                ),
+              ),
+            ),
+          if (rows.length > shown)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '+ ${rows.length - shown} more',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.white.withValues(alpha: 0.78),
+                ),
+              ),
+            ),
+          const SizedBox(height: 12),
+          PrimaryPillButton(
+            label: 'Send replacements',
+            background: AppColors.goldFill,
+            foreground: AppColors.forest,
+            height: 42,
+            fontSize: 10,
+            onPressed: state.sendOwedReplacements,
+          ),
+        ],
+      ),
     );
   }
 }
