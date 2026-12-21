@@ -35,6 +35,9 @@ enum RepoFailureKind {
   /// The email offered for a new organization already has a login account.
   emailTaken,
 
+  /// Another organization already has that name.
+  nameTaken,
+
   /// No session, or the session's profile has no organization.
   notAuthenticated,
 

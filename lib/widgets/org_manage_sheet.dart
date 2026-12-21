@@ -98,6 +98,10 @@ class _OrgManageSheetState extends State<OrgManageSheet> {
                     textCapitalization: TextCapitalization.words,
                     onChanged: s.setMoName,
                   ),
+                  if (!target.org.hasDevice) ...[
+                    const SizedBox(height: 14),
+                    const _NoDeviceNotice(),
+                  ],
                   const SizedBox(height: 14),
                   LabeledField(
                     label: 'Mobile number',
@@ -451,6 +455,33 @@ class _DeleteSection extends StatelessWidget {
           ],
         ],
       ],
+    );
+  }
+}
+
+/// Shown when nobody has registered a phone for this organization, so a push
+/// notification to them would go nowhere.
+class _NoDeviceNotice extends StatelessWidget {
+  const _NoDeviceNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF4E5),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
+      child: const Text(
+        'No device registered. They will not get phone notifications until '
+        'they open the app and sign in on their phone.',
+        style: TextStyle(
+          fontSize: 11,
+          color: AppColors.orangeDark,
+          height: 1.5,
+        ),
+      ),
     );
   }
 }

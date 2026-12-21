@@ -38,6 +38,7 @@ class Organization {
     this.initials,
     this.parentId,
     this.hasPassword = false,
+    this.hasDevice = true,
     this.avatarPath,
   });
 
@@ -65,6 +66,11 @@ class Organization {
   /// row (as read by e.g. serial trace lookups) always defaults this to false,
   /// since nothing outside the manage sheet reads it.
   final bool hasPassword;
+
+  /// Whether a phone is registered for push notifications for this org, per
+  /// `org_directory()`. Assumed true when unknown, so nothing warns without
+  /// evidence.
+  final bool hasDevice;
 
   /// Falls back to the first letters of the name when the column is empty, so
   /// avatars never render blank for records created through the app.
@@ -127,6 +133,7 @@ class Organization {
       initials: nextName == this.name ? initials : null,
       parentId: parentId,
       hasPassword: hasPassword,
+      hasDevice: hasDevice,
       // An empty string removes the picture.
       avatarPath: avatarPath == null
           ? this.avatarPath
@@ -145,6 +152,7 @@ class Organization {
     initials: json['initials'] as String?,
     parentId: json['parent_id'] as String?,
     hasPassword: json['has_password'] as bool? ?? false,
+    hasDevice: json['has_device'] as bool? ?? true,
     avatarPath: json['avatar_path'] as String?,
   );
 }

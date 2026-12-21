@@ -70,6 +70,12 @@ create index if not exists organizations_type_idx   on organizations (type);
 create unique index if not exists organizations_email_idx
   on organizations (lower(email)) where email is not null;
 
+-- One organization per name (ignoring case and surrounding space), so two
+-- accounts can never be told apart only by their capitalisation. Creating this
+-- fails if two organizations already share a name: rename one of them first.
+create unique index if not exists organizations_name_idx
+  on organizations (lower(btrim(name)));
+
 -- -------------------------------------------------------------- profiles ---
 -- Bridges a Supabase auth user to the organization it acts for. Every RLS
 -- policy resolves through this table, so it is the single place a user's scope
@@ -467,7 +473,8 @@ returns table (
   sold_count    int,
   dealer_count  int,
   has_password  boolean,
-  avatar_path   text
+  avatar_path   text,
+  has_device    boolean
 )
 language sql
 stable
@@ -500,7 +507,15 @@ as $$
       where pr.org_id = o.id
       limit 1
     ), false),
-    o.avatar_path
+    o.avatar_path,
+    -- Whether any phone has registered for push notifications for this org's
+    -- login. False means a notification to them goes nowhere.
+    exists (
+      select 1
+      from profiles pr
+      join fcm_tokens f on f.user_id = pr.id
+      where pr.org_id = o.id
+    )
   from organizations o
   where o.type = p_type
     and app_can_see_org(o.id)

@@ -1120,6 +1120,15 @@ class InMemoryPumpRepository implements PumpRepository {
     }).toList();
   }
 
+  /// Names compare ignoring case and surrounding space, like the database's
+  /// unique index.
+  bool _nameInUse(String name, {String? except}) {
+    final key = name.trim().toLowerCase();
+    return _orgs.values.any(
+      (o) => o.id != except && o.name.trim().toLowerCase() == key,
+    );
+  }
+
   @override
   Future<OrgCreation> createOrganization({
     required OrgRole type,
@@ -1139,6 +1148,13 @@ class InMemoryPumpRepository implements PumpRepository {
       throw const RepositoryException(
         RepoFailureKind.emailTaken,
         'That email already has an account. Use a different address.',
+      );
+    }
+
+    if (_nameInUse(name)) {
+      throw const RepositoryException(
+        RepoFailureKind.nameTaken,
+        'Another organization already uses that name. Choose a different one.',
       );
     }
 
@@ -1209,6 +1225,13 @@ class InMemoryPumpRepository implements PumpRepository {
       throw const RepositoryException(
         RepoFailureKind.notPermitted,
         'That organization no longer exists.',
+      );
+    }
+
+    if (name != null && _nameInUse(name, except: orgId)) {
+      throw const RepositoryException(
+        RepoFailureKind.nameTaken,
+        'Another organization already uses that name. Choose a different one.',
       );
     }
 

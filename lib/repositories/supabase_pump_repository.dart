@@ -1387,6 +1387,14 @@ class SupabasePumpRepository implements PumpRepository {
   RepositoryException _translate(PostgrestException e) {
     final raw = '${e.message} ${e.details ?? ''}';
 
+    // Ahead of the generic 23505 mapping below, which reads as "already sold".
+    if (raw.contains('organizations_name_idx')) {
+      return const RepositoryException(
+        RepoFailureKind.nameTaken,
+        'Another organization already uses that name. Choose a different one.',
+      );
+    }
+
     if (raw.contains('REPLACEMENT_NOT_RECEIVED')) {
       return const RepositoryException(
         RepoFailureKind.rangeNotOwned,
@@ -1505,6 +1513,13 @@ class SupabasePumpRepository implements PumpRepository {
       return RepositoryException(
         RepoFailureKind.notEmpty,
         message ?? 'That organization still has records against it.',
+      );
+    }
+    if (code == 'NAME_TAKEN') {
+      return RepositoryException(
+        RepoFailureKind.nameTaken,
+        message ??
+            'Another organization already uses that name. Choose a different one.',
       );
     }
     if (code == 'EMAIL_TAKEN' || e.status == 409) {

@@ -61,15 +61,13 @@ class ProfileView {
       OrgRole.dealer => 'Dealer',
     };
 
-    // Shown blank rather than falling back to the org name the way
-    // [AppUser.displayName] does — beside a Company details row carrying that
-    // same name, the fallback read as though the person were called after
-    // their own company.
-    final personalName = user.fullName?.trim() ?? '';
+    // The first row is the organization's name, editable by the account that
+    // owns it. Saving renames the organization itself, so it changes on every
+    // screen (and for every other user) that shows it.
     final nameRow = ProfileRow(
-      'Your name',
-      personalName.isEmpty ? 'Not set' : personalName,
-      action: ProfileAction.yourName,
+      'Organization name',
+      orgName,
+      action: ProfileAction.companyDetails,
     );
 
     // Language and Help & support used to sit at the bottom of all three
@@ -81,11 +79,6 @@ class ProfileView {
     final rows = switch (user.role) {
       OrgRole.admin => [
         nameRow,
-        ProfileRow(
-          'Company details',
-          orgName,
-          action: ProfileAction.companyDetails,
-        ),
         const ProfileRow(
           'Change password',
           '',
@@ -120,7 +113,7 @@ class ProfileView {
 
     return ProfileView(
       initials: initials,
-      name: user.displayName,
+      name: orgName,
       tag: tag,
       meta1: '${user.orgId} · ${user.email}',
       meta2: org?.place ?? '',

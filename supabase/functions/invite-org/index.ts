@@ -258,6 +258,13 @@ async function handleCreate(
     }
     // A seeded org can hold an address that has no auth user behind it, so the
     // unique index catches what step 2 could not.
+    if (raw.includes("organizations_name_idx")) {
+      return fail(
+        "NAME_TAKEN",
+        "Another organization already uses that name. Choose a different one.",
+        409,
+      );
+    }
     if (raw.includes("organizations_email_idx")) {
       return fail(
         "EMAIL_TAKEN",
