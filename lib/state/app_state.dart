@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show AppLifecycleState;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/app_user.dart';
@@ -343,7 +344,10 @@ class AppState extends ChangeNotifier {
   /// The device can check a fingerprint or face (never on the web).
   bool bioAvailable = false;
 
-  /// Fingerprint unlock is turned on for this user on this device.
+  /// What this phone unlocks with, for the wording and the icon.
+  UnlockMethod unlockMethod = UnlockMethod.fingerprint;
+
+  /// Unlocking this way is turned on for this user on this device.
   bool bioOn = false;
 
   /// The app is covered by the lock screen until the check passes.
@@ -361,6 +365,7 @@ class AppState extends ChangeNotifier {
     final u = user;
     if (u == null) return;
     bioAvailable = await biometrics.isAvailable();
+    if (bioAvailable) unlockMethod = await biometrics.method();
     bioOn = bioAvailable && await biometrics.isEnabledFor(u.id);
     if (_disposed || user?.id != u.id) return;
     if (lockNow && bioOn) {
@@ -387,14 +392,14 @@ class AppState extends ChangeNotifier {
     bioBusy = true;
     _notify();
     final ok = await biometrics.authenticate(
-      'Confirm your fingerprint to unlock the app with it',
+      'Confirm ${unlockMethod.phrase} to unlock the app with it',
     );
     if (_disposed) return;
     bioBusy = false;
     if (ok) {
       bioOn = true;
       await biometrics.setEnabledFor(u.id, true);
-      flash('Fingerprint unlock is on');
+      flash('${unlockMethod.label} unlock is on');
     }
     _notify();
   }
@@ -411,7 +416,8 @@ class AppState extends ChangeNotifier {
     if (ok) {
       locked = false;
     } else {
-      bioErr = 'Fingerprint not recognised. Try again or use your password.';
+      bioErr =
+          '${unlockMethod.label} not recognised. Try again or use your password.';
     }
     _notify();
   }
@@ -809,9 +815,12 @@ class AppState extends ChangeNotifier {
     } on RepositoryException catch (e) {
       if (_disposed) return;
       flash(e.message);
-    } catch (_) {
+    } catch (e) {
       if (_disposed) return;
-      flash("Couldn't update the picture. Try again.");
+      flash(
+        _photoError(e, fallback: "Couldn't update the picture. Try again."),
+        duration: const Duration(seconds: 4),
+      );
     } finally {
       if (!_disposed) {
         savingAvatar = false;
@@ -1788,6 +1797,25 @@ class AppState extends ChangeNotifier {
     return (bytes: compressed, filename: _uniqueName(picked.name));
   }
 
+  /// What to tell the user when a photo could not be picked. iOS never asks
+  /// again after a refusal, so only its Settings can turn access back on;
+  /// Android usually asks again, so the wording covers both.
+  static String _photoError(
+    Object error, {
+    String fallback = 'Could not attach that photo. Please try again.',
+  }) {
+    final code = error is PlatformException ? error.code : '';
+    if (code.startsWith('camera_access_')) {
+      return 'This app can’t use the camera. Allow it when asked, or turn it '
+          'on in your phone’s Settings.';
+    }
+    if (code.startsWith('photo_access_')) {
+      return 'This app can’t open your photos. Allow it when asked, or turn '
+          'it on in your phone’s Settings.';
+    }
+    return fallback;
+  }
+
   /// Every attach gets its own name, so nothing downstream (upload path, a
   /// cached preview) can confuse it with an earlier photo.
   static String _uniqueName(String picked) {
@@ -1852,12 +1880,12 @@ class AppState extends ChangeNotifier {
         tInvoiceFilename = result.filename;
       }
       _notify();
-    } catch (_) {
+    } catch (e) {
       // Picker/cropper/compression failures — without this the spinner
       // above would stay stuck forever on anything other than success
       // (e.g. the crop screen failing to launch).
       tAttachingInvoice = false;
-      tInvoiceErr = 'Could not attach that photo. Please try again.';
+      tInvoiceErr = _photoError(e);
       _notify();
     }
   }
@@ -2861,9 +2889,9 @@ class AppState extends ChangeNotifier {
         dtInvoiceFilename = result.filename;
       }
       _notify();
-    } catch (_) {
+    } catch (e) {
       dtAttachingInvoice = false;
-      dtInvoiceErr = 'Could not attach that photo. Please try again.';
+      dtInvoiceErr = _photoError(e);
       _notify();
     }
   }
@@ -2994,6 +3022,10 @@ class AppState extends ChangeNotifier {
   Uint8List? sInvoiceBytes;
   bool sInvAttaching = false;
 
+  /// Which tile the photo being attached came from, so the spinner shows on
+  /// the one that was tapped.
+  bool sInvFromGallery = false;
+
   /// Farmer's state; picking another one clears a city from the old state.
   void setSState(String v) {
     if (v == sState) return;
@@ -3056,11 +3088,13 @@ class AppState extends ChangeNotifier {
 
   void setSName(String v) {
     sName = v;
+    sErr = '';
     notifyListeners();
   }
 
   void setSMobile(String v) {
     sMobile = v;
+    sErr = '';
     notifyListeners();
   }
 
@@ -3133,6 +3167,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _attachSaleInvoice(ImageSource source) async {
     sInvErr = '';
+    sInvFromGallery = source == ImageSource.gallery;
     sInvAttaching = true;
     _notify();
     try {
@@ -3143,10 +3178,10 @@ class AppState extends ChangeNotifier {
         return;
       }
       await attachInvoiceBytes(result.bytes, filename: result.filename);
-    } catch (_) {
+    } catch (e) {
       if (_disposed) return;
       sInvAttaching = false;
-      sInvErr = 'Could not attach that photo. Please try again.';
+      sInvErr = _photoError(e);
       _notify();
     }
   }
@@ -3222,6 +3257,8 @@ class AppState extends ChangeNotifier {
       if (_disposed || session != _sessionSeq) return;
       lastSale = sale;
       saving = false;
+      // Newest first, so the home screen's recent sales show it straight away.
+      mySales = [sale, ...mySales.where((x) => x.id != sale.id)];
       // The done screen reads the stored sale; the form itself starts clean
       // for the next one, wherever the dealer goes from here.
       _clearSaleForm();
@@ -3526,9 +3563,9 @@ class AppState extends ChangeNotifier {
         retPhotoFilename = result.filename;
       }
       _notify();
-    } catch (_) {
+    } catch (e) {
       retAttaching = false;
-      retErr = 'Could not attach that photo. Please try again.';
+      retErr = _photoError(e);
       _notify();
     }
   }

@@ -5,6 +5,7 @@ import 'package:vedarya/theme/app_icons.dart';
 /// Every glyph in the catalogue, so the sweep tests can't silently skip one.
 const _all = <LucideGlyph>[
   AppIcons.fingerprint,
+  AppIcons.scanFace,
   AppIcons.arrowLeft,
   AppIcons.check,
   AppIcons.bell,

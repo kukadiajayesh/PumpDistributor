@@ -119,6 +119,14 @@ class RoleBottomNav extends StatelessWidget {
   /// it, so [items] should hold an even number.
   final NavCenterAction? center;
 
+  /// How far the bar reaches up from the bottom of the safe area, floating
+  /// button included, for anything that has to float clear of it.
+  static double reach(BuildContext context, {required bool hasCenter}) {
+    // Bar padding, tab padding, icon, gap, then the label's line.
+    final label = MediaQuery.textScalerOf(context).scale(9) * 1.4;
+    return 14 + 12 + 20 + 4 + label + (hasCenter ? _fabSize / 2 : 0);
+  }
+
   final List<NavTabItem> items;
   final String current;
   final ValueChanged<String> onSelect;
@@ -182,27 +190,23 @@ class RoleBottomNav extends StatelessWidget {
             preferBelow: false,
             triggerMode: TooltipTriggerMode.longPress,
             child: TapScale(
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: AppShadows.fabGlow,
-                ),
-                child: Material(
-                  color: AppColors.gold,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: c.onTap,
-                    child: SizedBox(
-                      width: size,
-                      height: size,
-                      child: Center(
-                        child: AppIcon(
-                          c.icon,
-                          size: 26,
-                          strokeWidth: 2.2,
-                          color: Colors.white,
-                        ),
+              child: Material(
+                color: AppColors.gold,
+                shape: const CircleBorder(),
+                elevation: 6,
+                shadowColor: AppColors.gold.withValues(alpha: 0.5),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: c.onTap,
+                  child: SizedBox(
+                    width: size,
+                    height: size,
+                    child: Center(
+                      child: AppIcon(
+                        c.icon,
+                        size: 26,
+                        strokeWidth: 2.2,
+                        color: Colors.white,
                       ),
                     ),
                   ),

@@ -238,6 +238,12 @@ class SerialLookupField extends StatelessWidget {
   /// Pump serials are always 8 digits.
   static const serialLength = 8;
 
+  /// The number pad has no Done key on iOS and would cover the result.
+  void _search() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    onSearch();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -255,7 +261,7 @@ class SerialLookupField extends StatelessWidget {
               onChanged?.call(v);
               // A full serial is all the search needs, so run it without
               // making the user tap the button.
-              if (v.trim().length == serialLength) onSearch();
+              if (v.trim().length == serialLength) _search();
             },
           ),
         ),
@@ -270,7 +276,7 @@ class SerialLookupField extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadii.sm),
               child: InkWell(
                 borderRadius: BorderRadius.circular(AppRadii.sm),
-                onTap: onSearch,
+                onTap: _search,
                 child: const AppIcon(
                   AppIcons.search,
                   size: 22,

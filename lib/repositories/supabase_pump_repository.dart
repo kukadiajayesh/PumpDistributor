@@ -281,6 +281,8 @@ class SupabasePumpRepository implements PumpRepository {
           .select('*, organizations!sales_dealer_org_id_fkey(name)')
           .eq('dealer_org_id', orgId)
           .order('sold_on', ascending: false)
+          // sold_on is only a date; this puts one day's sales in order.
+          .order('created_at', ascending: false)
           .limit(limit);
 
       return (rows as List)
@@ -1304,6 +1306,8 @@ class SupabasePumpRepository implements PumpRepository {
           .from('sales')
           .select('*, organizations!sales_dealer_org_id_fkey(name)')
           .order('sold_on', ascending: false)
+          // sold_on is only a date; this puts one day's sales in order.
+          .order('created_at', ascending: false)
           .limit(limit);
       return (rows as List)
           .cast<Map<String, dynamic>>()

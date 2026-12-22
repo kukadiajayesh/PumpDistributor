@@ -36,7 +36,7 @@ class DealerSell3Screen extends StatelessWidget with PinnedHeaderScreen {
                     Row(
                       children: [
                         Expanded(
-                          child: s.sInvAttaching
+                          child: s.sInvAttaching && !s.sInvFromGallery
                               ? const _Attaching()
                               : UploadTile(
                                   icon: const AppIcon(
@@ -44,20 +44,26 @@ class DealerSell3Screen extends StatelessWidget with PinnedHeaderScreen {
                                     size: 16,
                                   ),
                                   label: 'TAKE PHOTO',
-                                  onTap: s.attachPhoto,
+                                  onTap: () {
+                                    if (!s.sInvAttaching) s.attachPhoto();
+                                  },
                                 ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: UploadTile(
-                            icon: const AppIcon(AppIcons.image, size: 16),
-                            label: 'CHOOSE PHOTO',
-                            iconColor: AppColors.orange,
-                            iconBg: AppColors.orange.withValues(alpha: 0.16),
-                            onTap: () {
-                              if (!s.sInvAttaching) s.attachFromGallery();
-                            },
-                          ),
+                          child: s.sInvAttaching && s.sInvFromGallery
+                              ? const _Attaching()
+                              : UploadTile(
+                                  icon: const AppIcon(AppIcons.image, size: 16),
+                                  label: 'CHOOSE PHOTO',
+                                  iconColor: AppColors.orange,
+                                  iconBg: AppColors.orange.withValues(
+                                    alpha: 0.16,
+                                  ),
+                                  onTap: () {
+                                    if (!s.sInvAttaching) s.attachFromGallery();
+                                  },
+                                ),
                         ),
                       ],
                     )

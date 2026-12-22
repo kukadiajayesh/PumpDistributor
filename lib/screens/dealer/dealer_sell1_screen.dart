@@ -186,7 +186,9 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 6, bottom: 8),
                       child: Text(
-                        '${group.$1.label} · ${group.$2.length}',
+                        // All of this type in stock, not just the few
+                        // offered as chips below.
+                        '${group.$1.label} · ${group.$1.count}',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -214,6 +216,19 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                           ),
                       ],
                     ),
+                    if (s.sSerial.trim().isEmpty &&
+                        group.$1.count > group.$2.length)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          '+ ${group.$1.count - group.$2.length} more · '
+                          'type the serial above',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
                   ],
                 ],
               ),

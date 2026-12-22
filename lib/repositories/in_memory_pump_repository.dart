@@ -2055,6 +2055,7 @@ class InMemoryPumpRepository implements PumpRepository {
       invoiceMeta: sale.invoiceMeta,
       farmerState: sale.farmerState,
       farmerCity: sale.farmerCity,
+      submittedAt: sale.submittedAt,
     );
     _salesBySerial.remove(damagedSerial);
     _salesBySerial[replacementSerial] = moved;

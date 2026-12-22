@@ -79,6 +79,9 @@ class PlacePickerField extends StatelessWidget {
     final picked = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
+      // With the keyboard up the sheet fills the screen; this keeps its title
+      // below the status bar.
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _PlaceSheet(
         title: label,

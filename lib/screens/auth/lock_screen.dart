@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/biometric_service.dart' show UnlockMethod;
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
@@ -51,8 +52,10 @@ class LockScreen extends StatelessWidget {
                             valueColor: AlwaysStoppedAnimation(Colors.white),
                           ),
                         )
-                      : const AppIcon(
-                          AppIcons.fingerprint,
+                      : AppIcon(
+                          s.unlockMethod == UnlockMethod.faceId
+                              ? AppIcons.scanFace
+                              : AppIcons.fingerprint,
                           color: Colors.white,
                           size: 40,
                         ),
@@ -71,7 +74,7 @@ class LockScreen extends StatelessWidget {
               Text(
                 s.bioErr.isNotEmpty
                     ? s.bioErr
-                    : 'Touch the fingerprint sensor to unlock.',
+                    : 'Use ${s.unlockMethod.phrase} to unlock.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -81,7 +84,9 @@ class LockScreen extends StatelessWidget {
               ),
               const SizedBox(height: 28),
               PrimaryPillButton(
-                label: s.bioBusy ? 'Waiting for fingerprint…' : 'Unlock',
+                label: s.bioBusy
+                    ? 'Waiting for ${s.unlockMethod.phrase}…'
+                    : 'Unlock',
                 background: AppColors.goldFill,
                 foreground: AppColors.forest,
                 loading: s.bioBusy,

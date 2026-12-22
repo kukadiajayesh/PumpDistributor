@@ -175,6 +175,11 @@ class AppRouter extends StatelessWidget {
       _ => null,
     };
 
+    // The keyboard pushes the bar up over what is being typed for, so the bar
+    // steps aside while it is open.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final shownNav = keyboardOpen ? null : bottomNav;
+
     // Sign-in is the only screen whose background runs to the device edges.
     // `SafeArea` still keeps the form clear of the status bar and the gesture
     // bar, but the insets it carves out are painted by the Scaffold — so
@@ -206,7 +211,7 @@ class AppRouter extends StatelessWidget {
                       // The floating button's notch shows the screen behind
                       // it, so those screens run down under the bar.
                       'dist' || 'dealer' => ExtendBelow(
-                        extra: kNavNotchDepth,
+                        extra: shownNav == null ? 0 : kNavNotchDepth,
                         child: ScreenTransition(
                           screenId: screen,
                           direction: NavDirection.fromSign(state.navDirection),
@@ -224,7 +229,7 @@ class AppRouter extends StatelessWidget {
                   // screens and the screens opened from them. It is shown or
                   // hidden at once: fading or collapsing it reads as the
                   // toolbar blinking on every navigation.
-                  ?bottomNav,
+                  ?shownNav,
                 ],
               ),
             ),
@@ -311,7 +316,14 @@ class AppRouter extends StatelessWidget {
             Positioned(
               left: 20,
               right: 20,
-              bottom: 20,
+              // Above the tab bar where there is one, so it stays usable.
+              bottom: shownNav == null
+                  ? 20
+                  : 12 +
+                        RoleBottomNav.reach(
+                          context,
+                          hasCenter: shownNav.center != null,
+                        ),
               child: IgnorePointer(
                 child: AnimatedPresence(
                   duration: AppDurations.base,
@@ -374,7 +386,14 @@ class AppRouter extends StatelessWidget {
                   : AppColors.pageBackground,
               systemNavigationBarIconBrightness: Brightness.dark,
             ),
-      child: scaffold,
+      // Tapping empty space puts the keyboard away. iOS number pads have no
+      // Done key, and the tab bar stays hidden until the keyboard goes.
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: scaffold,
+      ),
     );
   }
 

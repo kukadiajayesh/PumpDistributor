@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../models/profile_view.dart';
+import '../../services/biometric_service.dart' show UnlockMethod;
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
@@ -236,8 +237,10 @@ class ProfileScreen extends StatelessWidget with PinnedHeaderScreen {
                                 color: AppColors.gold.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const AppIcon(
-                                AppIcons.fingerprint,
+                              child: AppIcon(
+                                state.unlockMethod == UnlockMethod.faceId
+                                    ? AppIcons.scanFace
+                                    : AppIcons.fingerprint,
                                 color: AppColors.gold,
                                 size: 22,
                               ),
@@ -247,9 +250,9 @@ class ProfileScreen extends StatelessWidget with PinnedHeaderScreen {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Fingerprint unlock',
-                                    style: TextStyle(
+                                  Text(
+                                    '${state.unlockMethod.label} unlock',
+                                    style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.textPrimary,
@@ -257,7 +260,7 @@ class ProfileScreen extends StatelessWidget with PinnedHeaderScreen {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${state.bioOn ? "On" : "Off"} · asks for your fingerprint when the app is opened',
+                                    '${state.bioOn ? "On" : "Off"} · asks for ${state.unlockMethod.phrase} when the app is opened',
                                     style: const TextStyle(
                                       fontSize: 11,
                                       color: AppColors.textSecondary,

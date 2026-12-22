@@ -759,6 +759,8 @@ class StepProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
+      // Full width, or the bar shrinks to its fill and the column centres it.
+      width: double.infinity,
       height: 3,
       child: Stack(
         children: [

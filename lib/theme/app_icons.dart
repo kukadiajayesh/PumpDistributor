@@ -46,6 +46,18 @@ class AppIcons {
     'M9 6.8a6 6 0 0 1 9 5.2v2',
   ]);
 
+  /// Face ID, in place of [fingerprint] on phones that unlock by face.
+  static const scanFace = LucideGlyph('scanFace', <String>[
+    'M3 7V5a2 2 0 0 1 2-2h2',
+    'M17 3h2a2 2 0 0 1 2 2v2',
+    'M21 17v2a2 2 0 0 1-2 2h-2',
+    'M7 21H5a2 2 0 0 1-2-2v-2',
+    // Lucide's `s` shorthand written out as `c`, which the parser reads.
+    'M8 14c0 0 1.5 2 4 2c2.5 0 4-2 4-2',
+    'M9 9h.01',
+    'M15 9h.01',
+  ]);
+
   /// Back arrow, used by every header bar.
   static const arrowLeft = LucideGlyph('arrowLeft', <String>[
     'm12 19-7-7 7-7',
