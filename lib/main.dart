@@ -139,14 +139,8 @@ class _AppRootState extends State<_AppRoot>
       setState(() => _hasSession = true);
       await skeletonHold;
     }
-    final upgradeConfig = await upgradeCheck;
-    if (!mounted) return;
 
     final state = AppState(repository: backend.repository, auth: backend.auth);
-    if (upgradeConfig != null) {
-      state.upgradeConfig = upgradeConfig;
-      state.showUpgradeSheet = true;
-    }
 
     // A still-valid session skips sign-in and lands on the role's home screen.
     final restored = backend.auth.currentUser;
@@ -168,6 +162,21 @@ class _AppRootState extends State<_AppRoot>
     state.addListener(_onStateChanged);
     _state = state;
     _booted = true;
+
+    // Never awaited: the check goes over the network, and startup must not
+    // wait on it. The sheet comes up whenever the answer arrives.
+    unawaited(
+      upgradeCheck.then((config) {
+        if (config == null || !mounted) return;
+        FocusManager.instance.primaryFocus?.unfocus();
+        // Dialogs and pickers sit above the update sheet, so a required
+        // update closes them rather than waiting behind them.
+        if (config.forceUpdate) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
+        state.offerUpgrade(config);
+      }),
+    );
 
     // Initialize Push Notifications
     unawaited(
@@ -229,7 +238,11 @@ class _AppRootState extends State<_AppRoot>
       // skeleton first.
       return _hasSession
           ? const LoadingScreen()
-          : const ColoredBox(color: AppColors.forest);
+          : const ColoredBox(
+              color: AppColors.forest,
+              // Without a child the box collapses to nothing.
+              child: SizedBox.expand(),
+            );
     }
     // The whole app is one Navigator route, so without this every system back
     // press — and every iOS edge swipe — popped that route and quit the app,

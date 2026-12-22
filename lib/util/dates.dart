@@ -17,6 +17,15 @@ const _months = [
 String formatLongDate(DateTime d) =>
     '${_months[d.month - 1]} ${d.day}, ${d.year}';
 
+/// `Jul 12, 2026 · 6:05 PM` — a date with its time of day, in local time.
+String formatDateTime(DateTime d) {
+  final local = d.toLocal();
+  final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final minute = local.minute.toString().padLeft(2, '0');
+  final suffix = local.hour < 12 ? 'AM' : 'PM';
+  return '${formatLongDate(local)} · $hour:$minute $suffix';
+}
+
 /// `Jul 12` — the short form used in list rows and transfer tables.
 String formatShortDate(DateTime d) => '${_months[d.month - 1]} ${d.day}';
 

@@ -202,11 +202,23 @@ class AppRouter extends StatelessWidget {
               child: Column(
                 children: [
                   Expanded(
-                    child: ScreenTransition(
-                      screenId: screen,
-                      direction: NavDirection.fromSign(state.navDirection),
-                      child: _buildScreen(screen),
-                    ),
+                    child: switch (tabRole) {
+                      // The floating button's notch shows the screen behind
+                      // it, so those screens run down under the bar.
+                      'dist' || 'dealer' => ExtendBelow(
+                        extra: kNavNotchDepth,
+                        child: ScreenTransition(
+                          screenId: screen,
+                          direction: NavDirection.fromSign(state.navDirection),
+                          child: _buildScreen(screen),
+                        ),
+                      ),
+                      _ => ScreenTransition(
+                        screenId: screen,
+                        direction: NavDirection.fromSign(state.navDirection),
+                        child: _buildScreen(screen),
+                      ),
+                    },
                   ),
                   // The bar comes and goes as the user moves between tabbed
                   // screens and the screens opened from them. It is shown or

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/bottom_nav.dart' show kNavNotchDepth;
 import '../../models/organization.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
@@ -108,7 +109,7 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(20).copyWith(bottom: 20 + kNavNotchDepth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

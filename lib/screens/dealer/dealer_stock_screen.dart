@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/bottom_nav.dart' show kNavNotchDepth;
 import '../../models/stock.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
@@ -101,7 +102,7 @@ class DealerStockScreen extends StatelessWidget with PinnedHeaderScreen {
             ),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + kNavNotchDepth),
               child: _body(s),
             ),
           ),

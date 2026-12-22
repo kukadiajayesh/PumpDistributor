@@ -1,20 +1,15 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import '../firebase_options.dart';
+import 'firebase_ready.dart';
 
 /// Top-level background message handler required by FirebaseMessaging.
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
-  if (Firebase.apps.isEmpty) {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-  }
+  await ensureFirebaseReady();
   debugPrint('NotificationService: Handling background message: ${message.messageId}');
 }
 
@@ -53,11 +48,7 @@ class NotificationService {
     }
 
     try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-        );
-      }
+      await ensureFirebaseReady();
 
       // Register background handler
       FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
@@ -175,11 +166,7 @@ class NotificationService {
       return 'test-token';
     }
     try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-        );
-      }
+      await ensureFirebaseReady();
       return await _fcm.getToken();
     } catch (e) {
       debugPrint('NotificationService: Error getting FCM token: $e');

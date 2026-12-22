@@ -991,6 +991,7 @@ class InMemoryPumpRepository implements PumpRepository {
       invoiceMeta: invoiceMeta,
       farmerState: farmerState,
       farmerCity: farmerCity,
+      submittedAt: soldOn,
     );
 
     _salesBySerial[serial] = sale;

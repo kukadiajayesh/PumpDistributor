@@ -1,13 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/upgrade_config.dart';
-import '../firebase_options.dart';
+import 'firebase_ready.dart';
 
 class UpgradeService {
   static const _remoteConfigKey = 'app_upgrade_config'; // Make sure this matches your Firebase key
@@ -24,12 +23,7 @@ class UpgradeService {
         debugPrint('UpgradeService: Running in tests, skipping upgrade check.');
         return null;
       }
-      if (Firebase.apps.isEmpty) {
-        debugPrint('UpgradeService: Initializing Firebase...');
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-        );
-      }
+      await ensureFirebaseReady();
 
       final remoteConfig = FirebaseRemoteConfig.instance;
       // Set to 0 during debugging so it always fetches the latest JSON from Firebase

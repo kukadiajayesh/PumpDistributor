@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/bottom_nav.dart' show kNavNotchDepth;
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
@@ -75,7 +76,7 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
                   );
                 }
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                  padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + kNavNotchDepth),
                   children: [
                     AppCard(
                       padding: EdgeInsets.zero,

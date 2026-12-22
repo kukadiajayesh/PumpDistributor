@@ -38,6 +38,11 @@ class NavCenterAction {
 /// the currently active screen id (matches `tabsAdmin/tabsDist/tabsDealer`).
 const double _fabSize = 56;
 
+/// How far the floating button's notch cuts down into the bar. Content runs
+/// this far under the bar so it shows through the notch, and scrollables add
+/// it to their bottom padding so their last row still clears the bar.
+const double kNavNotchDepth = _fabSize / 2 + 7;
+
 /// The bar's shape with a round bite out of the top edge, centred, so the
 /// floating button sits in a curved cut rather than over a straight edge.
 class _NotchedBarPainter extends CustomPainter {
@@ -392,6 +397,42 @@ class _AlertBadge extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Gives [child] [extra] more height than this box has, letting it run under
+/// whatever is painted below (the bar's notch). The box itself keeps its
+/// size, so layout around it is unchanged.
+class ExtendBelow extends SingleChildRenderObjectWidget {
+  const ExtendBelow({super.key, required this.extra, required super.child});
+  final double extra;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderExtendBelow(extra);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderExtendBelow).extra = extra;
+  }
+}
+
+class _RenderExtendBelow extends RenderShiftedBox {
+  _RenderExtendBelow(this._extra) : super(null);
+
+  double _extra;
+  set extra(double v) {
+    if (v == _extra) return;
+    _extra = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    size = constraints.biggest;
+    child?.layout(
+      BoxConstraints.tightFor(width: size.width, height: size.height + _extra),
     );
   }
 }

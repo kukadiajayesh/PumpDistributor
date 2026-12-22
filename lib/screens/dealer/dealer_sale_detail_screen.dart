@@ -153,6 +153,10 @@ class DealerSaleDetailScreen extends StatelessWidget with PinnedHeaderScreen {
                           ],
                           const SizedBox(height: 8),
                           _kv('Sold on', sale.soldOnLabel),
+                          if (sale.submittedLabel != null) ...[
+                            const SizedBox(height: 8),
+                            _kv('Submitted', sale.submittedLabel!),
+                          ],
                         ],
                       ),
                     ),

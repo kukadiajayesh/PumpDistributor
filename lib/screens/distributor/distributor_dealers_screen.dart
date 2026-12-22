@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/bottom_nav.dart' show kNavNotchDepth;
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
@@ -43,7 +44,7 @@ class DistributorDealersScreen extends StatelessWidget with PinnedHeaderScreen {
                     body: 'Add a dealer to start sending them stock.',
                   )
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                    padding: EdgeInsets.fromLTRB(20, 10, 20, 20 + kNavNotchDepth),
                     children: [
                       for (final (i, d) in state.dealers.indexed) ...[
                         // The cards were inert; tapping one now opens the manage sheet

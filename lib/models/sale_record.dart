@@ -17,6 +17,7 @@ class SaleRecord {
     this.invoiceMeta,
     this.farmerState,
     this.farmerCity,
+    this.submittedAt,
   });
 
   final String id;
@@ -32,6 +33,12 @@ class SaleRecord {
   final String? invoiceMeta;
   final String? farmerState;
   final String? farmerCity;
+
+  /// When the entry was submitted (as opposed to [soldOn], which is a date).
+  final DateTime? submittedAt;
+
+  String? get submittedLabel =>
+      submittedAt == null ? null : formatDateTime(submittedAt!);
 
   /// `Pune, Maharashtra`, or null when neither was recorded.
   String? get placeLabel {
@@ -65,5 +72,8 @@ class SaleRecord {
     invoiceMeta: json['invoice_meta'] as String?,
     farmerState: json['farmer_state'] as String?,
     farmerCity: json['farmer_city'] as String?,
+    submittedAt: json['created_at'] == null
+        ? null
+        : DateTime.tryParse(json['created_at'] as String),
   );
 }

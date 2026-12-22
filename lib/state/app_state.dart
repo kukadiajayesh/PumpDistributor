@@ -156,6 +156,14 @@ class AppState extends ChangeNotifier {
   UpgradeConfig? upgradeConfig;
   bool showUpgradeSheet = false;
 
+  /// Raises the update sheet. The check finishes some time after launch, over
+  /// whatever screen the user has reached by then.
+  void offerUpgrade(UpgradeConfig config) {
+    upgradeConfig = config;
+    showUpgradeSheet = true;
+    _notify();
+  }
+
   void closeUpgradeSheet() {
     if (upgradeConfig?.forceUpdate == true) return;
     if (upgradeConfig != null) {
@@ -605,6 +613,11 @@ class AppState extends ChangeNotifier {
   Future<void> syncPushToken() async {
     if (user == null) return;
 
+    // Fetched first: it waits for Firebase, which may still be starting up,
+    // and the refresh stream below does nothing if opened before then.
+    final token = await NotificationService.instance.getToken();
+    if (_disposed || user == null) return;
+
     // FCM rotates tokens on restore, reinstall and long inactivity. Without
     // this the database keeps serving the dead one until the next sign-in.
     _tokenRefreshSub ??= NotificationService.instance.onTokenRefresh.listen((
@@ -615,8 +628,7 @@ class AppState extends ChangeNotifier {
       unawaited(repository.registerFcmToken(token));
     });
 
-    final token = await NotificationService.instance.getToken();
-    if (token == null || _disposed || user == null) return;
+    if (token == null) return;
     _pushToken = token;
     await repository.registerFcmToken(token);
   }
