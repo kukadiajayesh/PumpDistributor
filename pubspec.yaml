@@ -85,6 +85,8 @@ flutter:
 
   assets:
     - assets/
+    # Found by google_fonts by file name, so nothing is downloaded at launch.
+    - assets/fonts/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

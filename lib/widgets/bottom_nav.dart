@@ -195,18 +195,22 @@ class RoleBottomNav extends StatelessWidget {
                 shape: const CircleBorder(),
                 elevation: 6,
                 shadowColor: AppColors.gold.withValues(alpha: 0.5),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: c.onTap,
-                  child: SizedBox(
-                    width: size,
-                    height: size,
-                    child: Center(
-                      child: AppIcon(
-                        c.icon,
-                        size: 26,
-                        strokeWidth: 2.2,
-                        color: Colors.white,
+                // Named by the Tooltip above.
+                child: Semantics(
+                  button: true,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: c.onTap,
+                    child: SizedBox(
+                      width: size,
+                      height: size,
+                      child: Center(
+                        child: AppIcon(
+                          c.icon,
+                          size: 26,
+                          strokeWidth: 2.2,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -303,60 +307,64 @@ class _NavTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return TapScale(
       scale: 0.92,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: active ? 1.0 : 0.0),
-            duration: AppDurations.base,
-            curve: AppCurves.standard,
-            builder: (context, t, _) {
-              final color = Color.lerp(
-                AppColors.tabInactive,
-                AppColors.gold,
-                t,
-              )!;
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Semantics(
-                    label: item.alertCount > 0
-                        ? '${item.label}, ${item.alertCount} waiting'
-                        : null,
-                    child: Transform.translate(
-                      // The selected tab lifts very slightly towards its label.
-                      offset: Offset(0, -1.5 * t),
-                      child: Transform.scale(
-                        scale: 1 + 0.08 * t,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            AppIcon(item.icon, size: 20, color: color),
-                            if (item.alertCount > 0)
-                              Positioned(
-                                top: -7,
-                                right: -11,
-                                child: _AlertBadge(count: item.alertCount),
-                              ),
-                          ],
+      child: Semantics(
+        button: true,
+        selected: active,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: active ? 1.0 : 0.0),
+              duration: AppDurations.base,
+              curve: AppCurves.standard,
+              builder: (context, t, _) {
+                final color = Color.lerp(
+                  AppColors.tabInactive,
+                  AppColors.gold,
+                  t,
+                )!;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(
+                      label: item.alertCount > 0
+                          ? '${item.label}, ${item.alertCount} waiting'
+                          : null,
+                      child: Transform.translate(
+                        // The selected tab lifts very slightly towards its label.
+                        offset: Offset(0, -1.5 * t),
+                        child: Transform.scale(
+                          scale: 1 + 0.08 * t,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              AppIcon(item.icon, size: 20, color: color),
+                              if (item.alertCount > 0)
+                                Positioned(
+                                  top: -7,
+                                  right: -11,
+                                  child: _AlertBadge(count: item.alertCount),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    item.label,
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.6,
-                      color: color,
+                    const SizedBox(height: 4),
+                    Text(
+                      item.label,
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                        color: color,
+                      ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

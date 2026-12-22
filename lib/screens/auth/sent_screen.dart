@@ -41,9 +41,9 @@ class SentScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            RichText(
+            Text.rich(
               textAlign: TextAlign.center,
-              text: TextSpan(
+              TextSpan(
                 style: const TextStyle(
                   fontSize: 13,
                   color: AppColors.textSecondary,

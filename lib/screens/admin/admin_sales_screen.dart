@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
@@ -45,6 +47,7 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
         title: 'All network sales',
         trailing: CircleIconButton(
           icon: const AppIcon(AppIcons.sliders, size: 17),
+          label: 'Filter',
           onTap: s.openSalesFilter,
           background: Colors.white.withValues(alpha: 0.08),
           foreground: Colors.white,
@@ -219,75 +222,87 @@ class _SalesChartCard extends StatelessWidget {
           const SizedBox(height: 16),
           SizedBox(
             height: 112,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              // Reversed so a chart wider than the card opens on its most
-              // recent (rightmost) month rather than the oldest one.
-              reverse: true,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (final b in chart) ...[
-                    Builder(
-                      builder: (context) {
-                        // Scaled against the tallest month, so the chart
-                        // reads the same at any volume.
-                        final pct = MonthlySales.heightPct(b, chart);
-                        return SizedBox(
-                          width: 56,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Text(
-                                '${b.value}',
-                                style: const TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              // The bar takes its share of whatever height is
-                              // left once the value and month labels are laid
-                              // out — a plain FractionallySizedBox would get
-                              // an unbounded main-axis constraint here and
-                              // assert.
-                              if (pct < 100) Spacer(flex: 100 - pct),
-                              if (pct > 0)
-                                Expanded(
-                                  flex: pct,
-                                  child: Container(
-                                    width: double.infinity,
-                                    decoration: BoxDecoration(
-                                      color: b.isCurrent
-                                          ? AppColors.forest
-                                          : AppColors.gold.withValues(
-                                              alpha: 0.3,
-                                            ),
-                                      borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(6),
-                                      ),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                // Bars share the card's width so every month shows; only a
+                // chart too narrow to read that way scrolls instead.
+                const gap = 8.0;
+                final barWidth = math.max(
+                  32.0,
+                  (box.maxWidth - gap * (chart.length - 1)) / chart.length,
+                );
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  // Reversed so a chart wider than the card opens on its most
+                  // recent (rightmost) month rather than the oldest one.
+                  reverse: true,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (final (i, b) in chart.indexed) ...[
+                        if (i > 0) const SizedBox(width: gap),
+                        Builder(
+                          builder: (context) {
+                            // Scaled against the tallest month, so the chart
+                            // reads the same at any volume.
+                            final pct = MonthlySales.heightPct(b, chart);
+                            return SizedBox(
+                              width: barWidth,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    '${b.value}',
+                                    style: const TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textSecondary,
                                     ),
                                   ),
-                                ),
-                              const SizedBox(height: 6),
-                              Text(
-                                b.month,
-                                style: const TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textFaint,
-                                ),
+                                  const SizedBox(height: 6),
+                                  // The bar takes its share of whatever height is
+                                  // left once the value and month labels are laid
+                                  // out — a plain FractionallySizedBox would get
+                                  // an unbounded main-axis constraint here and
+                                  // assert.
+                                  if (pct < 100) Spacer(flex: 100 - pct),
+                                  if (pct > 0)
+                                    Expanded(
+                                      flex: pct,
+                                      child: Container(
+                                        width: double.infinity,
+                                        decoration: BoxDecoration(
+                                          color: b.isCurrent
+                                              ? AppColors.forest
+                                              : AppColors.gold.withValues(
+                                                  alpha: 0.3,
+                                                ),
+                                          borderRadius:
+                                              const BorderRadius.vertical(
+                                                top: Radius.circular(6),
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    b.month,
+                                    style: const TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textFaint,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ],
-              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
             ),
           ),
         ],

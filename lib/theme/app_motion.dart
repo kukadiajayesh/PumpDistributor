@@ -388,16 +388,22 @@ class BottomSheetPresence extends StatelessWidget {
                 ),
               ),
             ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: SlideTransition(
-                position: eased.drive(
-                  Tween(begin: const Offset(0, 1), end: Offset.zero),
+            // The scrim covers the status bar; a panel tall enough to reach
+            // it (keyboard open) stops below. The bottom inset is the
+            // panel's own to pad, so its white runs to the screen edge.
+            SafeArea(
+              bottom: false,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: SlideTransition(
+                  position: eased.drive(
+                    Tween(begin: const Offset(0, 1), end: Offset.zero),
+                  ),
+                  // The panel is unchanged for the whole slide, so give it its
+                  // own layer and let the transform move a cached raster
+                  // instead of repainting three text fields every frame.
+                  child: RepaintBoundary(child: panel),
                 ),
-                // The panel is unchanged for the whole slide, so give it its
-                // own layer and let the transform move a cached raster instead
-                // of repainting three text fields every frame.
-                child: RepaintBoundary(child: panel),
               ),
             ),
           ],

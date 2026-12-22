@@ -79,6 +79,7 @@ class CircleIconButton extends StatelessWidget {
   const CircleIconButton({
     super.key,
     required this.icon,
+    required this.label,
     required this.onTap,
     this.background = AppColors.pageBackground,
     this.foreground = AppColors.textPrimary,
@@ -88,6 +89,9 @@ class CircleIconButton extends StatelessWidget {
   });
 
   final Widget icon;
+
+  /// What the button does, read out by screen readers.
+  final String label;
   final VoidCallback onTap;
   final Color background;
   final Color foreground;
@@ -112,13 +116,17 @@ class CircleIconButton extends StatelessWidget {
                     ? BorderSide(color: border!)
                     : BorderSide.none,
               ),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onTap,
-                child: Center(
-                  child: IconTheme(
-                    data: IconThemeData(color: foreground),
-                    child: icon,
+              child: Semantics(
+                button: true,
+                label: label,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onTap,
+                  child: Center(
+                    child: IconTheme(
+                      data: IconThemeData(color: foreground),
+                      child: icon,
+                    ),
                   ),
                 ),
               ),
@@ -177,20 +185,26 @@ class HeaderAvatarButton extends StatelessWidget {
           shape: CircleBorder(
             side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
           ),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: AvatarPhoto(
-              path: imagePath,
-              circle: true,
-              fallback: Center(
-                child: Text(
-                  initials,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                    color: Colors.white,
+          child: Semantics(
+            button: true,
+            label: 'Profile and settings',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: ExcludeSemantics(
+                child: AvatarPhoto(
+                  path: imagePath,
+                  circle: true,
+                  fallback: Center(
+                    child: Text(
+                      initials,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
                 ),
               ),

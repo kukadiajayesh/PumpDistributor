@@ -44,6 +44,7 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
         title: 'My sales',
         trailing: CircleIconButton(
           icon: const AppIcon(AppIcons.sliders, size: 17),
+          label: 'Filter',
           onTap: s.openSalesFilter,
           background: Colors.white.withValues(alpha: 0.08),
           foreground: Colors.white,

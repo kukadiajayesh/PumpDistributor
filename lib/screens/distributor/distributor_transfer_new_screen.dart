@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/stock.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -21,6 +22,10 @@ class DistributorTransferNewScreen extends StatefulWidget
 
 class _DistributorTransferNewScreenState
     extends State<DistributorTransferNewScreen> {
+  /// How many stock ranges show before "Show all".
+  static const _rangesShown = 6;
+  bool _allRanges = false;
+
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
@@ -84,8 +89,40 @@ class _DistributorTransferNewScreenState
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        for (final r in s.stockRanges.take(6))
-                          SerialChip(text: r.rangeLabel),
+                        for (final r
+                            in _allRanges
+                                ? s.stockRanges
+                                : s.stockRanges.take(_rangesShown))
+                          _rangeChip(s, r),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Tap a range to send all of it.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        if (s.stockRanges.length > _rangesShown)
+                          TextButton(
+                            onPressed: () =>
+                                setState(() => _allRanges = !_allRanges),
+                            child: Text(
+                              _allRanges
+                                  ? 'Show fewer'
+                                  : 'Show all ${s.stockRanges.length} ranges',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.gold,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ],
@@ -137,6 +174,18 @@ class _DistributorTransferNewScreenState
           ),
         ],
       ),
+    );
+  }
+
+  /// A block of held stock; filled in while it is on the form.
+  Widget _rangeChip(AppState s, StockRange range) {
+    final onForm = s.rangeForStock(SaleForm.distributor, range) != null;
+    return SerialChip(
+      text: range.rangeLabel,
+      onTap: () => s.toggleStockRange(SaleForm.distributor, range),
+      background: onForm ? AppColors.forest : AppColors.pageBackground,
+      foreground: onForm ? Colors.white : AppColors.textPrimary,
+      borderColor: onForm ? AppColors.forest : const Color(0xFFE7E5EB),
     );
   }
 }

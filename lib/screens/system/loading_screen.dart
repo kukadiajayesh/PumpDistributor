@@ -74,45 +74,52 @@ class LoadingScreen extends StatelessWidget {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(AppRadii.md),
                 ),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < 4; i++) ...[
-                      Row(
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEDEBF0),
-                              borderRadius: BorderRadius.circular(AppRadii.sm),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _bar(
-                                  double.infinity,
-                                  11,
-                                  const Color(0xFFEDEBF0),
-                                  widthFactor: 0.6,
+                // Rows a short screen has no room for are cut off, not
+                // overflowed.
+                child: SingleChildScrollView(
+                  physics: const NeverScrollableScrollPhysics(),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < 4; i++) ...[
+                        Row(
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEDEBF0),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.sm,
                                 ),
-                                const SizedBox(height: 7),
-                                _bar(
-                                  double.infinity,
-                                  9,
-                                  const Color(0xFFF2F0F4),
-                                  widthFactor: 0.4,
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      if (i != 3) const SizedBox(height: 16),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _bar(
+                                    double.infinity,
+                                    11,
+                                    const Color(0xFFEDEBF0),
+                                    widthFactor: 0.6,
+                                  ),
+                                  const SizedBox(height: 7),
+                                  _bar(
+                                    double.infinity,
+                                    9,
+                                    const Color(0xFFF2F0F4),
+                                    widthFactor: 0.4,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (i != 3) const SizedBox(height: 16),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),

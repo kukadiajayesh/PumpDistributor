@@ -251,6 +251,11 @@ class _StockPicker extends StatelessWidget {
       );
     }
 
+    // Every matching unit of each type, not just the ones listed below.
+    final totals = {
+      for (final (model, units) in _groupByModel(options)) model: units.length,
+    };
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -271,7 +276,7 @@ class _StockPicker extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 6, bottom: 8),
               child: Text(
-                '${group.$1} · ${group.$2.length}',
+                '${group.$1} · ${totals[group.$1]}',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,

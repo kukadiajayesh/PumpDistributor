@@ -171,15 +171,19 @@ class AttachedFileTile extends StatelessWidget {
               child: Material(
                 color: AppColors.pageBackground,
                 shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: onClear,
-                  child: const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: AppIcon(
-                      AppIcons.close,
-                      size: 16,
-                      color: AppColors.red,
+                child: Semantics(
+                  button: true,
+                  label: 'Remove photo',
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onClear,
+                    child: const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: AppIcon(
+                        AppIcons.close,
+                        size: 16,
+                        color: AppColors.red,
+                      ),
                     ),
                   ),
                 ),
@@ -448,10 +452,10 @@ class InvoiceImageCard extends StatelessWidget {
                               ),
                             )
                           : Image.memory(
-                            bytes,
-                            key: ObjectKey(bytes),
-                            fit: BoxFit.contain,
-                          ),
+                              bytes,
+                              key: ObjectKey(bytes),
+                              fit: BoxFit.contain,
+                            ),
                     ),
                   ),
                 ),
@@ -466,39 +470,52 @@ class InvoiceImageCard extends StatelessWidget {
 
 /// iOS-style toggle switch pill used for the fingerprint sign-in setting.
 class TogglePill extends StatelessWidget {
-  const TogglePill({super.key, required this.value, required this.onChanged});
+  const TogglePill({
+    super.key,
+    required this.value,
+    required this.label,
+    required this.onChanged,
+  });
   final bool value;
+
+  /// What it switches, read out by screen readers.
+  final String label;
   final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onChanged,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        width: 44,
-        height: 26,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: value ? AppColors.gold : const Color(0xFFD8D8DC),
-          borderRadius: BorderRadius.circular(30),
-        ),
-        child: AnimatedAlign(
+    return Semantics(
+      container: true,
+      toggled: value,
+      label: label,
+      child: GestureDetector(
+        onTap: onChanged,
+        child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-          child: Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  blurRadius: 3,
-                  offset: const Offset(0, 1),
-                ),
-              ],
+          width: 44,
+          height: 26,
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: value ? AppColors.gold : const Color(0xFFD8D8DC),
+            borderRadius: BorderRadius.circular(30),
+          ),
+          child: AnimatedAlign(
+            duration: const Duration(milliseconds: 180),
+            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    blurRadius: 3,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

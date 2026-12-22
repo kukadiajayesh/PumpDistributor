@@ -28,8 +28,7 @@ class _FullScreenImageViewer extends StatefulWidget {
   final Uint8List bytes;
 
   @override
-  State<_FullScreenImageViewer> createState() =>
-      _FullScreenImageViewerState();
+  State<_FullScreenImageViewer> createState() => _FullScreenImageViewerState();
 }
 
 class _FullScreenImageViewerState extends State<_FullScreenImageViewer>
@@ -44,13 +43,14 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer>
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 220),
-    )..addListener(() {
-      final animation = _animation;
-      if (animation != null) _transform.value = animation.value;
-    });
+    _animController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 220),
+        )..addListener(() {
+          final animation = _animation;
+          if (animation != null) _transform.value = animation.value;
+        });
   }
 
   @override
@@ -115,15 +115,19 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer>
                 child: Material(
                   color: Colors.black.withValues(alpha: 0.4),
                   shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => Navigator.of(context).pop(),
-                    child: const Padding(
-                      padding: EdgeInsets.all(10),
-                      child: AppIcon(
-                        AppIcons.close,
-                        size: 20,
-                        color: Colors.white,
+                  child: Semantics(
+                    button: true,
+                    label: 'Close',
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => Navigator.of(context).pop(),
+                      child: const Padding(
+                        padding: EdgeInsets.all(10),
+                        child: AppIcon(
+                          AppIcons.close,
+                          size: 20,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),

@@ -27,6 +27,9 @@ class DistributorDashboardScreen extends StatelessWidget
           children: [
             CircleIconButton(
               icon: const AppIcon(AppIcons.bell, size: 19),
+              label: state.hasUnreadNotifications
+                  ? 'Notifications, new'
+                  : 'Notifications',
               onTap: () => state.go('dNotif'),
               background: Colors.white.withValues(alpha: 0.08),
               foreground: Colors.white,

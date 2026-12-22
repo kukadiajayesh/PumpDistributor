@@ -63,6 +63,7 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                 // role's dashboard whichever way the user got here.
                 CircleIconButton(
                   icon: const AppIcon(AppIcons.arrowLeft, size: 20),
+                  label: 'Back',
                   onTap: s.back,
                   background: Colors.white.withValues(alpha: 0.08),
                   foreground: Colors.white,
@@ -208,12 +209,14 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                               ),
                             ),
                             _kv(
+                              covered,
                               'Farmer',
                               '${s.trace!.sale!.farmerName} · '
                                   '${s.trace!.sale!.farmerMobile}',
                             ),
                             const SizedBox(height: 8),
                             _kv(
+                              covered,
                               'Sold by',
                               soldByMe
                                   ? '${s.trace!.sale!.dealerName ?? s.orgId} · you'
@@ -222,6 +225,7 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                             ),
                             const SizedBox(height: 8),
                             _kv(
+                              covered,
                               trace.isReplaced ? 'Original cover' : 'Cover',
                               '${s.trace!.sale!.warrantyMonths} months · '
                               'to ${s.trace!.sale!.warrantyEndLabel}',
@@ -350,12 +354,12 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
     );
   }
 
-  Widget _kv(String k, String v) {
+  Widget _kv(bool covered, String k, String v) {
     return KeyValueRow(
       label: k,
       value: v,
-      labelColor: const Color(0xFF3F6B52),
-      valueColor: AppColors.greenDark,
+      labelColor: covered ? AppColors.forestMuted : AppColors.textSecondary,
+      valueColor: covered ? AppColors.greenDark : AppColors.orangeDark,
     );
   }
 }

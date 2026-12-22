@@ -71,7 +71,7 @@ class DashboardMetrics {
   /// Returns an empty string when there is nothing to compare against.
   String get salesDeltaLabel {
     if (salesLastMonth == 0) {
-      return salesThisMonth == 0 ? 'no sales yet' : 'first month of sales';
+      return salesThisMonth == 0 ? 'no sales yet' : 'none last month';
     }
     final diff = salesThisMonth - salesLastMonth;
     final arrow = diff >= 0 ? '▲' : '▼';

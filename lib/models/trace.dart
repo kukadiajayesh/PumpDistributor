@@ -78,7 +78,8 @@ class SerialTrace {
   /// `12 months · ends Jul 12, 2027`
   String get coverLabel => sale == null
       ? '—'
-      : '${sale!.warrantyMonths} months · ends ${sale!.warrantyEndLabel}';
+      : '${sale!.warrantyMonths} months · '
+            '${warrantyActive ? 'ends' : 'ended'} ${sale!.warrantyEndLabel}';
 
   /// Whether [orgId] is the dealer that sold it — the dealer warranty check
   /// treats another shop's sale as "not covered here".

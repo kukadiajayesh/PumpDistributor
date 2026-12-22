@@ -94,6 +94,7 @@ class ProfileScreen extends StatelessWidget with PinnedHeaderScreen {
           children: [
             CircleIconButton(
               icon: const AppIcon(AppIcons.arrowLeft, size: 20),
+              label: 'Back',
               onTap: state.back,
               background: Colors.white.withValues(alpha: 0.08),
               foreground: Colors.white,
@@ -272,6 +273,7 @@ class ProfileScreen extends StatelessWidget with PinnedHeaderScreen {
                             ),
                             TogglePill(
                               value: state.bioOn,
+                              label: '${state.unlockMethod.label} unlock',
                               onChanged: state.toggleBio,
                             ),
                           ],

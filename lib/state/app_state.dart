@@ -620,6 +620,11 @@ class AppState extends ChangeNotifier {
   Future<void> syncPushToken() async {
     if (user == null) return;
 
+    // Asked only once someone is signed in, so the prompt never meets a user
+    // who has not seen the app yet. Not awaited: the token does not need the
+    // answer.
+    unawaited(NotificationService.instance.requestPermission());
+
     // Fetched first: it waits for Firebase, which may still be starting up,
     // and the refresh stream below does nothing if opened before then.
     final token = await NotificationService.instance.getToken();
@@ -1843,6 +1848,10 @@ class AppState extends ChangeNotifier {
   // native crop screen's toolbar tint, not a real UI concern of this class.
   static const _forest = Color(0xFF163726);
 
+  // Brand gold, for the same reason. It marks the active crop control, which
+  // sits on both a white strip and a near-black one, so forest vanished.
+  static const _gold = Color(0xFF8F6415);
+
   Future<({Uint8List bytes, String filename})?> _pickAndCompress(
     ImageSource source, {
     String title = 'Crop invoice',
@@ -1881,7 +1890,10 @@ class AppState extends ChangeNotifier {
           toolbarTitle: title,
           toolbarColor: _forest,
           toolbarWidgetColor: const Color(0xFFFFFFFF),
-          activeControlsWidgetColor: _forest,
+          activeControlsWidgetColor: _gold,
+          // Light status and gesture bar icons, over the dark toolbars.
+          statusBarLight: false,
+          navBarLight: false,
           lockAspectRatio: square,
         ),
         IOSUiSettings(title: title),
@@ -2180,6 +2192,42 @@ class AppState extends ChangeNotifier {
     // Start the new row on the type used last — most sales are one type.
     final lastType = ranges.where((r) => !r.replacement).lastOrNull?.modelCode;
     _setRanges(form, [...ranges, RangeDraft(modelCode: lastType)]);
+    notifyListeners();
+  }
+
+  /// The ordinary row on the form that sends exactly the block [held], if any.
+  RangeDraft? rangeForStock(SaleForm form, StockRange held) => rangesFor(form)
+      .where(
+        (r) => !r.replacement && r.start == held.start && r.end == held.end,
+      )
+      .firstOrNull;
+
+  /// Puts a whole block of held stock on the form, or takes it off again.
+  /// Fills the first empty row before adding another.
+  void toggleStockRange(SaleForm form, StockRange held) {
+    final existing = rangeForStock(form, held);
+    if (existing != null) {
+      removeRange(form, existing.id);
+      return;
+    }
+    final ranges = rangesFor(form);
+    final blank = ranges.indexWhere((r) => r.isBlank && !r.replacement);
+    // One product type in stock can only be that one. Otherwise the user picks:
+    // the block's own type is not known here, and the last row's may differ.
+    final onlyType = stockByModel.length == 1
+        ? productTypeByCode(stockByModel.first.code)?.code
+        : null;
+    // A new row rather than an edited one: its fields read their text once.
+    final fresh = RangeDraft(
+      start: held.start,
+      end: held.end,
+      modelCode: (blank < 0 ? null : ranges[blank].modelCode) ?? onlyType,
+    );
+    _setRanges(
+      form,
+      blank < 0 ? [...ranges, fresh] : ([...ranges]..[blank] = fresh),
+    );
+    _clearRangeError(form);
     notifyListeners();
   }
 

@@ -274,13 +274,17 @@ class SerialLookupField extends StatelessWidget {
             child: Material(
               color: AppColors.forest,
               borderRadius: BorderRadius.circular(AppRadii.sm),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppRadii.sm),
-                onTap: _search,
-                child: const AppIcon(
-                  AppIcons.search,
-                  size: 22,
-                  color: Colors.white,
+              child: Semantics(
+                button: true,
+                label: 'Search',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                  onTap: _search,
+                  child: const AppIcon(
+                    AppIcons.search,
+                    size: 22,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
@@ -523,14 +527,20 @@ class PickerField extends StatelessWidget {
                         ),
                 ),
                 if (hasSelection && onClear != null)
-                  GestureDetector(
-                    onTap: onClear,
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: AppIcon(
-                        AppIcons.close,
-                        size: 16,
-                        color: AppColors.textFaint,
+                  Semantics(
+                    // Its own node, or it merges into the field's.
+                    container: true,
+                    button: true,
+                    label: 'Clear',
+                    child: GestureDetector(
+                      onTap: onClear,
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: AppIcon(
+                          AppIcons.close,
+                          size: 16,
+                          color: AppColors.textFaint,
+                        ),
                       ),
                     ),
                   )

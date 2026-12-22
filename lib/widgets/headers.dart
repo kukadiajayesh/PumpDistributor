@@ -29,6 +29,7 @@ class BackTitleBar extends StatelessWidget {
         children: [
           CircleIconButton(
             icon: const AppIcon(AppIcons.arrowLeft, size: 20),
+            label: 'Back',
             onTap: onBack,
           ),
           const SizedBox(width: 14),
@@ -99,6 +100,7 @@ class BrandHeader extends StatelessWidget {
               if (onBack != null) ...[
                 CircleIconButton(
                   icon: const AppIcon(AppIcons.arrowLeft, size: 20),
+                  label: 'Back',
                   onTap: onBack!,
                   background: Colors.white.withValues(alpha: 0.08),
                   foreground: Colors.white,

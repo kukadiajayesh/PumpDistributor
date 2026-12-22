@@ -36,6 +36,7 @@ class DealerSaleDetailScreen extends StatelessWidget with PinnedHeaderScreen {
               children: [
                 CircleIconButton(
                   icon: const AppIcon(AppIcons.arrowLeft, size: 20),
+                  label: 'Back',
                   onTap: state.back,
                   background: Colors.white.withValues(alpha: 0.08),
                   foreground: Colors.white,
@@ -123,7 +124,7 @@ class DealerSaleDetailScreen extends StatelessWidget with PinnedHeaderScreen {
                                 const SizedBox(height: 3),
                                 Text(
                                   '${sale.warrantyMonths} months · '
-                                  'ends ${sale.warrantyEndLabel}',
+                                  '${active ? 'ends' : 'ended'} ${sale.warrantyEndLabel}',
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
@@ -182,7 +183,7 @@ class DealerSaleDetailScreen extends StatelessWidget with PinnedHeaderScreen {
                                 'no invoice on file',
                                 style: monoStyle(
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w400,
+                                  fontWeight: FontWeight.w500,
                                   color: const Color(0xFF8B8B8B),
                                 ),
                               ),

@@ -107,8 +107,8 @@ class _DistributorDealerNewScreenState
                     onChanged: s.setDdGst,
                   ),
                   const SizedBox(height: 16),
-                  RichText(
-                    text: TextSpan(
+                  Text.rich(
+                    TextSpan(
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,

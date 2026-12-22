@@ -196,34 +196,54 @@ class AppRouter extends StatelessWidget {
       // — sized to the body alone — used to leave the tab bar showing (and
       // tappable) beneath every open sheet. One Stack for both means the
       // sheets' scrim and slide-up panel cover the tab bar too.
-      body: SafeArea(
-        child: Stack(
-          children: [
-            // Screens are swapped by id rather than pushed, so the transition
-            // between them is explicit. Its direction comes from the state:
-            // pushes come in from the trailing edge, a back press reverses it,
-            // and tab hops cut over instantly — tabs are siblings, not a stack.
-            Positioned.fill(
+      //
+      // The Stack runs to the device edges, so a scrim dims all of it; the
+      // screens, the tab bar and the toast each keep clear of the system bars
+      // themselves.
+      body: Stack(
+        children: [
+          // Screens are swapped by id rather than pushed, so the transition
+          // between them is explicit. Its direction comes from the state:
+          // pushes come in from the trailing edge, a back press reverses it,
+          // and tab hops cut over instantly — tabs are siblings, not a stack.
+          Positioned.fill(
+            child: SafeArea(
+              // The tab bar runs on down behind the gesture bar and pads
+              // itself clear of it.
+              bottom: shownNav == null,
               child: Column(
                 children: [
                   Expanded(
-                    child: switch (tabRole) {
-                      // The floating button's notch shows the screen behind
-                      // it, so those screens run down under the bar.
-                      'dist' || 'dealer' => ExtendBelow(
-                        extra: shownNav == null ? 0 : kNavNotchDepth,
-                        child: ScreenTransition(
-                          screenId: screen,
-                          direction: NavDirection.fromSign(state.navDirection),
-                          child: _buildScreen(screen),
-                        ),
+                    // The bar takes the bottom inset, so the screen must not
+                    // pad for it again. Read below the Scaffold, which has
+                    // already taken the keyboard off.
+                    child: Builder(
+                      builder: (context) => MediaQuery.removePadding(
+                        context: context,
+                        removeBottom: true,
+                        child: switch (tabRole) {
+                          // The floating button's notch shows the screen behind
+                          // it, so those screens run down under the bar.
+                          'dist' || 'dealer' => ExtendBelow(
+                            extra: shownNav == null ? 0 : kNavNotchDepth,
+                            child: ScreenTransition(
+                              screenId: screen,
+                              direction: NavDirection.fromSign(
+                                state.navDirection,
+                              ),
+                              child: _buildScreen(screen),
+                            ),
+                          ),
+                          _ => ScreenTransition(
+                            screenId: screen,
+                            direction: NavDirection.fromSign(
+                              state.navDirection,
+                            ),
+                            child: _buildScreen(screen),
+                          ),
+                        },
                       ),
-                      _ => ScreenTransition(
-                        screenId: screen,
-                        direction: NavDirection.fromSign(state.navDirection),
-                        child: _buildScreen(screen),
-                      ),
-                    },
+                    ),
                   ),
                   // The bar comes and goes as the user moves between tabbed
                   // screens and the screens opened from them. It is shown or
@@ -233,127 +253,127 @@ class AppRouter extends StatelessWidget {
                 ],
               ),
             ),
-            // Sheets sit over the screen they were opened from — and, now
-            // that the nav bar is inside this Stack rather than Scaffold's
-            // separate slot, over the tab bar too — above both but below the
-            // toast so a confirmation is never hidden by the sheet that
-            // produced it. Keyed by org id so switching rows rebuilds the
-            // fields rather than reusing the previous row's controllers.
-            //
-            // The host stays mounted with a null child once the sheet closes:
-            // `manageOrg` is already gone by then, so without something holding
-            // the last panel there would be nothing left to animate out.
-            Positioned.fill(
-              child: BottomSheetPresence(
-                onDismiss: state.closeManage,
-                dismissible: !state.busyManagingOrg,
-                child: state.manageOrg == null
-                    ? null
-                    : OrgManageSheet(
-                        key: ValueKey(state.manageOrg!.id),
-                        state: state,
-                      ),
-              ),
-            ),
-            // The account editors reached from the profile screen. Its own
-            // host rather than a branch of the one above: the two are opened
-            // from different screens and never coexist, and sharing a slot
-            // would cross-fade one into the other on the way out.
-            Positioned.fill(
-              child: BottomSheetPresence(
-                onDismiss: state.closeAccountSheet,
-                dismissible: !state.busyOnAccountSheet,
-                child: state.accountSheet == null
-                    ? null
-                    : AccountSheetPanel(
-                        key: ValueKey(state.accountSheet),
-                        state: state,
-                        sheet: state.accountSheet!,
-                      ),
-              ),
-            ),
-            // The transfer-list filter sheet, opened from the admin "Stock
-            // transfers" header. Its own host since it's unrelated to the
-            // sheets above and can be dismissed independently.
-            Positioned.fill(
-              child: BottomSheetPresence(
-                onDismiss: state.closeTransferFilter,
-                child: state.transferFilterOpen
-                    ? TransferFilterSheet(state: state)
-                    : null,
-              ),
-            ),
-            // The sales-list filter sheet, shared by the admin, distributor
-            // and dealer "Sales" screens.
-            Positioned.fill(
-              child: BottomSheetPresence(
-                onDismiss: state.closeSalesFilter,
-                child: state.salesFilterOpen
-                    ? SalesFilterSheet(state: state)
-                    : null,
-              ),
-            ),
-            // The "send to distributor/dealer" picker opened from the
-            // transfer screens, and the single-pick distributor/dealer
-            // fields on the sales filter sheet above — see
-            // `AppState.orgPickerPurpose`. Hosted last (on top) so that when
-            // it's opened from the sales filter sheet, it renders above that
-            // sheet's own scrim rather than underneath it.
-            Positioned.fill(
-              child: BottomSheetPresence(
-                onDismiss: state.closeOrgPicker,
-                child: state.orgPicker == null
-                    ? null
-                    : OrgPickerSheet(
-                        key: ValueKey(state.orgPicker),
-                        state: state,
-                      ),
-              ),
-            ),
-            // Flash messages float above whatever screen is showing. They used
-            // to be rendered inline by four screens only, so half the app's
-            // confirmations and error messages were raised and never seen.
-            Positioned(
-              left: 20,
-              right: 20,
-              // Above the tab bar where there is one, so it stays usable.
-              bottom: shownNav == null
-                  ? 20
-                  : 12 +
-                        RoleBottomNav.reach(
-                          context,
-                          hasCenter: shownNav.center != null,
-                        ),
-              child: IgnorePointer(
-                child: AnimatedPresence(
-                  duration: AppDurations.base,
-                  transitionBuilder: (context, eased, child) => FadeTransition(
-                    opacity: eased,
-                    child: SlideTransition(
-                      position: eased.drive(
-                        Tween(begin: const Offset(0, 0.6), end: Offset.zero),
-                      ),
-                      child: child,
+          ),
+          // Sheets sit over the screen they were opened from — and, now
+          // that the nav bar is inside this Stack rather than Scaffold's
+          // separate slot, over the tab bar too — above both but below the
+          // toast so a confirmation is never hidden by the sheet that
+          // produced it. Keyed by org id so switching rows rebuilds the
+          // fields rather than reusing the previous row's controllers.
+          //
+          // The host stays mounted with a null child once the sheet closes:
+          // `manageOrg` is already gone by then, so without something holding
+          // the last panel there would be nothing left to animate out.
+          Positioned.fill(
+            child: BottomSheetPresence(
+              onDismiss: state.closeManage,
+              dismissible: !state.busyManagingOrg,
+              child: state.manageOrg == null
+                  ? null
+                  : OrgManageSheet(
+                      key: ValueKey(state.manageOrg!.id),
+                      state: state,
                     ),
+            ),
+          ),
+          // The account editors reached from the profile screen. Its own
+          // host rather than a branch of the one above: the two are opened
+          // from different screens and never coexist, and sharing a slot
+          // would cross-fade one into the other on the way out.
+          Positioned.fill(
+            child: BottomSheetPresence(
+              onDismiss: state.closeAccountSheet,
+              dismissible: !state.busyOnAccountSheet,
+              child: state.accountSheet == null
+                  ? null
+                  : AccountSheetPanel(
+                      key: ValueKey(state.accountSheet),
+                      state: state,
+                      sheet: state.accountSheet!,
+                    ),
+            ),
+          ),
+          // The transfer-list filter sheet, opened from the admin "Stock
+          // transfers" header. Its own host since it's unrelated to the
+          // sheets above and can be dismissed independently.
+          Positioned.fill(
+            child: BottomSheetPresence(
+              onDismiss: state.closeTransferFilter,
+              child: state.transferFilterOpen
+                  ? TransferFilterSheet(state: state)
+                  : null,
+            ),
+          ),
+          // The sales-list filter sheet, shared by the admin, distributor
+          // and dealer "Sales" screens.
+          Positioned.fill(
+            child: BottomSheetPresence(
+              onDismiss: state.closeSalesFilter,
+              child: state.salesFilterOpen
+                  ? SalesFilterSheet(state: state)
+                  : null,
+            ),
+          ),
+          // The "send to distributor/dealer" picker opened from the
+          // transfer screens, and the single-pick distributor/dealer
+          // fields on the sales filter sheet above — see
+          // `AppState.orgPickerPurpose`. Hosted last (on top) so that when
+          // it's opened from the sales filter sheet, it renders above that
+          // sheet's own scrim rather than underneath it.
+          Positioned.fill(
+            child: BottomSheetPresence(
+              onDismiss: state.closeOrgPicker,
+              child: state.orgPicker == null
+                  ? null
+                  : OrgPickerSheet(
+                      key: ValueKey(state.orgPicker),
+                      state: state,
+                    ),
+            ),
+          ),
+          // Flash messages float above whatever screen is showing. They used
+          // to be rendered inline by four screens only, so half the app's
+          // confirmations and error messages were raised and never seen.
+          Positioned(
+            left: 20,
+            right: 20,
+            // Above the tab bar where there is one, so it stays usable.
+            bottom:
+                MediaQuery.paddingOf(context).bottom +
+                (shownNav == null
+                    ? 20
+                    : 12 +
+                          RoleBottomNav.reach(
+                            context,
+                            hasCenter: shownNav.center != null,
+                          )),
+            child: IgnorePointer(
+              child: AnimatedPresence(
+                duration: AppDurations.base,
+                transitionBuilder: (context, eased, child) => FadeTransition(
+                  opacity: eased,
+                  child: SlideTransition(
+                    position: eased.drive(
+                      Tween(begin: const Offset(0, 0.6), end: Offset.zero),
+                    ),
+                    child: child,
                   ),
-                  child: state.toast.isEmpty
-                      ? null
-                      : ToastBanner(message: state.toast),
                 ),
+                child: state.toast.isEmpty
+                    ? null
+                    : ToastBanner(message: state.toast),
               ),
             ),
-            // Upgrade sheet. Takes precedence over everything (top of stack).
-            Positioned.fill(
-              child: BottomSheetPresence(
-                onDismiss: state.closeUpgradeSheet,
-                dismissible: !(state.upgradeConfig?.forceUpdate ?? false),
-                child: state.showUpgradeSheet
-                    ? UpgradeSheet(state: state)
-                    : null,
-              ),
+          ),
+          // Upgrade sheet. Takes precedence over everything (top of stack).
+          Positioned.fill(
+            child: BottomSheetPresence(
+              onDismiss: state.closeUpgradeSheet,
+              dismissible: !(state.upgradeConfig?.forceUpdate ?? false),
+              child: state.showUpgradeSheet ? UpgradeSheet(state: state) : null,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
 

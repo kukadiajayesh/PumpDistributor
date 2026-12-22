@@ -24,6 +24,7 @@ class AdminTransfersScreen extends StatelessWidget with PinnedHeaderScreen {
           children: [
             CircleIconButton(
               icon: const AppIcon(AppIcons.sliders, size: 17),
+              label: 'Filter',
               onTap: state.openTransferFilter,
               background: Colors.white.withValues(alpha: 0.08),
               foreground: Colors.white,

@@ -227,7 +227,9 @@ class _WarrantyOption extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.sm),
         onTap: onTap,
         child: Container(
-          height: 74,
+          // Grows with the phone's text size instead of overflowing.
+          constraints: const BoxConstraints(minHeight: 74),
+          padding: const EdgeInsets.symmetric(vertical: 6),
           decoration: BoxDecoration(
             border: Border.all(
               color: selected ? AppColors.gold : AppColors.border,

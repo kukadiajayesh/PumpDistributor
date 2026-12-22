@@ -42,6 +42,7 @@ class IncomingTransferDetailScreen extends StatelessWidget
               children: [
                 CircleIconButton(
                   icon: const AppIcon(AppIcons.arrowLeft, size: 20),
+                  label: 'Back',
                   onTap: state.back,
                   background: Colors.white.withValues(alpha: 0.08),
                   foreground: Colors.white,

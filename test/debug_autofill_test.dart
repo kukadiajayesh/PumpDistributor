@@ -42,6 +42,13 @@ class _HostState extends State<_Host> {
 }
 
 void main() {
+  // The button hugs the right of its row, so a tap on the middle of
+  // [DebugAutofillButton] itself can miss it.
+  final autofillButton = find.descendant(
+    of: find.byType(DebugAutofillButton),
+    matching: find.bySubtype<TextButton>(),
+  );
+
   Future<AppState> pumpScreen(WidgetTester tester, String screen) async {
     tester.view.physicalSize = const Size(412, 892);
     tester.view.devicePixelRatio = 1.0;
@@ -72,7 +79,7 @@ void main() {
     final s = await pumpScreen(tester, 'aDistNew');
 
     expect(find.byType(DebugAutofillButton), findsOneWidget);
-    await tester.tap(find.byType(DebugAutofillButton));
+    await tester.tap(autofillButton);
     await tester.pump();
 
     expectFieldsFilled(tester, [
@@ -91,7 +98,7 @@ void main() {
     final s = await pumpScreen(tester, 'dDealerNew');
 
     expect(find.byType(DebugAutofillButton), findsOneWidget);
-    await tester.tap(find.byType(DebugAutofillButton));
+    await tester.tap(autofillButton);
     await tester.pump();
 
     expectFieldsFilled(tester, [

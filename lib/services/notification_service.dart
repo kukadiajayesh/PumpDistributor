@@ -31,8 +31,27 @@ class NotificationService {
   bool _initialized = false;
   void Function(String? payload)? _onNotificationClick;
 
-  /// Initializes push notification handlers, requests permissions, and sets up
-  /// local notification channels for foreground presentation.
+  /// Asks to show notifications (iOS and Android 13+). The system only shows
+  /// its prompt the first time.
+  Future<void> requestPermission() async {
+    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
+    try {
+      await ensureFirebaseReady();
+      final settings = await _fcm.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+        provisional: false,
+      );
+      debugPrint('NotificationService: Permission status: ${settings.authorizationStatus}');
+    } catch (e) {
+      debugPrint('NotificationService: Permission request failed: $e');
+    }
+  }
+
+  /// Initializes push notification handlers and sets up local notification
+  /// channels for foreground presentation. Permission is asked for
+  /// separately, after sign-in — see [requestPermission].
   Future<void> initialize({
     void Function(String? payload)? onNotificationClick,
   }) async {
@@ -52,15 +71,6 @@ class NotificationService {
 
       // Register background handler
       FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-
-      // Request permissions (iOS and Android 13+)
-      final settings = await _fcm.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-        provisional: false,
-      );
-      debugPrint('NotificationService: Permission status: ${settings.authorizationStatus}');
 
       // Enable foreground notification presentation on iOS/macOS
       await _fcm.setForegroundNotificationPresentationOptions(
