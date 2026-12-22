@@ -182,23 +182,27 @@ class RoleBottomNav extends StatelessWidget {
             preferBelow: false,
             triggerMode: TooltipTriggerMode.longPress,
             child: TapScale(
-              child: Material(
-                color: AppColors.gold,
-                shape: const CircleBorder(),
-                elevation: 6,
-                shadowColor: AppColors.gold.withValues(alpha: 0.5),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: c.onTap,
-                  child: SizedBox(
-                    width: size,
-                    height: size,
-                    child: Center(
-                      child: AppIcon(
-                        c.icon,
-                        size: 26,
-                        strokeWidth: 2.2,
-                        color: Colors.white,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: AppShadows.fabGlow,
+                ),
+                child: Material(
+                  color: AppColors.gold,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: c.onTap,
+                    child: SizedBox(
+                      width: size,
+                      height: size,
+                      child: Center(
+                        child: AppIcon(
+                          c.icon,
+                          size: 26,
+                          strokeWidth: 2.2,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),

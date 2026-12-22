@@ -85,6 +85,13 @@ class AppShadows {
   static const navBar = [
     BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, -2)),
   ];
+
+  /// Gold halo around the nav bar's floating button: a tight ring with a
+  /// wider, fainter one behind it.
+  static const fabGlow = [
+    BoxShadow(color: Color(0x40F1B353), blurRadius: 16, spreadRadius: 1),
+    BoxShadow(color: Color(0x66F1B353), blurRadius: 6),
+  ];
 }
 
 TextStyle monoStyle({
