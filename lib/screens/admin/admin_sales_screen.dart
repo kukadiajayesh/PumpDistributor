@@ -7,6 +7,7 @@ import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../widgets/sales_load_note.dart';
 import '../../theme/status_styles.dart';
 import '../../models/metrics.dart';
 import '../../models/sale_record.dart';
@@ -21,6 +22,7 @@ class AdminSalesScreen extends StatefulWidget with PinnedHeaderScreen {
 
 class _AdminSalesScreenState extends State<AdminSalesScreen> {
   late final TextEditingController _q;
+  int _shown = ShowMoreButton.step;
 
   @override
   void initState() {
@@ -57,13 +59,18 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
             child: SearchField(
               controller: _q,
               placeholder: 'Search serial, farmer or dealer',
-              onChanged: s.setQ,
+              onChanged: (v) {
+                _shown = ShowMoreButton.step;
+                s.setQ(v);
+              },
             ),
           ),
+          SalesLoadNote(state: s),
           Expanded(
             child: Builder(
               builder: (context) {
-                final sales = s.networkSalesFiltered;
+                final all = s.networkSalesFiltered;
+                final sales = all.take(_shown).toList();
                 // The chart scrolls away with the list rather than sitting
                 // pinned above it — it lives inside the same ListView as the
                 // rows (or the empty state) instead of the fixed header area.
@@ -75,14 +82,21 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
                     : null;
                 if (sales.isEmpty) {
                   final narrowed = s.q.isNotEmpty || s.salesFiltersActive;
+                  final searching = s.loadingAllSales;
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
                     children: [
                       if (chart != null) chart,
                       EmptyState(
                         icon: narrowed ? AppIcons.search : AppIcons.receipt,
-                        title: narrowed ? 'No matches' : 'No sales yet',
-                        body: narrowed
+                        title: searching
+                            ? (narrowed ? 'Searching…' : 'Loading sales…')
+                            : narrowed
+                            ? 'No matches'
+                            : 'No sales yet',
+                        body: searching
+                            ? 'This can take a moment.'
+                            : narrowed
                             ? (s.q.isEmpty
                                   ? 'No sales match these filters.'
                                   : 'Nothing matches “${s.q}”.')
@@ -113,6 +127,13 @@ class _AdminSalesScreenState extends State<AdminSalesScreen> {
                         ],
                       ),
                     ),
+                    if (all.length > sales.length)
+                      ShowMoreButton(
+                        shown: sales.length,
+                        total: all.length,
+                        onPressed: () =>
+                            setState(() => _shown += ShowMoreButton.step),
+                      ),
                   ],
                 );
               },

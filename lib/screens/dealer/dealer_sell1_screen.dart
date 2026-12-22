@@ -41,6 +41,8 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
+    final typed = s.sSerial.trim();
+    final matches = s.stockSerialMatches;
     return ScreenFrame(
       background: Colors.white,
       header: BackTitleBar(
@@ -154,82 +156,50 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
                     ErrorBanner(message: s.sCheckErr),
                   ],
                   const SizedBox(height: 16),
-                  const EyebrowLabel('Or pick from your stock'),
-                  const SizedBox(height: 9),
-                  if (s.stockSerials.isEmpty)
-                    Text(
-                      s.loadingStock
-                          ? 'Loading your stock…'
-                          : 'You have no serials in stock to sell.',
-                      style: const TextStyle(
+                  if (typed.isEmpty || s.stockSerials.isEmpty) ...[
+                    const EyebrowLabel('Or pick from your stock'),
+                    const SizedBox(height: 9),
+                    if (s.stockSerials.isEmpty)
+                      Text(
+                        s.loadingStock
+                            ? 'Loading your stock…'
+                            : 'You have no serials in stock to sell.',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                          height: 1.5,
+                        ),
+                      ),
+                    // Grouped by product type so a dealer picks the right
+                    // model.
+                    for (final group in s.stockByModel)
+                      if (group.serials.isNotEmpty)
+                        // All of this type in stock, not just the few offered
+                        // as chips below.
+                        ..._chips(
+                          s,
+                          title: '${group.label} · ${group.count}',
+                          serials: group.serials,
+                          more: group.count - group.serials.length,
+                          moreHint: 'type the serial above',
+                        ),
+                  ] else if (matches.total > 0)
+                    ..._chips(
+                      s,
+                      title: 'Matching in your stock · ${matches.total}',
+                      serials: matches.serials,
+                      more: matches.total - matches.serials.length,
+                      moreHint: 'keep typing to narrow it down',
+                    )
+                  else if (typed.length < 8)
+                    const Text(
+                      'No unit in your stock matches those digits.',
+                      style: TextStyle(
                         fontSize: 11,
                         color: AppColors.textSecondary,
                         height: 1.5,
                       ),
                     ),
-                  // Grouped by product type so a dealer picks the right model.
-                  for (final group
-                      in s.stockByModel
-                          .map((g) {
-                            // Narrow the chips to the digits typed so far.
-                            final q = s.sSerial.trim();
-                            return (
-                              g,
-                              q.isEmpty
-                                  ? g.serials
-                                  : g.serials
-                                        .where((x) => x.contains(q))
-                                        .toList(),
-                            );
-                          })
-                          .where((e) => e.$2.isNotEmpty)) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6, bottom: 8),
-                      child: Text(
-                        // All of this type in stock, not just the few
-                        // offered as chips below.
-                        '${group.$1.label} · ${group.$1.count}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: [
-                        for (final serial in group.$2)
-                          SerialChip(
-                            text: serial,
-                            onTap: () => s.pickStockSerial(serial),
-                            background: s.sSerial == serial
-                                ? AppColors.forest
-                                : AppColors.pageBackground,
-                            foreground: s.sSerial == serial
-                                ? Colors.white
-                                : AppColors.textPrimary,
-                            borderColor: s.sSerial == serial
-                                ? AppColors.forest
-                                : const Color(0xFFE7E5EB),
-                          ),
-                      ],
-                    ),
-                    if (s.sSerial.trim().isEmpty &&
-                        group.$1.count > group.$2.length)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          '+ ${group.$1.count - group.$2.length} more · '
-                          'type the serial above',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                  ],
                 ],
               ),
             ),
@@ -255,6 +225,55 @@ class _DealerSell1ScreenState extends State<DealerSell1Screen> {
       ),
     );
   }
+
+  /// A heading, its serials to pick from, and how many are not shown.
+  List<Widget> _chips(
+    AppState s, {
+    required String title,
+    required List<String> serials,
+    required int more,
+    required String moreHint,
+  }) => [
+    Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 8),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    ),
+    Wrap(
+      spacing: 7,
+      runSpacing: 7,
+      children: [
+        for (final serial in serials)
+          SerialChip(
+            text: serial,
+            onTap: () => s.pickStockSerial(serial),
+            background: s.sSerial == serial
+                ? AppColors.forest
+                : AppColors.pageBackground,
+            foreground: s.sSerial == serial
+                ? Colors.white
+                : AppColors.textPrimary,
+            borderColor: s.sSerial == serial
+                ? AppColors.forest
+                : const Color(0xFFE7E5EB),
+          ),
+      ],
+    ),
+    if (more > 0)
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          '+ $more more · $moreHint',
+          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+        ),
+      ),
+  ];
 
   Widget _kv(String k, String v) {
     return KeyValueRow(label: k, value: v, valueWeight: FontWeight.w600);

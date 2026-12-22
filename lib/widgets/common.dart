@@ -747,6 +747,34 @@ class SerialChip extends StatelessWidget {
   }
 }
 
+/// Ends a long list that is shown a step at a time. Every row of these lists
+/// is built up front, so showing thousands at once would stall the screen.
+class ShowMoreButton extends StatelessWidget {
+  const ShowMoreButton({
+    super.key,
+    required this.shown,
+    required this.total,
+    required this.onPressed,
+  });
+  final int shown;
+  final int total;
+  final VoidCallback onPressed;
+
+  /// How many more rows each press adds, and how many show to begin with.
+  static const step = 50;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: OutlinePillButton(
+        label: 'Show more · $shown of $total',
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
 /// Thin 3-step progress bar used on the sell/replace flows.
 ///
 /// The fill travels to its new width when the step changes, which is the one

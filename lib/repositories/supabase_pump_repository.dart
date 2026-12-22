@@ -274,7 +274,11 @@ class SupabasePumpRepository implements PumpRepository {
   }
 
   @override
-  Future<List<SaleRecord>> salesFor(String orgId, {int limit = 50}) async {
+  Future<List<SaleRecord>> salesFor(
+    String orgId, {
+    int limit = 50,
+    int offset = 0,
+  }) async {
     try {
       final rows = await _client
           .from('sales')
@@ -283,7 +287,9 @@ class SupabasePumpRepository implements PumpRepository {
           .order('sold_on', ascending: false)
           // sold_on is only a date; this puts one day's sales in order.
           .order('created_at', ascending: false)
-          .limit(limit);
+          // Settles exact ties, so pages never overlap or skip a row.
+          .order('id')
+          .range(offset, offset + limit - 1);
 
       return (rows as List)
           .cast<Map<String, dynamic>>()
@@ -1298,6 +1304,7 @@ class SupabasePumpRepository implements PumpRepository {
     required String orgId,
     required OrgRole role,
     int limit = 100,
+    int offset = 0,
   }) async {
     try {
       // RLS scopes this: admin sees every sale, a distributor sees its
@@ -1308,7 +1315,9 @@ class SupabasePumpRepository implements PumpRepository {
           .order('sold_on', ascending: false)
           // sold_on is only a date; this puts one day's sales in order.
           .order('created_at', ascending: false)
-          .limit(limit);
+          // Settles exact ties, so pages never overlap or skip a row.
+          .order('id')
+          .range(offset, offset + limit - 1);
       return (rows as List)
           .cast<Map<String, dynamic>>()
           .map(SaleRecord.fromJson)

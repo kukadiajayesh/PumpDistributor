@@ -44,6 +44,11 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
     final canReplace =
         isDealer && trace != null && trace.warrantyActive && !trace.isReplaced;
     final soldByMe = trace?.sale != null && trace!.soldBy(s.orgId);
+    // A swapped-out unit still points at the sale it handed on, but the cover
+    // itself now belongs to the new unit.
+    final covered = trace != null && trace.warrantyActive && !trace.isReplaced;
+    final coverColor = covered ? AppColors.green : AppColors.orange;
+    final coverAccent = covered ? AppColors.greenDark : AppColors.orangeDark;
     return ScreenFrame(
       header: Container(
         width: double.infinity,
@@ -138,9 +143,9 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: AppColors.green.withValues(alpha: 0.12),
+                          color: coverColor.withValues(alpha: 0.12),
                           border: Border.all(
-                            color: AppColors.green.withValues(alpha: 0.3),
+                            color: coverColor.withValues(alpha: 0.3),
                           ),
                           borderRadius: BorderRadius.circular(AppRadii.md),
                         ),
@@ -152,12 +157,12 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                                 Container(
                                   width: 32,
                                   height: 32,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.green,
+                                  decoration: BoxDecoration(
+                                    color: coverColor,
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const AppIcon(
-                                    AppIcons.check,
+                                  child: AppIcon(
+                                    covered ? AppIcons.check : AppIcons.ban,
                                     size: 18,
                                     strokeWidth: 2.4,
                                     color: Colors.white,
@@ -170,20 +175,24 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       EyebrowLabel(
-                                        s.trace!.warrantyActive
+                                        covered
                                             ? 'Covered'
+                                            : trace.isReplaced
+                                            ? 'Not covered'
                                             : 'Warranty expired',
-                                        color: AppColors.greenDark,
+                                        color: coverAccent,
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        s.trace!.warrantyActive
+                                        covered
                                             ? '${s.trace!.daysRemaining} days remaining'
+                                            : trace.isReplaced
+                                            ? 'Cover moved to the new unit'
                                             : 'Ended ${s.trace!.sale!.warrantyEndLabel}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 17,
                                           fontWeight: FontWeight.w700,
-                                          color: AppColors.greenDark,
+                                          color: coverAccent,
                                         ),
                                       ),
                                     ],
@@ -195,7 +204,7 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               child: Divider(
                                 height: 1,
-                                color: AppColors.green.withValues(alpha: 0.25),
+                                color: coverColor.withValues(alpha: 0.25),
                               ),
                             ),
                             _kv(
@@ -213,9 +222,9 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
                             ),
                             const SizedBox(height: 8),
                             _kv(
-                              'Cover',
+                              trace.isReplaced ? 'Original cover' : 'Cover',
                               '${s.trace!.sale!.warrantyMonths} months · '
-                                  'to ${s.trace!.sale!.warrantyEndLabel}',
+                              'to ${s.trace!.sale!.warrantyEndLabel}',
                             ),
                           ],
                         ),

@@ -158,7 +158,7 @@ class AppRouter extends StatelessWidget {
         center: NavCenterAction(
           icon: AppIcons.send,
           label: 'Send to dealer',
-          onTap: () => state.go('dTransferNew'),
+          onTap: state.startNewTransfer,
         ),
       ),
       'dealer' => RoleBottomNav(

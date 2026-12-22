@@ -184,7 +184,7 @@ class AdminDistributorDetailScreen extends StatelessWidget
                   child: PrimaryPillButton(
                     label: 'Transfer stock',
                     height: 48,
-                    onPressed: () => state.go('aTransferNew'),
+                    onPressed: () => state.startTransferTo(org.id),
                   ),
                 ),
                 const SizedBox(width: 12),

@@ -161,7 +161,8 @@ class _WarrantyBanner extends StatelessWidget {
       );
     }
 
-    final active = trace.warrantyActive;
+    // A swapped-out unit's cover now belongs to the unit that replaced it.
+    final active = trace.warrantyActive && !trace.isReplaced;
     final accent = active ? AppColors.greenDark : AppColors.orangeDark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -175,7 +176,11 @@ class _WarrantyBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           EyebrowLabel(
-            active ? 'Warranty active' : 'Warranty expired',
+            active
+                ? 'Warranty active'
+                : trace.isReplaced
+                ? 'Warranty moved to the new unit'
+                : 'Warranty expired',
             color: accent,
           ),
           const SizedBox(height: 5),

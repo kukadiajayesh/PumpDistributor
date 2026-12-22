@@ -31,10 +31,7 @@ class AdminTransfersScreen extends StatelessWidget with PinnedHeaderScreen {
               badge: state.transferFiltersActive,
             ),
             const SizedBox(width: 10),
-            HeaderPillButton(
-              label: '+ New',
-              onTap: () => state.go('aTransferNew'),
-            ),
+            HeaderPillButton(label: '+ New', onTap: state.startNewTransfer),
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/organization.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_theme.dart';
@@ -201,7 +202,11 @@ class DealerSaleDetailScreen extends StatelessWidget with PinnedHeaderScreen {
                     // so there is nothing separate to escalate. Only offered
                     // while cover lasts: past the end date the replace flow
                     // would just refuse the serial with a misleading message.
-                    if (active)
+                    // Admin opens this screen too, and only the dealer that
+                    // sold a unit can swap it.
+                    if (active &&
+                        state.orgRole == OrgRole.dealer &&
+                        sale.dealerOrgId == state.orgId)
                       OutlinePillButton(
                         label: 'Replace unit',
                         background: AppColors.goldFill,

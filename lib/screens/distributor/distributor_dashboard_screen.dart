@@ -100,7 +100,7 @@ class DistributorDashboardScreen extends StatelessWidget
                             iconBg: AppColors.gold.withValues(alpha: 0.12),
                             title: 'Send to dealer',
                             subtitle: 'Serial range from my stock',
-                            onTap: () => state.go('dTransferNew'),
+                            onTap: state.startNewTransfer,
                           ),
                           QuickActionCard(
                             icon: const AppIcon(AppIcons.plus, size: 18),

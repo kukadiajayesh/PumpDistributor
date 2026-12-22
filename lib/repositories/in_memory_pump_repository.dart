@@ -905,11 +905,15 @@ class InMemoryPumpRepository implements PumpRepository {
   // ================================================================ sales ===
 
   @override
-  Future<List<SaleRecord>> salesFor(String orgId, {int limit = 50}) async {
+  Future<List<SaleRecord>> salesFor(
+    String orgId, {
+    int limit = 50,
+    int offset = 0,
+  }) async {
     final sales =
         _salesBySerial.values.where((s) => s.dealerOrgId == orgId).toList()
           ..sort((a, b) => b.soldOn.compareTo(a.soldOn));
-    return sales.take(limit).toList();
+    return sales.skip(offset).take(limit).toList();
   }
 
   @override
@@ -921,6 +925,7 @@ class InMemoryPumpRepository implements PumpRepository {
     required String orgId,
     required OrgRole role,
     int limit = 100,
+    int offset = 0,
   }) async {
     final scope = _dealerScope(orgId, role);
     final sales =
@@ -928,7 +933,7 @@ class InMemoryPumpRepository implements PumpRepository {
             .where((s) => scope.contains(s.dealerOrgId))
             .toList()
           ..sort((a, b) => b.soldOn.compareTo(a.soldOn));
-    return sales.take(limit).toList();
+    return sales.skip(offset).take(limit).toList();
   }
 
   /// Which dealers' activity a caller can see.

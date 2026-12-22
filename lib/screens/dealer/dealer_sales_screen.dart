@@ -8,6 +8,7 @@ import '../../widgets/common.dart';
 import '../../widgets/dashboard_bits.dart';
 import '../../widgets/headers.dart';
 import '../../widgets/inputs.dart';
+import '../../widgets/sales_load_note.dart';
 import '../../theme/status_styles.dart';
 
 class DealerSalesScreen extends StatefulWidget with PinnedHeaderScreen {
@@ -20,6 +21,7 @@ class DealerSalesScreen extends StatefulWidget with PinnedHeaderScreen {
 
 class _DealerSalesScreenState extends State<DealerSalesScreen> {
   late final TextEditingController _q;
+  int _shown = ShowMoreButton.step;
 
   @override
   void initState() {
@@ -56,19 +58,31 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
             child: SearchField(
               controller: _q,
               placeholder: 'Search serial, farmer or mobile',
-              onChanged: s.setQ,
+              onChanged: (v) {
+                _shown = ShowMoreButton.step;
+                s.setQ(v);
+              },
             ),
           ),
+          SalesLoadNote(state: s),
           Expanded(
             child: Builder(
               builder: (context) {
-                final sales = s.mySalesFiltered;
+                final all = s.mySalesFiltered;
+                final sales = all.take(_shown).toList();
                 if (sales.isEmpty) {
                   final narrowed = s.q.isNotEmpty || s.salesFiltersActive;
+                  final searching = s.loadingAllSales;
                   return EmptyState(
                     icon: narrowed ? AppIcons.search : AppIcons.receipt,
-                    title: narrowed ? 'No matches' : 'No sales yet',
-                    body: narrowed
+                    title: searching
+                        ? (narrowed ? 'Searching…' : 'Loading sales…')
+                        : narrowed
+                        ? 'No matches'
+                        : 'No sales yet',
+                    body: searching
+                        ? 'This can take a moment.'
+                        : narrowed
                         ? (s.q.isEmpty
                               ? 'No sales match these filters.'
                               : 'Nothing matches “${s.q}”.')
@@ -157,6 +171,13 @@ class _DealerSalesScreenState extends State<DealerSalesScreen> {
                         ],
                       ),
                     ),
+                    if (all.length > sales.length)
+                      ShowMoreButton(
+                        shown: sales.length,
+                        total: all.length,
+                        onPressed: () =>
+                            setState(() => _shown += ShowMoreButton.step),
+                      ),
                   ],
                 );
               },

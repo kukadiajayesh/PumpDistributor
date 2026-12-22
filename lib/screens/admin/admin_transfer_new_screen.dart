@@ -53,7 +53,7 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                   SaleRangesEditor(
                     state: s,
                     form: SaleForm.admin,
-                    error: s.tErr.isNotEmpty,
+                    error: s.tErr.isNotEmpty && s.tToOrg != null,
                   ),
                   const SizedBox(height: 18),
                   const EyebrowLabel('Invoice (optional)'),

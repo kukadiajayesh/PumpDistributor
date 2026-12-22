@@ -93,8 +93,12 @@ abstract class PumpRepository {
     String? farmerCity,
   });
 
-  /// Sales made by [orgId], newest first.
-  Future<List<SaleRecord>> salesFor(String orgId, {int limit = 50});
+  /// Sales made by [orgId], newest first, [limit] at a time from [offset].
+  Future<List<SaleRecord>> salesFor(
+    String orgId, {
+    int limit = 50,
+    int offset = 0,
+  });
 
   /// Warranty lookup by serial, across the whole network the caller can see.
   /// Returns null when the serial has never been sold.
@@ -348,6 +352,7 @@ abstract class PumpRepository {
     required String orgId,
     required OrgRole role,
     int limit = 100,
+    int offset = 0,
   });
 
   Future<List<NotificationRecord>> notificationsFor({

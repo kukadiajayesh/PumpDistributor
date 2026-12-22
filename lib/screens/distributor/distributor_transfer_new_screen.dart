@@ -93,7 +93,7 @@ class _DistributorTransferNewScreenState
                   SaleRangesEditor(
                     state: s,
                     form: SaleForm.distributor,
-                    error: s.dtErr.isNotEmpty,
+                    error: s.dtErr.isNotEmpty && s.dtToOrg != null,
                   ),
                   const SizedBox(height: 18),
                   const EyebrowLabel('Invoice (optional)'),

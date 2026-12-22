@@ -83,7 +83,7 @@ class AdminDashboardScreen extends StatelessWidget with PinnedHeaderScreen {
                             iconBg: AppColors.gold.withValues(alpha: 0.12),
                             title: 'New transfer',
                             subtitle: 'Serial range to distributor',
-                            onTap: () => state.go('aTransferNew'),
+                            onTap: state.startNewTransfer,
                           ),
                           QuickActionCard(
                             icon: const AppIcon(AppIcons.plus, size: 18),

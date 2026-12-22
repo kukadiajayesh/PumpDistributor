@@ -535,6 +535,7 @@ class AppState extends ChangeNotifier {
     returns = const [];
     mySales = const [];
     networkSales = const [];
+    olderSalesFailed = false;
     distributors = const [];
     dealers = const [];
     notifications = const [];
@@ -1110,6 +1111,9 @@ class AppState extends ChangeNotifier {
   /// [PumpRepository.salesByMonth] does server-side, just over the
   /// already-filtered list.
   List<MonthlySales> get salesChartFiltered {
+    // Nothing narrowed: the server's own totals, right even while the list
+    // is still loading its older pages.
+    if (q.trim().isEmpty && !salesFiltersActive) return salesChart;
     final now = DateTime.now();
     final source = networkSalesFiltered;
     final series = <MonthlySales>[];
@@ -1144,6 +1148,97 @@ class AppState extends ChangeNotifier {
               (s.dealerName ?? '').toLowerCase().contains(needle),
         )
         .toList();
+  }
+
+  // ---- loading sales --------------------------------------------------------
+  // The home screens only need the latest sales, but the sales lists are
+  // searched, filtered and charted on the device, so those load every page.
+
+  static const _salesPage = 500;
+  static const _salesListScreens = {'aSales', 'lSales'};
+
+  /// Older sales are still on their way, so a search that finds nothing yet
+  /// has not failed.
+  bool loadingAllSales = false;
+
+  /// A sales list is showing, or is what a back press returns to.
+  bool get _salesListOpen =>
+      _salesListScreens.contains(screen) ||
+      history.any(_salesListScreens.contains);
+
+  /// The last full load failed, so the list may be missing older sales.
+  bool olderSalesFailed = false;
+
+  Future<void>? _salesLoad;
+  bool _salesLoadAgain = false;
+
+  /// Loads every sale the open sales list covers. Kept out of [bootstrap] so
+  /// that stock and notifications never wait for it. Asking again while a
+  /// load is running queues one more after it instead of starting over, or a
+  /// steady stream of live updates would never let one finish.
+  Future<void> loadAllSales() {
+    final running = _salesLoad;
+    if (running != null) {
+      _salesLoadAgain = true;
+      return running;
+    }
+    return _salesLoad = _runSalesLoad().whenComplete(() => _salesLoad = null);
+  }
+
+  Future<void> _runSalesLoad() async {
+    do {
+      _salesLoadAgain = false;
+      final session = _sessionSeq;
+      final org = orgId;
+      final forAdmin = orgRole == OrgRole.admin;
+      loadingAllSales = true;
+      _notify();
+      try {
+        final rows = await _allSalesPages(
+          (limit, offset) => forAdmin
+              ? repository.networkSales(
+                  orgId: org,
+                  role: OrgRole.admin,
+                  limit: limit,
+                  offset: offset,
+                )
+              : repository.salesFor(org, limit: limit, offset: offset),
+        );
+        if (_disposed) return;
+        // A load asked for by someone who has since signed out is dropped.
+        if (session == _sessionSeq) {
+          olderSalesFailed = false;
+          if (forAdmin) {
+            networkSales = rows;
+          } else {
+            mySales = rows;
+          }
+        }
+      } catch (_) {
+        // Any failure, offline included: what is on screen stays, and the
+        // list says it is incomplete.
+        if (_disposed) return;
+        if (session == _sessionSeq) olderSalesFailed = true;
+      }
+    } while (_salesLoadAgain && user != null && _salesListOpen);
+    loadingAllSales = false;
+    _notify();
+  }
+
+  Future<List<SaleRecord>> _allSalesPages(
+    Future<List<SaleRecord>> Function(int limit, int offset) fetch,
+  ) async {
+    final rows = <SaleRecord>[];
+    // A sale recorded while paging shifts every row down by one, which would
+    // repeat the last one at the top of the next page.
+    final seen = <String>{};
+    var offset = 0;
+    while (true) {
+      final page = await fetch(_salesPage, offset);
+      rows.addAll(page.where((s) => seen.add(s.id)));
+      if (page.length < _salesPage) return rows;
+      offset += page.length;
+    }
   }
 
   // ---- sales list filters (admin / distributor / dealer) --------------------
@@ -1534,9 +1629,11 @@ class AppState extends ChangeNotifier {
           case OrgPickerTarget.distributor:
             if (id != tTo) _dropReplacementRanges(SaleForm.admin);
             tTo = id;
+            tErr = '';
           case OrgPickerTarget.dealer:
             if (id != dtTo) _dropReplacementRanges(SaleForm.distributor);
             dtTo = id;
+            dtErr = '';
           case null:
             break;
         }
@@ -1846,9 +1943,8 @@ class AppState extends ChangeNotifier {
   }
 
   // ---- admin: new transfer -------------------------------------------------
-  // Starts empty so `_applyDefaultPickers` seeds it from the real directory
-  // once loaded — a hardcoded id here would be a fixture from the in-memory
-  // repository, not a real org, and would fail the FK check on submit.
+  // Starts empty and stays empty until someone is picked: a recipient filled
+  // in for the user is one tap away from sending stock to the wrong place.
   String tTo = '', tErr = '';
 
   /// Serial ranges on the admin sale form; always at least one.
@@ -1910,7 +2006,54 @@ class AppState extends ChangeNotifier {
   void setTTo(String id) {
     if (id != tTo) _dropReplacementRanges(SaleForm.admin);
     tTo = id;
+    tErr = '';
     notifyListeners();
+  }
+
+  /// Opens the sale form addressed to [orgId], from that distributor's page.
+  void startTransferTo(String orgId) {
+    _addressForm(SaleForm.admin, orgId);
+    go('aTransferNew');
+  }
+
+  /// Opens the sale form with nobody picked, unless an unfinished one is
+  /// waiting to be carried on with.
+  void startNewTransfer() {
+    final admin = orgRole == OrgRole.admin;
+    _addressForm(admin ? SaleForm.admin : SaleForm.distributor, '');
+    go(admin ? 'aTransferNew' : 'dTransferNew');
+  }
+
+  /// Points [form] at [orgId], or at nobody when it is empty.
+  ///
+  /// Serials and an invoice entered for one org never follow the form to
+  /// another, and a recipient left from a form nothing was entered on does
+  /// not come back filled in.
+  void _addressForm(SaleForm form, String orgId) {
+    final admin = form == SaleForm.admin;
+    final current = admin ? tTo : dtTo;
+    final untouched =
+        rangesFor(form).every((r) => r.isBlank) &&
+        (admin ? tInvoiceBytes : dtInvoiceBytes) == null;
+    final reset = orgId.isEmpty
+        ? untouched
+        : current.isNotEmpty && current != orgId;
+    if (reset) _setRanges(form, [RangeDraft()]);
+    if (admin) {
+      if (reset) {
+        tInvoiceBytes = null;
+        tInvoiceFilename = '';
+      }
+      if (reset || orgId.isNotEmpty) tTo = orgId;
+      tErr = tInvoiceErr = '';
+    } else {
+      if (reset) {
+        dtInvoiceBytes = null;
+        dtInvoiceFilename = '';
+      }
+      if (reset || orgId.isNotEmpty) dtTo = orgId;
+      dtErr = dtInvoiceErr = '';
+    }
   }
 
   /// Opens the sale form addressed to the first org still owed replacements,
@@ -1921,11 +2064,12 @@ class AppState extends ChangeNotifier {
             .where((o) => o.owed > 0 && replacementsAvailable(o.modelCode) > 0)
             .firstOrNull ??
         faultyOwed.where((o) => o.owed > 0).firstOrNull;
-    if (orgRole == OrgRole.admin) {
-      if (owed != null) setTTo(owed.orgId);
-      go('aTransferNew');
+    if (owed == null) {
+      startNewTransfer();
+    } else if (orgRole == OrgRole.admin) {
+      startTransferTo(owed.orgId);
     } else {
-      if (owed != null) setDtTo(owed.orgId);
+      _addressForm(SaleForm.distributor, owed.orgId);
       go('dTransferNew');
     }
   }
@@ -2856,9 +3000,8 @@ class AppState extends ChangeNotifier {
   }
 
   // ---- distributor: send stock to dealer -------------------------------------
-  // Starts empty so `_applyDefaultPickers` seeds it from the real directory
-  // once loaded — a hardcoded id here would be a fixture from the in-memory
-  // repository, not a real org, and would fail the FK check on submit.
+  // Starts empty and stays empty until someone is picked: a recipient filled
+  // in for the user is one tap away from sending stock to the wrong place.
   String dtTo = '', dtErr = '';
 
   /// Serial ranges on the distributor sale form; always at least one.
@@ -2916,6 +3059,7 @@ class AppState extends ChangeNotifier {
   void setDtTo(String id) {
     if (id != dtTo) _dropReplacementRanges(SaleForm.distributor);
     dtTo = id;
+    dtErr = '';
     notifyListeners();
   }
 
@@ -3475,7 +3619,7 @@ class AppState extends ChangeNotifier {
     final session = _sessionSeq;
 
     try {
-      await repository.replaceUnit(
+      var moved = await repository.replaceUnit(
         orgId: orgId,
         damagedSerial: rSerial,
         replacementSerial: rNew,
@@ -3488,14 +3632,24 @@ class AppState extends ChangeNotifier {
       // swap: it must not put the form back up inviting a retry.
       try {
         await refreshStock();
-        damagedHeld = await repository.damagedHeldBy(orgId);
-        replacementOptions = await repository.replacementOptions(orgId);
-        mySales = await repository.salesFor(orgId);
+        final held = await repository.damagedHeldBy(orgId);
+        final options = await repository.replacementOptions(orgId);
+        // The swap's own answer leaves out the dealer's name.
+        moved = await repository.saleForSerial(rNew) ?? moved;
+        if (_disposed || session != _sessionSeq) return;
+        damagedHeld = held;
+        replacementOptions = options;
       } on RepositoryException {
         // The next screen visit refreshes these again.
       }
       if (_disposed || session != _sessionSeq) return;
       replacing = false;
+      // The sale now belongs to the new unit. Without this, going back to the
+      // sale the swap started from still showed the old serial as covered.
+      mySales = [for (final x in mySales) x.id == moved.id ? moved : x];
+      if (selectedSale?.id == moved.id) selectedSale = moved;
+      // Replaces any full load that began before the swap was saved.
+      if (_salesListOpen) unawaited(loadAllSales());
       lastReplace = (
         old: rSerial,
         fresh: rNew,
@@ -3766,6 +3920,48 @@ class AppState extends ChangeNotifier {
   List<String> get stockSerials =>
       stockEmpty ? const [] : (stock?.serials ?? const []);
 
+  /// Most serial chips a search offers at once.
+  static const _serialMatchCap = 40;
+
+  StockSnapshot? _matchStock;
+  String _matchQuery = '';
+  ({List<String> serials, int total}) _matches = (serials: const [], total: 0);
+
+  /// Units in stock whose serial contains the digits typed on the sell form.
+  ///
+  /// Read off [stockRanges], which cover all the stock; [stockByModel] only
+  /// carries the first few serials of each type, so searching those missed
+  /// units the dealer was holding.
+  ({List<String> serials, int total}) get stockSerialMatches {
+    final query = sSerial.trim();
+    final current = stockEmpty ? null : stock;
+    if (current == null || query.isEmpty) {
+      return (serials: const [], total: 0);
+    }
+    if (identical(current, _matchStock) && query == _matchQuery) {
+      return _matches;
+    }
+    final found = <String>[];
+    var total = 0;
+    for (final range in current.ranges) {
+      final from = int.tryParse(range.start), to = int.tryParse(range.end);
+      if (from == null || to == null) continue;
+      for (var n = from; n <= to; n++) {
+        final serial = n.toString().padLeft(range.start.length, '0');
+        if (!serial.contains(query)) continue;
+        total++;
+        found.add(serial);
+      }
+    }
+    found.sort();
+    _matchStock = current;
+    _matchQuery = query;
+    return _matches = (
+      serials: found.take(_serialMatchCap).toList(),
+      total: total,
+    );
+  }
+
   /// Serials held beyond the ones listed as chips ("+ 38 more serials").
   int get stockRemaining => stockEmpty ? 0 : (stock?.remaining ?? 0);
 
@@ -3928,8 +4124,15 @@ class AppState extends ChangeNotifier {
       stock = results[1] as StockSnapshot;
       transfers = results[2] as List<TransferRecord>;
       returns = results[3] as List<ReturnRecord>;
-      mySales = results[4] as List<SaleRecord>;
-      networkSales = results[5] as List<SaleRecord>;
+      // These are only the latest sales. An open sales list holds all of them,
+      // so it keeps its rows and is reloaded in full below.
+      final listed = _salesListOpen && scopedRole != OrgRole.distributor;
+      if (!listed || scopedRole != OrgRole.dealer || mySales.isEmpty) {
+        mySales = results[4] as List<SaleRecord>;
+      }
+      if (!listed || scopedRole != OrgRole.admin || networkSales.isEmpty) {
+        networkSales = results[5] as List<SaleRecord>;
+      }
       notifications = results[6] as List<NotificationRecord>;
       distributors = results[7] as List<OrgSummary>;
       dealers = results[8] as List<OrgSummary>;
@@ -3954,8 +4157,16 @@ class AppState extends ChangeNotifier {
       replacementsReady = results[16] as List<ReplacementsReady>;
       faultyPending = results[17] as List<FaultyPending>;
 
-      // A live reload keeps the user's forms as they are: no recipient
-      // filled back in on a form that was just cleared.
+      if (listed) {
+        final all = loadAllSales();
+        // A restored session may have an older sale open; it has to be loaded
+        // before it can be found again.
+        if (!silent && _pendingSelection != null) {
+          await all;
+          if (_disposed || seq != _loadSeq) return;
+        }
+      }
+
       if (silent) {
         _refreshSelections();
       } else {
@@ -4018,13 +4229,6 @@ class AppState extends ChangeNotifier {
     selectedSale ??= networkSales.isNotEmpty
         ? networkSales.first
         : (mySales.isNotEmpty ? mySales.first : null);
-
-    _applyDefaultPickers();
-  }
-
-  void _applyDefaultPickers() {
-    if (tTo.isEmpty && distributors.isNotEmpty) tTo = distributors.first.id;
-    if (dtTo.isEmpty && dealers.isNotEmpty) dtTo = dealers.first.id;
   }
 
   /// Refreshes just the data the screen being opened depends on, so lists are
@@ -4106,10 +4310,8 @@ class AppState extends ChangeNotifier {
           ]);
         }
       case 'aSales':
+        unawaited(loadAllSales());
         await run(() async {
-          networkSales = await guard(
-            repository.networkSales(orgId: scopedOrg, role: scopedRole),
-          );
           // The "sales · last 6 months" chart lives on this screen now that
           // the reports/export screen it used to sit on is gone.
           salesChart = await guard(
@@ -4123,9 +4325,7 @@ class AppState extends ChangeNotifier {
           );
         });
       case 'lSales':
-        await run(() async {
-          mySales = await guard(repository.salesFor(scopedOrg));
-        });
+        await loadAllSales();
       case 'lStock' || 'dStock' || 'lSell1':
         await refreshStock();
       case 'aTypes':
@@ -4358,8 +4558,6 @@ class AppState extends ChangeNotifier {
       ...networkSales,
       ...mySales,
     ], (s) => s.id);
-
-    _applyDefaultPickers();
 
     // The row the user had open is gone (resolved, deleted, or no longer
     // visible to them). Send them back to the list rather than render a
