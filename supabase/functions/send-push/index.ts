@@ -167,19 +167,28 @@ function buildMessage(record: NotificationRecord, token: string) {
  * A token FCM reports as gone is gone for good — the app was uninstalled, or
  * the token rotated and this row is the stale half. Leaving it costs a failed
  * request on every future send, so it is dropped on sight.
+ *
+ * Only UNREGISTERED says that. Two other codes look similar and are not:
+ *
+ *   SENDER_ID_MISMATCH means the token and the service account belong to
+ *   different Firebase projects, which is what a wrong FIREBASE_SERVICE_ACCOUNT
+ *   looks like. Treating it as dead once wiped every recipient's token and
+ *   still answered 200.
+ *
+ *   INVALID_ARGUMENT also covers a bad message, such as one over FCM's 4 KB
+ *   limit, which would fail for every recipient at once.
  */
-const DEAD_TOKEN_CODES = new Set([
-  "UNREGISTERED",
-  "INVALID_ARGUMENT",
-  "SENDER_ID_MISMATCH",
-]);
+const DEAD_TOKEN_CODE = "UNREGISTERED";
 
-function isDeadToken(status: number, payload: unknown): boolean {
-  if (status !== 400 && status !== 403 && status !== 404) return false;
+function fcmErrorCodes(payload: unknown): string[] {
   const details =
     (payload as { error?: { details?: Array<{ errorCode?: string }> } })
       ?.error?.details ?? [];
-  return details.some((d) => d.errorCode && DEAD_TOKEN_CODES.has(d.errorCode));
+  return details.flatMap((d) => (d.errorCode ? [d.errorCode] : []));
+}
+
+function isDeadToken(payload: unknown): boolean {
+  return fcmErrorCodes(payload).includes(DEAD_TOKEN_CODE);
 }
 
 Deno.serve(async (req) => {
@@ -283,7 +292,7 @@ Deno.serve(async (req) => {
         return {
           token,
           ok: false,
-          dead: isDeadToken(res.status, detail),
+          dead: isDeadToken(detail),
           status: res.status,
           detail,
         };
@@ -307,14 +316,32 @@ Deno.serve(async (req) => {
     }
 
     const delivered = results.length - failures.length;
+    const mismatched = failures.filter((f) =>
+      fcmErrorCodes(f.detail).includes("SENDER_ID_MISMATCH")
+    ).length;
+    if (mismatched > 0) {
+      console.error(
+        `send-push: ${mismatched} of ${results.length} tokens do not belong ` +
+          `to Firebase project ${account.project_id}; tokens kept.`,
+      );
+    }
+    // The key is only to blame when nothing got through and nothing else
+    // explains it; one mismatch beside a delivery is just an old token.
+    const wrongKey = delivered === 0 && mismatched > 0 &&
+      mismatched === failures.length - dead.length;
 
     // Every device rejected the message and none of them were merely stale —
     // that is a real outage (bad credentials, wrong project), not a delivery.
     if (delivered === 0 && dead.length < failures.length) {
       return json({
-        error: "every send failed",
+        error: wrongKey
+          ? "every send failed: FIREBASE_SERVICE_ACCOUNT is for a different " +
+            "Firebase project than the app"
+          : "every send failed",
         notification_id: record.id,
         attempted: results.length,
+        pruned: dead.length,
+        mismatched,
       }, 502);
     }
 
@@ -323,6 +350,7 @@ Deno.serve(async (req) => {
       attempted: results.length,
       delivered,
       pruned: dead.length,
+      mismatched,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

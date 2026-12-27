@@ -222,11 +222,11 @@ supabase functions logs send-push
 
 | Response | Meaning |
 |---|---|
-| `{delivered: n, pruned: m}` | Sent. `pruned` counts tokens FCM reported as dead, which are deleted |
+| `{delivered: n, pruned: m, mismatched: k}` | Sent. `pruned` counts tokens FCM reported as dead, which are deleted. `mismatched` counts tokens from another Firebase project, which are kept |
 | `{delivered: 0, reason: "no registered devices"}` | Nobody in the audience has a row in `fcm_tokens` |
 | `{delivered: 0, reason: "no users in audience"}` | The org has no profiles |
 | `500 FIREBASE_SERVICE_ACCOUNT …` | The secret is unset or malformed |
-| `502 every send failed` | Credentials authenticate but FCM rejects the sends — usually the wrong Firebase project |
+| `502 every send failed` | Credentials authenticate but FCM rejects the sends — usually the wrong Firebase project, which the message then says. No token is deleted for that |
 
 `net.http_post` is asynchronous, so a failing call shows up in pg_net's own
 table rather than in the statement that caused it:
