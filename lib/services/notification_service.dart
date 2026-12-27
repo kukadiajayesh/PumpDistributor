@@ -80,7 +80,7 @@ class NotificationService {
       );
 
       // Initialize local notifications for Android foreground heads-up banners
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit = AndroidInitializationSettings('ic_notification');
       const darwinInit = DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
@@ -124,7 +124,7 @@ class NotificationService {
                 channelDescription: _channel.description,
                 importance: Importance.max,
                 priority: Priority.high,
-                icon: android?.smallIcon ?? '@mipmap/ic_launcher',
+                icon: android?.smallIcon ?? 'ic_notification',
               ),
               iOS: const DarwinNotificationDetails(
                 presentAlert: true,

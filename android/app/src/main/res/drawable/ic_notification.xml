@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon for notifications. Android keeps only the shape and ignores
+     the colours, so this is the bare "V" on a transparent background; the
+     launcher icon would show as a solid disc. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2.00,2.58 L7.33,2.58 L9.33,10.33 L4.42,12.39 Z M16.67,2.58 L22.00,2.58 L20.18,5.73 L13.09,8.76 Z M4.73,13.73 L9.64,11.67 L10.24,13.79 L12.00,10.70 L19.09,7.67 L11.39,21.42 L6.67,21.42 Z" />
+</vector>
