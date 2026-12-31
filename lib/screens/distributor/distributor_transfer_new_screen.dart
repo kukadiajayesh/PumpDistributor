@@ -29,6 +29,7 @@ class _DistributorTransferNewScreenState
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
+    final ranges = s.sellableStockRanges;
     return ScreenFrame(
       background: Colors.white,
       header: BackTitleBar(title: 'Send stock to dealer', onBack: s.back),
@@ -56,6 +57,7 @@ class _DistributorTransferNewScreenState
                       state: s,
                       form: SaleForm.distributor,
                       recipientId: s.dtTo,
+                      error: s.dtErr.isNotEmpty && s.dtToOrg != null,
                     ),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -83,16 +85,14 @@ class _DistributorTransferNewScreenState
                     const SizedBox(height: 8),
                     StockByModelChips(items: s.stockByModel),
                   ],
-                  if (s.stockRanges.isNotEmpty) ...[
+                  if (ranges.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       children: [
                         for (final r
-                            in _allRanges
-                                ? s.stockRanges
-                                : s.stockRanges.take(_rangesShown))
+                            in _allRanges ? ranges : ranges.take(_rangesShown))
                           _rangeChip(s, r),
                       ],
                     ),
@@ -108,14 +108,14 @@ class _DistributorTransferNewScreenState
                             ),
                           ),
                         ),
-                        if (s.stockRanges.length > _rangesShown)
+                        if (ranges.length > _rangesShown)
                           TextButton(
                             onPressed: () =>
                                 setState(() => _allRanges = !_allRanges),
                             child: Text(
                               _allRanges
                                   ? 'Show fewer'
-                                  : 'Show all ${s.stockRanges.length} ranges',
+                                  : 'Show all ${ranges.length} ranges',
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,

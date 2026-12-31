@@ -47,6 +47,7 @@ class _AdminTransferNewScreenState extends State<AdminTransferNewScreen> {
                       state: s,
                       form: SaleForm.admin,
                       recipientId: s.tTo,
+                      error: s.tErr.isNotEmpty && s.tToOrg != null,
                     ),
                   const EyebrowLabel('Serial ranges'),
                   const SizedBox(height: 9),

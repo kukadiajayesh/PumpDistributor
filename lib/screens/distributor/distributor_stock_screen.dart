@@ -14,6 +14,10 @@ class DistributorStockScreen extends StatelessWidget with PinnedHeaderScreen {
   @override
   Widget build(BuildContext context) {
     final ranges = state.stockRanges;
+    final replacements = ranges
+        .where(state.isReplacementStock)
+        .fold(0, (sum, r) => sum + r.count);
+    final blocks = ranges.where((r) => !state.isReplacementStock(r)).length;
     return ScreenFrame(
       header: Container(
         width: double.infinity,
@@ -58,8 +62,14 @@ class DistributorStockScreen extends StatelessWidget with PinnedHeaderScreen {
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 5),
                     child: Text(
-                      'unallocated units in ${ranges.length} '
-                      'range${ranges.length == 1 ? '' : 's'}',
+                      [
+                        'unallocated ${state.stockCount == 1 ? 'unit' : 'units'}',
+                        if (blocks > 0)
+                          '$blocks ${blocks == 1 ? 'range' : 'ranges'}',
+                        if (replacements > 0)
+                          '$replacements '
+                              '${replacements == 1 ? 'replacement' : 'replacements'}',
+                      ].join(' · '),
                       style: TextStyle(
                         fontSize: 12,
                         color: Colors.white.withValues(alpha: 0.75),
@@ -102,7 +112,7 @@ class DistributorStockScreen extends StatelessWidget with PinnedHeaderScreen {
                       const SizedBox(height: 9),
                       StockByModelChips(items: state.stockByModel),
                       const SizedBox(height: 18),
-                      const EyebrowLabel('By range'),
+                      const EyebrowLabel('By serial'),
                       const SizedBox(height: 9),
                     ],
                     for (final (i, r) in ranges.indexed) ...[
@@ -113,7 +123,11 @@ class DistributorStockScreen extends StatelessWidget with PinnedHeaderScreen {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                r.rangeLabel,
+                                // Replacements are single units, so even
+                                // ones that arrived together are listed.
+                                state.isReplacementStock(r)
+                                    ? r.serials.join('\n')
+                                    : r.rangeLabel,
                                 style: monoStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
@@ -122,7 +136,7 @@ class DistributorStockScreen extends StatelessWidget with PinnedHeaderScreen {
                               const SizedBox(height: 6),
                               Text(
                                 [
-                                  '${r.count} units',
+                                  '${r.count} ${r.count == 1 ? 'unit' : 'units'}',
                                   if (r.sourceLabel.isNotEmpty) r.sourceLabel,
                                 ].join(' · '),
                                 style: const TextStyle(
@@ -130,6 +144,31 @@ class DistributorStockScreen extends StatelessWidget with PinnedHeaderScreen {
                                   color: AppColors.textSecondary,
                                 ),
                               ),
+                              if (state.isReplacementStock(r)) ...[
+                                const SizedBox(height: 10),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.orange.withValues(
+                                      alpha: 0.1,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadii.pill,
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Replacement for faulty units',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.orangeDark,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

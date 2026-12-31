@@ -40,9 +40,14 @@ class _DealerLookupScreenState extends State<DealerLookupScreen> {
     final isDealer = s.orgRole == OrgRole.dealer;
     final trace = s.trace;
     // Only the selling dealer swaps a unit, only while cover lasts, and never
-    // a unit that has already been swapped out.
+    // a unit that has already been swapped out or is itself a replacement:
+    // a sale gets one.
     final canReplace =
-        isDealer && trace != null && trace.warrantyActive && !trace.isReplaced;
+        isDealer &&
+        trace != null &&
+        trace.warrantyActive &&
+        !trace.isReplaced &&
+        !trace.isReplacement;
     final soldByMe = trace?.sale != null && trace!.soldBy(s.orgId);
     // A swapped-out unit still points at the sale it handed on, but the cover
     // itself now belongs to the new unit.

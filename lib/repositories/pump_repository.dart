@@ -23,6 +23,10 @@ enum RepoFailureKind {
   /// Some serial in the requested range is not held by the sender.
   rangeNotOwned,
 
+  /// The server refused a sale because of its serials, not its counts: they
+  /// are not the sender's own unsold stock.
+  serialsUnavailable,
+
   /// An open escalation already exists for this unit.
   alreadyEscalated,
 
@@ -319,6 +323,10 @@ abstract class PumpRepository {
   /// Replacement units Admin sent the caller (a distributor) that it can
   /// still pass on to its dealers, per product type.
   Future<List<ReplacementsReady>> replacementsReady(String orgId);
+
+  /// The replacement units behind [replacementsReady]: serials Admin sent
+  /// [orgId] as replacements that are still in its stock.
+  Future<List<ReplacementUnit>> replacementUnits(String orgId);
 
   /// Admin accepts or rejects an escalation.
   Future<ReturnRecord> resolveReturn(String id, {required bool accept});

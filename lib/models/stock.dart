@@ -21,7 +21,14 @@ class StockRange {
   /// Name of the org that sent this block, when it arrived via a transfer.
   final String? fromName;
 
-  String get rangeLabel => '$start – $end';
+  /// Both ends, or the one serial when that is all there is.
+  String get rangeLabel => start == end ? start : '$start – $end';
+
+  /// Every serial in the block, in order.
+  List<String> get serials => [
+    if (int.tryParse(start) case final first?)
+      for (var i = 0; i < count; i++) (first + i).toString().padLeft(8, '0'),
+  ];
 
   /// `Received Jul 28 · Krishna Agri Distributors`, falling back to the
   /// transfer id when the sender's name isn't known, and gracefully when

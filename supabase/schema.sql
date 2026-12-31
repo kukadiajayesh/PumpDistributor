@@ -2035,6 +2035,8 @@ end $$;
 -- A dealer never holds or escalates a swapped-out unit: the swap itself
 -- returns it to the dealer's distributor (a returns row, ownership moved, and
 -- the distributor notified), exactly as return_faulty would.
+--
+-- Raises: NOT_SOLD_BY_YOU, SALE_ALREADY_REPLACED, REPLACEMENT_NOT_IN_STOCK
 create or replace function replace_unit(
   p_damaged_serial     text,
   p_replacement_serial text
@@ -2056,6 +2058,12 @@ begin
 
   if not found then
     raise exception 'NOT_SOLD_BY_YOU' using errcode = 'P0002';
+  end if;
+
+  -- One replacement per sale. The sale follows the farmer onto the new unit,
+  -- so a sale on a unit that itself replaced another has had its swap.
+  if exists (select 1 from pumps where replaced_by = p_damaged_serial) then
+    raise exception 'SALE_ALREADY_REPLACED' using errcode = '22023';
   end if;
 
   if not exists (

@@ -1086,6 +1086,35 @@ class SupabasePumpRepository implements PumpRepository {
   }
 
   @override
+  Future<List<ReplacementUnit>> replacementUnits(String orgId) async {
+    try {
+      // received_via is the transfer a unit last arrived on.
+      final rows = await _client
+          .from('pumps')
+          .select(
+            'serial, model_code, '
+            'via:transfers!pumps_received_via_fk!inner('
+            'is_replacement, replaces_model)',
+          )
+          .eq('owner_org_id', orgId)
+          .eq('status', PumpStatus.inStock.wire)
+          .eq('via.is_replacement', true)
+          .order('serial');
+      return [
+        for (final row in (rows as List).cast<Map<String, dynamic>>())
+          ReplacementUnit(
+            serial: row['serial'] as String,
+            modelCode: row['model_code'] as String?,
+            replacesModel:
+                (row['via'] as Map)['replaces_model'] as String? ?? '',
+          ),
+      ];
+    } on PostgrestException catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  @override
   Future<List<FaultyPending>> faultyPending(String orgId) async {
     try {
       final rows = await _client.rpc('faulty_pending');
@@ -1415,17 +1444,23 @@ class SupabasePumpRepository implements PumpRepository {
         'Send replacements once they arrive from Admin.',
       );
     }
+    if (raw.contains('SALE_ALREADY_REPLACED')) {
+      return const RepositoryException(
+        RepoFailureKind.notInStock,
+        'This sale has already had its one warranty replacement.',
+      );
+    }
     if (raw.contains('REPLACEMENT_EXCEEDS_OWED')) {
       return const RepositoryException(
         RepoFailureKind.rangeNotOwned,
         'More replacement units than the faulty units this buyer returned. '
-        'Reduce the replacement ranges.',
+        'Remove some replacement serials.',
       );
     }
     if (raw.contains('REPLACEMENT_TYPE_MISMATCH')) {
       return const RepositoryException(
         RepoFailureKind.rangeNotOwned,
-        'A replacement range must be the same product type as the faulty units.',
+        'Replacements must be the same product type as the faulty units.',
       );
     }
     if (raw.contains('RANGE_TYPE_MISMATCH')) {
@@ -1461,9 +1496,9 @@ class SupabasePumpRepository implements PumpRepository {
     }
     if (raw.contains('RANGE_NOT_OWNED') || raw.contains('RANGE_INVALID')) {
       return const RepositoryException(
-        RepoFailureKind.rangeNotOwned,
-        'That range includes serials you do not hold. '
-        'Check your stock and try a narrower range.',
+        RepoFailureKind.serialsUnavailable,
+        'This sale includes serials you do not hold. '
+        'Check the ranges and replacement serials against your stock.',
       );
     }
     if (raw.contains('ADMIN_ONLY') ||

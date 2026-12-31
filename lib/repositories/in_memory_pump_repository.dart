@@ -1627,6 +1627,7 @@ class InMemoryPumpRepository implements PumpRepository {
       );
       _transfers[record.id] = full;
       if (range.replacement) {
+        _replacesModelOf[record.id] = range.replacesModel ?? '';
         final key = '$fromOrgId>$toOrgId>${range.replacesModel ?? ''}';
         _replacementsSent[key] = (_replacementsSent[key] ?? 0) + record.qty;
       }
@@ -1659,6 +1660,9 @@ class InMemoryPumpRepository implements PumpRepository {
 
   /// Replacement units sent, keyed `from>to>modelCode`.
   final Map<String, int> _replacementsSent = {};
+
+  /// The faulty units' product type for each replacement transfer, by id.
+  final Map<String?, String> _replacesModelOf = {};
 
   /// What [sender] still owes [receiver], per product-type key.
   Future<Map<String, int>> _owedTo(String sender, String receiver) async {
@@ -1936,6 +1940,20 @@ class InMemoryPumpRepository implements PumpRepository {
   }
 
   @override
+  Future<List<ReplacementUnit>> replacementUnits(String orgId) async {
+    final units = [
+      for (final row in _inStockOf(orgId))
+        if (_replacesModelOf[row.transferId] case final replaces?)
+          ReplacementUnit(
+            serial: row.serial,
+            modelCode: row.modelCode,
+            replacesModel: replaces,
+          ),
+    ];
+    return units..sort((a, b) => a.serial.compareTo(b.serial));
+  }
+
+  @override
   Future<List<ReplacementsReady>> replacementsReady(String orgId) async {
     final received = <String, int>{};
     final sent = <String, int>{};
@@ -2026,6 +2044,13 @@ class InMemoryPumpRepository implements PumpRepository {
       throw const RepositoryException(
         RepoFailureKind.notInStock,
         'That serial has no sale recorded under your shop.',
+      );
+    }
+
+    if (_rows.values.any((r) => r.replacedBy == damagedSerial)) {
+      throw const RepositoryException(
+        RepoFailureKind.notInStock,
+        'This sale has already had its one warranty replacement.',
       );
     }
 

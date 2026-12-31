@@ -160,3 +160,20 @@ class ReplacementsReady {
         available: (json['available'] as num?)?.toInt() ?? 0,
       );
 }
+
+/// One replacement unit Admin sent a distributor that is still in its stock,
+/// so it can be picked for a dealer.
+class ReplacementUnit {
+  const ReplacementUnit({
+    required this.serial,
+    this.modelCode,
+    this.replacesModel = '',
+  });
+
+  final String serial;
+  final String? modelCode;
+
+  /// Product type of the faulty units it was sent for ('' when they never had
+  /// one recorded).
+  final String replacesModel;
+}

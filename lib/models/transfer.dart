@@ -50,7 +50,16 @@ class TransferRecord {
   /// Sent to replace faulty units the receiver returned.
   final bool isReplacement;
 
-  String get rangeLabel => '$serialStart – $serialEnd';
+  /// Both ends, or the one serial when that is all there is. Replacements are
+  /// single units, so ones saved together are listed rather than shown as a
+  /// range.
+  String get rangeLabel {
+    if (serialStart == serialEnd) return serialStart;
+    if (!isReplacement) return '$serialStart – $serialEnd';
+    const most = 5;
+    final more = qty > most ? ' + ${qty - most} more' : '';
+    return '${sampleSerials(most).join(', ')}$more';
+  }
 
   String get dateLabel => formatShortDate(createdAt);
 

@@ -554,6 +554,7 @@ class AppState extends ChangeNotifier {
     incomingTransfers = const [];
     faultyOwed = const [];
     replacementsReady = const [];
+    replacementUnits = null;
     lastBatch = const [];
     // Half-finished forms hold the last user's customer details, uploaded
     // invoices and picked orgs. The next person to sign in on this device
@@ -794,8 +795,9 @@ class AppState extends ChangeNotifier {
   /// account, then saves it on its organization — which is what every list
   /// and header reads, so it shows up everywhere that account appears.
   Future<void> changeAvatar(ImageSource source) async {
-    final org = myOrg;
-    if (org == null || savingAvatar) return;
+    // The id rather than [myOrg], as in [saveCompanyName].
+    if (user == null || savingAvatar) return;
+    final org = orgId;
     try {
       final picked = await _pickAndCompress(
         source,
@@ -806,13 +808,13 @@ class AppState extends ChangeNotifier {
       savingAvatar = true;
       _notify();
       final path = await repository.uploadFile(
-        orgId: org.id,
+        orgId: org,
         kind: 'avatars',
         bytes: picked.bytes,
         filename: picked.filename,
       );
       final updated = await repository.updateOrganization(
-        orgId: org.id,
+        orgId: org,
         avatarPath: path,
       );
       if (_disposed) return;
@@ -857,8 +859,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> saveCompanyName() async {
-    final org = myOrg;
-    if (savingCompany || org == null) return;
+    // By the signed-in org's id, not [myOrg]: that is null until the first
+    // load succeeds, and Save would do nothing without saying why.
+    if (savingCompany || user == null) return;
     if (acName.trim().isEmpty) {
       acErr = 'Enter a company name.';
       _notify();
@@ -871,7 +874,7 @@ class AppState extends ChangeNotifier {
 
     try {
       final updated = await repository.updateOrganization(
-        orgId: org.id,
+        orgId: orgId,
         name: acName,
       );
       if (_disposed) return;
@@ -888,6 +891,14 @@ class AppState extends ChangeNotifier {
       if (_disposed) return;
       savingCompany = false;
       acErr = e.message;
+      _notify();
+    } catch (_) {
+      // No connection, for one. Without this the button stays on "Saving…".
+      if (_disposed) return;
+      savingCompany = false;
+      acErr =
+          "Couldn't save the company name. Check your connection and try "
+          'again.';
       _notify();
     }
   }
@@ -2116,6 +2127,96 @@ class AppState extends ChangeNotifier {
   /// Empty for Admin, who makes replacements rather than passing them on.
   List<ReplacementsReady> replacementsReady = const [];
 
+  /// The units behind [replacementsReady] still in this distributor's stock,
+  /// which are the only ones it can pick. Null until they have loaded.
+  List<ReplacementUnit>? replacementUnits;
+
+  Future<List<ReplacementUnit>?> _loadReplacementUnits(
+    String org,
+    OrgRole role,
+  ) async {
+    if (role != OrgRole.distributor) return null;
+    try {
+      return await repository.replacementUnits(org);
+    } on RepositoryException {
+      // Keeps the last copy; nothing else on screen depends on it.
+      return replacementUnits;
+    }
+  }
+
+  /// Units a distributor can pick to replace [owed]'s faulty ones.
+  List<ReplacementUnit> replacementChoices(FaultyOwed owed) => [
+    for (final u in replacementUnits ?? const <ReplacementUnit>[])
+      if (u.replacesModel == (owed.modelCode ?? '')) u,
+  ];
+
+  /// How many of the units Admin sent for [replacesModel] have to be kept for
+  /// dealers still owed one. Sent as ordinary stock, a unit would leave its
+  /// dealer owed with nothing left to pick.
+  int _replacementsReserved(String replacesModel) {
+    final owed = faultyOwed
+        .where((o) => (o.modelCode ?? '') == replacesModel)
+        .fold(0, (sum, o) => sum + o.owed);
+    final ready = replacementsAvailable(replacesModel);
+    return ready < owed ? ready : owed;
+  }
+
+  /// Serials of the replacement units that ordinary ranges on the form would
+  /// use up although dealers are owed them.
+  List<String> _reservedInRanges(SaleForm form) {
+    if (!waitsForAdminReplacements) return const [];
+    final units = replacementUnits ?? const <ReplacementUnit>[];
+    final rows = saleRangesFor(form).where((r) => r.count > 0).toList();
+    final out = <String>[];
+    for (final type in {for (final u in units) u.replacesModel}) {
+      final ofType = units.where((u) => u.replacesModel == type).toList();
+      final used = [
+        for (final u in ofType)
+          if (rows.any(
+            (r) =>
+                r.start.compareTo(u.serial) <= 0 &&
+                r.end.compareTo(u.serial) >= 0,
+          ))
+            u.serial,
+      ];
+      if (used.isNotEmpty &&
+          ofType.length - used.length < _replacementsReserved(type)) {
+        out.addAll(used);
+      }
+    }
+    return out;
+  }
+
+  /// Held blocks that can go out as ordinary stock, leaving out those kept
+  /// back as replacements.
+  List<StockRange> get sellableStockRanges {
+    if (!waitsForAdminReplacements) return stockRanges;
+    final units = replacementUnits ?? const <ReplacementUnit>[];
+    return stockRanges.where((held) {
+      final unit = units.where((u) => u.serial == held.start).firstOrNull;
+      if (unit == null) return true;
+      final total = units
+          .where((u) => u.replacesModel == unit.replacesModel)
+          .length;
+      return total - held.count >= _replacementsReserved(unit.replacesModel);
+    }).toList();
+  }
+
+  /// True for a block of stock Admin sent as replacements for faulty units. A
+  /// block never mixes transfers, so its first serial speaks for all of it.
+  bool isReplacementStock(StockRange held) =>
+      replacementUnits?.any((u) => u.serial == held.start) ?? false;
+
+  /// False for a replacement a distributor has on the form that is not, or no
+  /// longer, one of the units Admin sent it.
+  bool _isPickable(RangeDraft r) {
+    final units = replacementUnits;
+    if (!waitsForAdminReplacements || units == null) return true;
+    return units.any(
+      (u) => u.serial == r.start && u.replacesModel == (r.replacesModel ?? ''),
+    );
+  }
+
   /// True when this org has to wait for Admin's replacements before sending
   /// its own: a distributor passes on what Admin sent it.
   bool get waitsForAdminReplacements => orgRole == OrgRole.distributor;
@@ -2144,12 +2245,55 @@ class AppState extends ChangeNotifier {
   List<RangeDraft> rangesFor(SaleForm form) =>
       form == SaleForm.admin ? tRanges : dtRanges;
 
+  /// The rows of the "Serial ranges" list. Replacements are entered in the
+  /// faulty-units panel instead; see [replacementSerials].
+  List<RangeDraft> saleRangesFor(SaleForm form) =>
+      rangesFor(form).where((r) => !r.replacement).toList();
+
+  /// Replacement serials entered on the form for [owed]'s product type, one
+  /// row each. Some may still be half typed.
+  List<RangeDraft> replacementSerials(SaleForm form, FaultyOwed owed) =>
+      rangesFor(form)
+          .where(
+            (r) =>
+                r.replacement &&
+                (r.replacesModel ?? '') == (owed.modelCode ?? '') &&
+                _isPickable(r),
+          )
+          .toList();
+
+  /// What the form shows, and so what it sends. Left out are replacements the
+  /// panel has no place for: their faulty units are no longer owed, or a
+  /// distributor no longer has the unit to pick.
+  List<RangeDraft> _shownRanges(SaleForm form) {
+    final owed = {
+      for (final o in owedTo(_recipientOf(form))) o.modelCode ?? '',
+    };
+    return rangesFor(form)
+        .where(
+          (r) =>
+              !r.replacement ||
+              (owed.contains(r.replacesModel ?? '') && _isPickable(r)),
+        )
+        .toList();
+  }
+
   void _setRanges(SaleForm form, List<RangeDraft> ranges) {
     if (form == SaleForm.admin) {
-      tRanges = ranges;
+      tRanges = _arranged(ranges);
     } else {
-      dtRanges = ranges;
+      dtRanges = _arranged(ranges);
     }
+  }
+
+  /// Ordinary rows first, always at least one, then the replacements, which
+  /// are single serials. Drafts saved when they were ranges lose those ranges.
+  static List<RangeDraft> _arranged(List<RangeDraft> ranges) {
+    final ordinary = ranges.where((r) => !r.replacement).toList();
+    return [
+      if (ordinary.isEmpty) RangeDraft() else ...ordinary,
+      ...ranges.where((r) => r.replacement && !r.isBlank && r.start == r.end),
+    ];
   }
 
   String _recipientOf(SaleForm form) => form == SaleForm.admin ? tTo : dtTo;
@@ -2177,11 +2321,8 @@ class AppState extends ChangeNotifier {
 
   void setRangeModel(SaleForm form, int id, String? code) {
     final range = _range(form, id);
-    // A replacement for a typed faulty unit keeps that type.
-    if (range == null ||
-        (range.replacement && (range.replacesModel ?? '') != '')) {
-      return;
-    }
+    // Replacements take their type from the faulty units.
+    if (range == null || range.replacement) return;
     range.modelCode = code;
     _clearRangeError(form);
     notifyListeners();
@@ -2231,65 +2372,177 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Adds a range that replaces [owed]'s faulty units, with its product type
-  /// fixed to theirs.
-  void addReplacementRange(SaleForm form, FaultyOwed owed) {
-    if (replacementsAvailable(owed.modelCode) <=
-        replacementOnForm(form, owed)) {
-      return;
-    }
-    final ranges = rangesFor(form);
-    final fresh = RangeDraft(
-      modelCode: owed.modelCode,
-      replacement: true,
-      replacesModel: owed.modelCode ?? '',
-    );
-    // Fill an untouched first row rather than leaving an empty one above.
-    final keep =
-        ranges.length == 1 && ranges.first.isBlank && !ranges.first.replacement
-        ? <RangeDraft>[]
-        : ranges;
-    _setRanges(form, [...keep, fresh]);
+  /// Takes what is in [owed]'s serial boxes, skipping the empty ones. [model]
+  /// only counts for faulty units returned without a product type; any other
+  /// type is fixed.
+  void setReplacementSerials(
+    SaleForm form,
+    FaultyOwed owed,
+    Iterable<String> serials, {
+    String? model,
+  }) {
+    final code = owed.modelCode ?? '';
+    _setRanges(form, [
+      ...rangesFor(
+        form,
+      ).where((r) => !r.replacement || (r.replacesModel ?? '') != code),
+      for (final s in serials.map((s) => s.trim()))
+        if (s.isNotEmpty)
+          RangeDraft(
+            start: s,
+            end: s,
+            modelCode: code.isEmpty ? model : code,
+            replacement: true,
+            replacesModel: code,
+          ),
+    ]);
+    _clearRangeError(form);
     notifyListeners();
   }
 
+  /// Picks [unit] to replace one of [owed]'s faulty units, or puts it back.
+  /// When only one can go, picking another swaps it.
+  void toggleReplacementUnit(
+    SaleForm form,
+    FaultyOwed owed,
+    ReplacementUnit unit,
+  ) {
+    final limit = replacementLimit(owed);
+    final picked = {for (final r in replacementSerials(form, owed)) r.start};
+    if (!picked.remove(unit.serial)) {
+      if (limit == 1) picked.clear();
+      if (picked.length >= limit) return;
+      picked.add(unit.serial);
+    }
+    // Units for untyped faulty ones carry their own type; picking differently
+    // typed ones together is fine, so each row takes its unit's.
+    final units = replacementChoices(owed);
+    setReplacementSerials(form, owed, picked);
+    for (final r in replacementSerials(form, owed)) {
+      r.modelCode ??= units
+          .where((u) => u.serial == r.start)
+          .firstOrNull
+          ?.modelCode;
+    }
+    notifyListeners();
+  }
+
+  /// Why the complete replacement [serial] cannot be sent, or null when it
+  /// can or is still being typed.
+  String? replacementConflict(SaleForm form, String serial) {
+    if (serial.length < 8) return null;
+    if (!isValidSerial(serial)) return '$serial is not an 8-digit serial.';
+    final rows = rangesFor(form);
+    if (rows.where((r) => r.replacement && r.start == serial).length > 1) {
+      return '$serial is entered more than once.';
+    }
+    final inRange = rows.any(
+      (r) =>
+          !r.replacement &&
+          r.count > 0 &&
+          r.start.compareTo(serial) <= 0 &&
+          r.end.compareTo(serial) >= 0,
+    );
+    return inRange
+        ? '$serial is already in a serial range on this sale.'
+        : null;
+  }
+
+  /// Most replacements that can go out now for [owed].
+  int replacementLimit(FaultyOwed owed) {
+    final ready = replacementsAvailable(owed.modelCode);
+    return ready < owed.owed ? ready : owed.owed;
+  }
+
   void removeRange(SaleForm form, int id) {
-    final remaining = rangesFor(form).where((r) => r.id != id).toList();
-    _setRanges(form, remaining.isEmpty ? [RangeDraft()] : remaining);
+    _setRanges(form, rangesFor(form).where((r) => r.id != id).toList());
     _clearRangeError(form);
     notifyListeners();
   }
 
   /// Replacement rows belong to one recipient's faulty units; picking someone
   /// else makes them meaningless.
-  void _dropReplacementRanges(SaleForm form) {
-    final kept = rangesFor(form).where((r) => !r.replacement).toList();
-    _setRanges(form, kept.isEmpty ? [RangeDraft()] : kept);
-  }
+  void _dropReplacementRanges(SaleForm form) =>
+      _setRanges(form, saleRangesFor(form));
 
   /// Replacement units already on the form for [owed]'s product type.
-  int replacementOnForm(SaleForm form, FaultyOwed owed) => rangesFor(form)
-      .where(
-        (r) =>
-            r.replacement && (r.replacesModel ?? '') == (owed.modelCode ?? ''),
-      )
-      .fold(0, (sum, r) => sum + r.count);
+  int replacementOnForm(SaleForm form, FaultyOwed owed) =>
+      replacementSerials(form, owed).fold(0, (sum, r) => sum + r.count);
 
   /// Total units across every complete range on the form.
   int rangesTotal(SaleForm form) =>
-      rangesFor(form).fold(0, (sum, r) => sum + r.count);
+      _shownRanges(form).fold(0, (sum, r) => sum + r.count);
+
+  /// How many of [rangesTotal] are replacements for faulty units.
+  int replacementsTotal(SaleForm form) => _shownRanges(
+    form,
+  ).where((r) => r.replacement).fold(0, (sum, r) => sum + r.count);
 
   /// Checks the form's ranges and returns the ones to send, or an error.
   ({List<TransferRangeInput> ranges, String? error}) _validatedRanges(
     SaleForm form,
   ) {
-    final drafts = rangesFor(form).where((r) => !r.isBlank).toList();
+    // Someone else may have sent these replacements while this form was open.
+    // Say so, rather than sending the sale without them.
+    final shown = _shownRanges(form);
+    final settled = rangesFor(
+      form,
+    ).where((r) => !r.isBlank && !shown.contains(r)).toList();
+    if (settled.isNotEmpty) {
+      _setRanges(form, shown);
+      return (
+        ranges: const [],
+        error:
+            '${settled.map((r) => r.start).join(', ')} can no longer be sent '
+            'as ${settled.length == 1 ? 'a replacement' : 'replacements'}, so '
+            '${settled.length == 1 ? 'it was' : 'they were'} taken off this '
+            'sale. Check the sale and send again.',
+      );
+    }
+    if (waitsForAdminReplacements &&
+        replacementUnits == null &&
+        // Unknown, so nothing can tell which stock has to be kept back.
+        faultyOwed.any((o) => o.owed > 0)) {
+      unawaited(_reloadFaultyOwed());
+      return (
+        ranges: const [],
+        error:
+            'The replacement units Admin sent have not loaded yet. Try again '
+            'in a moment.',
+      );
+    }
+    final reserved = _reservedInRanges(form);
+    if (reserved.isNotEmpty) {
+      final some = reserved.take(5).join(', ');
+      return (
+        ranges: const [],
+        error:
+            '$some${reserved.length > 5 ? ' and ${reserved.length - 5} more' : ''} '
+            'came from Admin to replace faulty units. Leave '
+            '${reserved.length == 1 ? 'it' : 'them'} out of the serial ranges '
+            'and send from "Faulty units to replace".',
+      );
+    }
+    final drafts = shown.where((r) => !r.isBlank).toList();
+    final rows = saleRangesFor(form);
     if (drafts.isEmpty) {
       return (ranges: const [], error: 'Add at least one serial range.');
     }
     final out = <TransferRangeInput>[];
-    for (final (i, d) in drafts.indexed) {
-      final label = drafts.length == 1 ? 'The range' : 'Range ${i + 1}';
+    for (final d in drafts) {
+      final type = productTypeByCode(d.modelCode)?.label;
+      final label = d.replacement
+          ? 'The replacement serial${type == null ? '' : ' for $type'}'
+          : rows.length == 1
+          ? 'The range'
+          : 'Range ${rows.indexOf(d) + 1}';
+      if (d.replacement) {
+        final problem = d.start.length < 8
+            ? '$label (${d.start}) is not complete. Enter all 8 digits, or '
+                  'clear the box.'
+            : replacementConflict(form, d.start);
+        if (problem != null) return (ranges: const [], error: problem);
+      }
       if (!isValidSerial(d.start) || !isValidSerial(d.end)) {
         return (
           ranges: const [],
@@ -2325,8 +2578,8 @@ class AppState extends ChangeNotifier {
         return (
           ranges: const [],
           error:
-              'Ranges ${sorted[i - 1].start}–${sorted[i - 1].end} and '
-              '${sorted[i].start}–${sorted[i].end} overlap.',
+              '${_spanLabel(sorted[i - 1])} and ${_spanLabel(sorted[i])} '
+              'overlap.',
         );
       }
     }
@@ -2352,18 +2605,28 @@ class AppState extends ChangeNotifier {
         );
       }
     }
-    return (ranges: out, error: null);
+    // Each replacement goes out as its own single serial, never as a range.
+    return (ranges: sorted, error: null);
   }
 
+  static String _spanLabel(TransferRangeInput r) =>
+      r.start == r.end ? r.start : '${r.start}–${r.end}';
+
   Future<void> _reloadFaultyOwed() async {
+    final session = _sessionSeq;
+    final org = orgId;
+    final role = orgRole;
     try {
-      final owed = await repository.faultyOwed(orgId);
-      final ready = waitsForAdminReplacements
-          ? await repository.replacementsReady(orgId)
+      final owed = await repository.faultyOwed(org);
+      final ready = role == OrgRole.distributor
+          ? await repository.replacementsReady(org)
           : const <ReplacementsReady>[];
-      if (_disposed) return;
+      final units = await _loadReplacementUnits(org, role);
+      // Signed out meanwhile: these belong to the previous user.
+      if (_disposed || session != _sessionSeq) return;
       faultyOwed = owed;
       replacementsReady = ready;
+      replacementUnits = units;
       _notify();
     } on RepositoryException {
       // Keeps the last copy; the server re-checks replacement counts anyway.
@@ -2412,6 +2675,40 @@ class AppState extends ChangeNotifier {
   /// The ranges sent by the last admin sale, for the confirmation screen.
   List<TransferRecord> lastBatch = const [];
 
+  /// Why the server refused Admin's serials. Admin may send any new serial, so
+  /// it is never about holding stock: the units have already gone out. Names
+  /// the replacement serials that have, since each of those must be free.
+  Future<String> _adminSerialsError(List<TransferRangeInput> ranges) async {
+    const most = 20;
+    final serials = [
+      for (final r in ranges)
+        if (r.replacement)
+          for (var i = 0; i < r.count; i++)
+            (int.parse(r.start) + i).toString().padLeft(8, '0'),
+    ].take(most);
+    try {
+      final traces = await Future.wait(serials.map(repository.traceSerial));
+      final gone = [
+        for (final t in traces)
+          if (t.pump case final pump?
+              when pump.ownerOrgId != orgId ||
+                  pump.status != PumpStatus.inStock)
+            t.serial,
+      ];
+      if (gone.isNotEmpty) {
+        return gone.length == 1
+            ? 'Replacement serial ${gone.first} has already been sent or used. '
+                  'Enter a different one.'
+            : 'Replacement serials ${gone.join(', ')} have already been sent '
+                  'or used. Enter different ones.';
+      }
+    } catch (_) {
+      // The lookup only makes the message more exact.
+    }
+    return 'Some serials on this sale have already been sent or sold. Use '
+        'serials that have not gone out yet.';
+  }
+
   Future<void> createTransfer() async {
     if (tTo.isEmpty || tToOrg == null) {
       tErr = 'Pick a distributor to send to.';
@@ -2425,6 +2722,9 @@ class AppState extends ChangeNotifier {
       return;
     }
 
+    // Fixed now: the picker still works while the invoice uploads, and the
+    // checked ranges must not follow it to someone else.
+    final toOrg = tTo;
     tErr = '';
     creatingTransfer = true;
     _notify();
@@ -2438,7 +2738,7 @@ class AppState extends ChangeNotifier {
           ? null
           : await repository.uploadTransferInvoice(
               fromOrgId: orgId,
-              toOrgId: tTo,
+              toOrgId: toOrg,
               bytes: invoiceBytes,
               filename: tInvoiceFilename,
             );
@@ -2449,7 +2749,7 @@ class AppState extends ChangeNotifier {
       // Every range goes in one call, so either all of them land or none.
       final created = await repository.createTransferBatch(
         fromOrgId: orgId,
-        toOrgId: tTo,
+        toOrgId: toOrg,
         ranges: checked.ranges,
         invoicePath: invoicePath,
         invoiceMeta: invoiceMeta,
@@ -2490,9 +2790,12 @@ class AppState extends ChangeNotifier {
       selectedTransfer = lastBatch.first;
       go('aTransferDone');
     } on RepositoryException catch (e) {
+      final message = e.kind == RepoFailureKind.serialsUnavailable
+          ? await _adminSerialsError(checked.ranges)
+          : e.message;
       if (_disposed) return;
       creatingTransfer = false;
-      tErr = e.message;
+      tErr = message;
       _notify();
     }
   }
@@ -3137,6 +3440,9 @@ class AppState extends ChangeNotifier {
       return;
     }
 
+    // Fixed now: the picker still works while the invoice uploads, and the
+    // checked ranges must not follow it to someone else.
+    final toOrg = dtTo;
     dtErr = '';
     creatingTransfer = true;
     _notify();
@@ -3148,7 +3454,7 @@ class AppState extends ChangeNotifier {
           ? null
           : await repository.uploadTransferInvoice(
               fromOrgId: orgId,
-              toOrgId: dtTo,
+              toOrgId: toOrg,
               bytes: invoiceBytes,
               filename: dtInvoiceFilename,
             );
@@ -3158,7 +3464,7 @@ class AppState extends ChangeNotifier {
 
       final created = await repository.createTransferBatch(
         fromOrgId: orgId,
-        toOrgId: dtTo,
+        toOrgId: toOrg,
         ranges: checked.ranges,
         invoicePath: invoicePath,
         invoiceMeta: invoiceMeta,
@@ -3166,7 +3472,7 @@ class AppState extends ChangeNotifier {
       if (_disposed) return;
       creatingTransfer = false;
       final dealerName = dealers
-          .where((d) => d.id == dtTo)
+          .where((d) => d.id == toOrg)
           .map((d) => d.name)
           .firstOrNull;
       final units = created.fold<int>(0, (sum, t) => sum + t.qty);
@@ -3608,7 +3914,9 @@ class AppState extends ChangeNotifier {
       rTrace!.warrantyActive &&
       // A unit already swapped out keeps pointing at the cover it handed on,
       // but it is not the unit the farmer has any more.
-      !rTrace!.isReplaced;
+      !rTrace!.isReplaced &&
+      // One replacement per sale: a unit that is itself one is final.
+      !rTrace!.isReplacement;
 
   bool get rMissing => rTrace != null && !rFound;
 
@@ -3619,6 +3927,10 @@ class AppState extends ChangeNotifier {
     if (t != null && t.isSold && t.soldBy(orgId)) {
       if (t.isReplaced) {
         return 'This unit has already been swapped out under warranty.';
+      }
+      if (t.isReplacement) {
+        return 'This unit is already a warranty replacement for '
+            '${t.replacedFrom}. A sale can be replaced only once.';
       }
       if (!t.warrantyActive) {
         return 'The warranty on this unit has ended, so it can no longer be replaced.';
@@ -3665,6 +3977,20 @@ class AppState extends ChangeNotifier {
     replacing = true;
     _notify();
     final session = _sessionSeq;
+
+    // Step 1 checks this too, but a restored session can open on step 2.
+    if (rTrace == null) await _checkReplaceSerial(rSerial);
+    if (_disposed || session != _sessionSeq) return;
+    if (!rFound) {
+      replacing = false;
+      if (rMissing) {
+        rErr = rMissingMessage;
+      } else if (rErr.isEmpty) {
+        rErr = "Couldn't check the damaged unit. Try again.";
+      }
+      _notify();
+      return;
+    }
 
     try {
       var moved = await repository.replaceUnit(
@@ -4164,6 +4490,7 @@ class AppState extends ChangeNotifier {
             ? repository.replacementsReady(scopedOrg)
             : Future.value(const <ReplacementsReady>[]),
         _loadFaultyPending(scopedOrg, scopedRole),
+        _loadReplacementUnits(scopedOrg, scopedRole),
       ]);
 
       if (_disposed || seq != _loadSeq) return;
@@ -4204,6 +4531,7 @@ class AppState extends ChangeNotifier {
       faultyOwed = results[15] as List<FaultyOwed>;
       replacementsReady = results[16] as List<ReplacementsReady>;
       faultyPending = results[17] as List<FaultyPending>;
+      replacementUnits = results[18] as List<ReplacementUnit>?;
 
       if (listed) {
         final all = loadAllSales();
@@ -4375,7 +4703,16 @@ class AppState extends ChangeNotifier {
       case 'lSales':
         await loadAllSales();
       case 'lStock' || 'dStock' || 'lSell1':
-        await refreshStock();
+        await Future.wait([
+          refreshStock(),
+          // My stock marks the units Admin sent as replacements.
+          if (screen == 'dStock')
+            run(() async {
+              replacementUnits = await guard(
+                _loadReplacementUnits(scopedOrg, scopedRole),
+              );
+            }),
+        ]);
       case 'aTypes':
         await _reloadProductTypes();
       case 'aTransferNew':
@@ -4511,7 +4848,7 @@ class AppState extends ChangeNotifier {
           ?.whereType<Map>()
           .map((r) => RangeDraft.fromMap(r.cast<String, dynamic>()))
           .toList();
-      if (list != null && list.isNotEmpty) return list;
+      if (list != null && list.isNotEmpty) return _arranged(list);
       // Payloads saved before multi-range sales held one start/end pair.
       return [RangeDraft(start: str(m, 'start'), end: str(m, 'end'))];
     }
