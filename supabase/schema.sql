@@ -759,66 +759,6 @@ end;
 $$;
 
 -- =============================================================================
--- replace_unit — swap a faulty pump for one from the dealer's own stock
--- =============================================================================
--- The warranty follows the farmer, not the hardware: the existing sale row is
--- repointed at the new serial, keeping the original sold_on and warranty_end.
--- The faulty unit stays with the dealer as 'replaced', which is what the
--- escalation screen lists as "damaged units held by you".
---
--- Raises: NOT_SOLD_BY_YOU, REPLACEMENT_NOT_IN_STOCK
-create or replace function replace_unit(
-  p_damaged_serial     text,
-  p_replacement_serial text
-)
-returns sales
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_org  text := app_org_id();
-  v_sale sales%rowtype;
-begin
-  select * into v_sale
-    from sales
-   where serial = p_damaged_serial
-     and dealer_org_id = v_org
-     for update;
-
-  if not found then
-    raise exception 'NOT_SOLD_BY_YOU' using errcode = 'P0002';
-  end if;
-
-  if not exists (
-    select 1 from pumps
-     where serial = p_replacement_serial
-       and owner_org_id = v_org
-       and status = 'in_stock'
-  ) then
-    raise exception 'REPLACEMENT_NOT_IN_STOCK' using errcode = 'P0002';
-  end if;
-
-  update pumps
-     set status      = 'replaced',
-         replaced_by = p_replacement_serial,
-         replaced_on = current_date,
-         updated_at  = now()
-   where serial = p_damaged_serial;
-
-  update pumps set status = 'sold', updated_at = now()
-   where serial = p_replacement_serial;
-
-  update sales
-     set serial = p_replacement_serial
-   where id = v_sale.id
-  returning * into v_sale;
-
-  return v_sale;
-end;
-$$;
-
--- =============================================================================
 -- raise_return — dealer escalates a damaged unit to Admin
 -- =============================================================================
 -- Raises: NOT_YOUR_UNIT, ALREADY_ESCALATED
@@ -2035,6 +1975,9 @@ end $$;
 -- A dealer never holds or escalates a swapped-out unit: the swap itself
 -- returns it to the dealer's distributor (a returns row, ownership moved, and
 -- the distributor notified), exactly as return_faulty would.
+--
+-- The warranty follows the farmer, not the hardware: the existing sale row is
+-- repointed at the new serial, keeping the original sold_on and warranty_end.
 --
 -- Raises: NOT_SOLD_BY_YOU, SALE_ALREADY_REPLACED, REPLACEMENT_NOT_IN_STOCK
 create or replace function replace_unit(
